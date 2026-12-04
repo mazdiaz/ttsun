@@ -30,7 +30,8 @@ The manual test origin is [http://127.0.0.1:4173/](http://127.0.0.1:4173/). For 
 | Svelte and TypeScript | `pnpm check` passed with zero errors and zero warnings |
 | Static production build | `pnpm build` passed and emitted the home, reader shell, and four controls in `build/` |
 | Chromium | `pnpm test` passed all 12 tests. Coverage includes all four ordered batches, literal selectable text, full-document navigation, independent mode positions, refresh, DOM and simulated-annotation identity, appearance persistence, resizing, write-failure recovery and timing entries. |
-| Real Migaku Full Power | Untested. The automation session could not access a desktop Chrome session with Migaku. |
+| Real Migaku in Brave | User reported correct Japanese parsing, highlights, and known-word statistics on the prototype on 2026-12-04. Migaku Early Access was present in Brave. Exact pages and modes covered are pending confirmation. |
+| Real Migaku Full Power gate | Pending confirmation across the static controls and both IndexedDB reader modes, including dictionary and card editor, navigation and refresh, parsed DOM preservation, and reading-position recovery. Google Chrome has yet to be tested. |
 
 ### Prototype choices and known limits
 
@@ -38,7 +39,7 @@ The manual test origin is [http://127.0.0.1:4173/](http://127.0.0.1:4173/). For 
 - The isolated `ttsun-prototype` IndexedDB database uses only `entries` and `positions`. Its version 1 upgrade seeds the synthetic fixtures atomically. If fixtures change, update the database version and migrate the fixture entries so an existing profile still matches the static controls.
 - The reader uses native IndexedDB tests through Playwright. Unit-test tooling and CI can be added when the importer or another feature needs them.
 - Extra space at the end of the reader lets the final entry align with the reading position after shrinking the type or enlarging the window. The reader tracks an entry index. A sudden tab or browser closure can lose the last unsaved scroll update.
-- The prototype compares static HTML with full-document IndexedDB navigation. Client-side navigation, HTTPS hosting, cross-browser behavior, and actual extension behavior remain unverified. Timing measures cover the app only.
+- The prototype compares static HTML with full-document IndexedDB navigation. Client-side navigation, HTTPS hosting, and compatibility beyond the reported Brave checks remain unverified. Timing measures cover the app only.
 - Hosting provider, production domain and license still need a decision.
 
 ## Manual Migaku Full Power test
