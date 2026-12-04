@@ -103,6 +103,40 @@ Track first visible stable entry in actual reading viewport (account for toolbar
 ### Acceptance checks
 Synthetic browser extension-like DOM mutation test wraps Japanese words with spans; check same paragraph and wrapper identity after theme, font, toolbar, settings, progress and resize changes. Test textContent safety with markup-like input, contiguous full batch and source order, zero/one/partial/exact-multiple/all cases, invalid/missing URLs, explicit page vs resume, independent mode positions, changing batch sizes, refresh/history, failures and stale requests. Test real Migaku parse/dictionary/card creation/known-word stats, asynchronous loading timing, settings interactions, paragraph boundaries and navigation. Mock mutation success is not proof of Migaku compatibility. No reader code implemented or tested; exact adapter, batch-size URL semantics and anchor strategy may be refined after prototype.
 
+## 5.6 Performance architecture — proposed working baseline
+
+### Principles
+Optimize Ttsun's own startup, data loading, rendering and responsiveness independently of Migaku processing. Do not sacrifice complete native text batches, stable DOM ownership, reliable position saving or atomic imports for speed. Desktop-first; responsive layout remains required. No claimed benchmark results.
+
+- Static, cacheable application assets; route-based code splitting and lazy-load import-only code/worker on demand. No large UI kit, remote font requirement, unnecessary analytics, or blocking external requests in core flows. Use system Japanese fonts initially; small shared CSS tokens. Avoid stale asset/data schema mismatch during updates; service worker/PWA deferred.
+- Warm library reads collection metadata/preferences only; fetch visible cover blobs on demand, optionally defer offscreen images. Never load all source rows/derived entries merely to open library. Cover processing validates image decode and limits dimensions/file size; proposed 320x480 thumbnail target (preserve aspect ratio, crop only for display); exact format/size/quality to benchmark. Revoke unused object URLs; keep originals outside app if desired.
+- Reader queries only selected compound-key range, mounts complete batch once using native paragraphs, separates reactive chrome. No virtualized/lazy mineable text, no CSS content-visibility on mineable region until real extension tests demonstrate safety. Appearance changes CSS only; avoid DOM churn. Do not pre-render adjacent batches or inject hidden Japanese metadata. Full-document navigation remains baseline pending extension timing tests. Cache static assets, not parsed extension DOM.
+- Worker handles import validation/hash/parse/dedup; limit concurrent jobs, avoid per-row progress events and unnecessary copies. IndexedDB commit cost and structured cloning can still create main-thread work. Benchmark main versus worker write coordination; keep transactions atomic. Bound import size/memory before release; staged writes for large imports only if necessary. Release transient data, observers, event handlers and worker resources when done.
+- Scroll tracking uses stable entry anchors, throttled measurements/observer and coalesced persistence; avoid measuring every paragraph per scroll event and alternating layout reads/writes. Preserve anchor across layout changes. No unbounded entry caches or forced document-wide rerenders. Avoid expensive blur/shadow/animation and smooth scroll during restoration; respect reduced-motion.
+
+### Batch strategy
+Defaults remain provisional: 200 sentences or 500 vocabulary entries. Test sentence batches 50/100/200/500/1000 and vocabulary batches 100/200/500/1000/2000; optionally 5000/10000 word entries and display-all in controlled stress tests. Record character counts, DOM node counts and actual parse behavior; entry counts are not comparable across modes. Display-all remains explicit opt-in with warning for large collections, no invented universal Migaku limit. Use one page for all nonempty entries and no automatic infinite scroll. Do not automatically shrink/split or reorder a user's chosen batch. If results show defaults are too large, revise defaults transparently.
+
+### Initial desktop targets (aspirational, not measured)
+Use a documented reference desktop, OS, browser/version, CPU/RAM, viewport and build/commit. Production build; measure cold network/cache startup separately from warm repeat navigation. Start with synthetic sample-sized data (~3,000 rows, ~0.8 MB; no copyrighted sample committed); test 10k/50k rows and multiple collections as stress scenarios subject to safe caps. Test without extension first, then repeat with actual Migaku version/account configuration. Measure >=20 repeat runs for common warm flows where practical; report median and p95, with cold results separately and sample count. Targets apply to Ttsun only, not external parse/network completion.
+
+| Metric | Proposed initial target |
+|---|---|
+| Warm library open to interactive, 20 collections | p95 <=500 ms |
+| Warm reader navigation to complete batch + restored anchor, 200 sentences/500 words | p95 <=500 ms |
+| Cold initial library open | <=2 s under documented network/device conditions; refine after baseline |
+| Import ~0.8 MB / 3k rows, selection to committed collection | p95 <=2 s |
+| UI response to toolbar/settings input | p95 <=100 ms on reference desktop |
+| Main thread during ordinary navigation/scroll | investigate Ttsun-attributable tasks >50 ms; avoid repeat long tasks |
+| Memory | bounded by active batch + metadata + transient import; no sustained growth across repeated navigation after settling/GC; establish measured budget later |
+
+Targets are engineering goals, not promises or current performance. Avoid synthetic measurements that exclude real database commits, DOM mount or position restoration. Establish baseline before making hard CI thresholds; distinguish application code, browser work, extension and external network. No arbitrary fixed memory ceiling or parse-time guarantee before measurement.
+
+### Measurement and regression
+Use User Timing marks/measures for library-ready, reader-ready, import phases (decode/hash/parse/process/commit), navigation and restoration; readiness means full DOM + anchor, not extension parsed. Browser DevTools performance/memory profiles and PerformanceObserver long-task entries where supported; measure production asset sizes and first-route requests. For actual Migaku, separately record manually observed parse-ready/knownness/stat refresh, dictionary and card interactions, errors and responsiveness; no undocumented APIs or private text/known-word telemetry. Record batch length, characters, mode, browser/extension version and settings. Compare with extension disabled/enabled and record manual refresh needs; synthetic mutation tests are not a substitute. Repeat 30+ page changes/mode switches and long session scrolling to check leaks and responsiveness. Keep benchmark fixtures synthetic and results aggregate. Use Playwright for repeatable app-only measurements; avoid brittle absolute CI timing failures until stable environment/baseline exists. Investigate regressions with profiling before adding optimization complexity.
+
+Remaining risks: asynchronous IndexedDB loading versus extension detection timing, full-document navigation startup overhead, large imports/structured clones, browser storage eviction, extension-induced DOM/layout costs, exact device-dependent limits. No performance tests executed; budgets, cover sizes and techniques are provisional implementation choices.
+
 ## Remaining architecture decisions
 
-5.6 performance; 5.7 Migaku compatibility; 5.8 testing; 5.9 deployment. No implementation, benchmark or real extension test yet.
+5.7 Migaku compatibility; 5.8 testing; 5.9 deployment. No implementation, benchmark or real extension test yet.
