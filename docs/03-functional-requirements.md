@@ -30,6 +30,8 @@ Open library at root. Flat collections, grid/list, search/sort, open/resume, ren
 - Proposed keys Esc, Left/Right, Home/End must be tested for conflicts and not intercept typing, selections or extension interactions.
 
 ## FR-05 Preferences
+Provide global settings from the library and a quick reader settings side panel (D14). Panel opens on demand and closes without losing position or replacing parsed text. Right-side placement is proposed; customizable placement and alternate layouts are deferred. Responsive presentation and keyboard/focus handling require testing.
+
 Global theme, Gothic/Mincho fonts, size (14–40px), weight, line height (1.2–3), entry spacing (0–40px), width (400–1600px), per-mode batch size, library view/sort. Values/ranges provisional. Auto-save valid settings, reset without deleting collections. CSS-only appearance changes; content changes reload. Respect system theme and accessibility; reader remains usable without extension.
 
 ## FR-06 Persistence
