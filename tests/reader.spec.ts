@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const reader = '[data-reader-text]';
+const markupSample = '紙に「<b>星</b> & 月」と書いた。';
 
 async function openControls(page: Page) {
 	await page.getByRole('button', { name: 'Show reader controls' }).click();
@@ -38,24 +39,73 @@ for (const batch of batches) {
 
 test('markup-like input stays selectable literal text', async ({ page }) => {
 	await page.goto('/reader/?mode=sentence&page=2');
-	const literal = '紙に「<b>星</b> & 月」と書いた。';
-	const paragraph = page.locator(`${reader} > p`).filter({ hasText: literal });
-	await expect(paragraph).toHaveText(literal);
+	const paragraph = page.locator('#sentence-32');
+	await expect(paragraph).toBeVisible();
+	await page.evaluate((text) => new Promise<void>((resolve, reject) => {
+		const request = indexedDB.open('ttsun-prototype');
+		request.onerror = () => reject(request.error);
+		request.onsuccess = () => {
+			const database = request.result;
+			const transaction = database.transaction('entries', 'readwrite');
+			transaction.objectStore('entries').put({ mode: 'sentence', index: 32, text });
+			transaction.oncomplete = () => resolve();
+			transaction.onabort = () => reject(transaction.error);
+			database.close();
+		};
+	}), markupSample);
+	await page.reload();
+	await expect(paragraph).toHaveText(markupSample);
 	await expect(paragraph.locator('b')).toHaveCount(0);
 	await paragraph.evaluate((element) => getSelection()?.selectAllChildren(element));
-	expect(await page.evaluate(() => getSelection()?.toString())).toBe(literal);
+	expect(await page.evaluate(() => getSelection()?.toString())).toBe(markupSample);
 });
 
-test('wider inline translations keep vocabulary glyphs at the row start', async ({ page }) => {
-	for (const url of ['/control/vocabulary/2/', '/reader/?mode=vocabulary&page=2']) {
+test('the updated sentence fixture replaces the legacy sample and keeps the saved position', async ({ page }) => {
+	await page.setViewportSize({ width: 1000, height: 560 });
+	await page.goto('/control/sentence/2/');
+	const sentences = await page.locator(`${reader} > p`).allTextContents();
+	const corrected = '観測ノートに星と月の位置を記した。';
+	await expect(page.locator('#sentence-32')).toHaveText(corrected);
+	await page.evaluate(({ sentences, markupSample }) => new Promise<void>((resolve, reject) => {
+		const request = indexedDB.open('ttsun-prototype', 1);
+		request.onupgradeneeded = () => {
+			const database = request.result;
+			const entries = database.createObjectStore('entries', { keyPath: ['mode', 'index'] });
+			const positions = database.createObjectStore('positions');
+			sentences.forEach((text, offset) => {
+				const index = 24 + offset;
+				entries.add({ mode: 'sentence', index, text: index === 32 ? markupSample : text });
+			});
+			positions.put(32, 'sentence');
+		};
+		request.onerror = () => reject(request.error);
+		request.onsuccess = () => {
+			request.result.close();
+			resolve();
+		};
+	}), { sentences, markupSample });
+
+	await page.goto('/reader/?mode=sentence');
+	const anchor = page.locator('#sentence-32');
+	await expect(anchor).toHaveText(corrected);
+	await expect.poll(async () => Math.round((await anchor.boundingBox())?.y ?? -1)).toBe(68);
+});
+
+test('wider inline translations keep Japanese glyphs at the row start in both modes', async ({ page }) => {
+	for (const { url, id, text } of [
+		{ url: '/control/sentence/2/', id: 'sentence-24', text: '夜明け前に観測所へ向かった。' },
+		{ url: '/reader/?mode=sentence&page=2', id: 'sentence-24', text: '夜明け前に観測所へ向かった。' },
+		{ url: '/control/vocabulary/2/', id: 'vocabulary-26', text: '赤道儀' },
+		{ url: '/reader/?mode=vocabulary&page=2', id: 'vocabulary-26', text: '赤道儀' }
+	]) {
 		await page.goto(url);
 		await page.addStyleTag({ content: `
 			.migaku-token { display: inline-flex; flex-direction: column; align-items: center !important; }
 			.migaku-ruby, .migaku-fragment { display: flex; flex-direction: column; }
 			.migaku-fragment .migaku-surface { text-align: center !important; }
 		` });
-		const word = page.locator('#vocabulary-26');
-		await expect(word).toHaveText('赤道儀');
+		const word = page.locator(`#${id}`);
+		await expect(word).toHaveText(text);
 		const offset = await word.evaluate((entry) => {
 			const token = document.createElement('span');
 			token.className = 'migaku-token';
@@ -65,13 +115,15 @@ test('wider inline translations keep vocabulary glyphs at the row start', async 
 			fragment.className = 'migaku-fragment';
 			const surface = document.createElement('span');
 			surface.className = 'migaku-surface';
-			surface.append(entry.firstChild!);
+			const original = entry.firstChild as Text;
+			const tail = original.splitText(3);
+			surface.append(original);
 			const translation = document.createElement('span');
 			translation.textContent = 'equatorial mount';
 			fragment.append(surface);
 			ruby.append(fragment);
 			token.append(ruby, translation);
-			entry.append(token);
+			entry.insertBefore(token, tail);
 			const glyphs = document.createRange();
 			glyphs.selectNodeContents(surface);
 			return glyphs.getBoundingClientRect().left - entry.getBoundingClientRect().left;

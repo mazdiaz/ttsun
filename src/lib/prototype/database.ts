@@ -13,8 +13,15 @@ interface PrototypeDatabase extends DBSchema {
 }
 
 export function openPrototypeDatabase() {
-	return openDB<PrototypeDatabase>('ttsun-prototype', 1, {
-		upgrade(database) {
+	return openDB<PrototypeDatabase>('ttsun-prototype', 2, {
+		upgrade(database, oldVersion, _newVersion, transaction) {
+			if (oldVersion === 1) {
+				// Preserve the entry index and saved positions when replacing the old markup sample.
+				const index = 32;
+				unwrap(transaction.objectStore('entries')).put({ mode: 'sentence', index, text: FIXTURES.sentence[index] });
+				return;
+			}
+
 			const entries = unwrap(database.createObjectStore('entries', { keyPath: ['mode', 'index'] }));
 			database.createObjectStore('positions');
 			for (const mode of MODES) {

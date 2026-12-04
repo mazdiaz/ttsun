@@ -29,18 +29,18 @@ The manual test origin is [http://127.0.0.1:4173/](http://127.0.0.1:4173/). For 
 |---|---|
 | Svelte and TypeScript | `pnpm check` passed with zero errors and zero warnings |
 | Static production build | `pnpm build` passed and emitted the home, reader shell, and four controls in `build/` |
-| Chromium | `pnpm test` passed all 13 tests, including vocabulary alignment with a simulated inline translation on both the static control and the IndexedDB reader. |
+| Chromium | `pnpm test` passed all 14 tests, including alignment with simulated inline translations in both modes, the sentence fixture upgrade with position recovery, and safe literal rendering in a test-only record. |
 | Real Migaku in Brave | On 2026-12-04 the user reported correct parsing, highlights, and known-word statistics across the static controls and both IndexedDB reader modes. The static vocabulary page exposed an alignment issue after inline translations loaded. After a CSS correction, a live recheck with Migaku Early Access in Brave showed aligned text and active highlights on vocabulary page 2 in both the static control and the IndexedDB reader. |
 | Real Migaku Full Power gate | Dictionary and card-editor behavior, repeated navigation and refresh, parsed DOM preservation, and reading-position recovery with the real extension still need explicit results. Google Chrome has yet to be tested. |
 
 ### Prototype choices and known limits
 
 - The fixed 24-entry batches make first and last entries easy to verify. Production batch sizes, configurable sizes and performance at scale remain unverified.
-- The isolated `ttsun-prototype` IndexedDB database uses only `entries` and `positions`. Its version 1 upgrade seeds the synthetic fixtures atomically. If fixtures change, update the database version and migrate the fixture entries so an existing profile still matches the static controls.
+- The isolated `ttsun-prototype` IndexedDB database uses only `entries` and `positions`. A fresh database seeds the current text atomically. Version 2 replaces the sentence containing angle brackets at its existing index and preserves stored positions. The markup-like sample lives only in the tests.
 - The reader uses native IndexedDB tests through Playwright. Unit-test tooling and CI can be added when the importer or another feature needs them.
 - Extra space at the end of the reader lets the final entry align with the reading position after shrinking the type or enlarging the window. The reader tracks an entry index. A sudden tab or browser closure can lose the last unsaved scroll update.
 - The prototype compares static HTML with full-document IndexedDB navigation. Client-side navigation, HTTPS hosting, and compatibility beyond the reported Brave checks remain unverified. Timing measures cover the app only.
-- The vocabulary-only CSS adjustment aligns the Japanese text within Migaku’s inline translation markup. It leaves the annotation space and does not modify extension-generated nodes. Recheck the alignment when upgrading the extension.
+- The reader CSS aligns the Japanese text within Migaku’s inline translation markup in both modes while preserving annotation space. Vocabulary alignment was verified live in Brave. The live sentence recheck was blocked when browser automation could not identify the active URL. Recheck the alignment when upgrading the extension.
 - Hosting provider, production domain and license still need a decision.
 
 ## Manual Migaku Full Power test

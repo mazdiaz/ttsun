@@ -14,7 +14,7 @@
 	<span>Static control · {data.mode} · page {data.page}</span>
 </header>
 
-<main class="reader-text" data-reader-text data-mode={data.mode} lang="ja">
+<main class="reader-text" data-reader-text lang="ja">
 	{#each data.texts as text, offset}
 		<p id="{data.mode}-{data.start + offset}" data-entry-index={data.start + offset}>{text}</p>
 	{/each}

@@ -97,12 +97,12 @@ button { cursor: pointer; }
 	scroll-margin-top: calc(var(--reader-bar-height) + var(--reader-anchor-gap));
 }
 
-/* Keep vocabulary text aligned when Migaku gives an inline translation a wider box. */
-.reader-text[data-mode='vocabulary'] > p .migaku-token > :is(.migaku-ruby, .migaku-fragment) {
+/* Align Japanese text within Migaku tokens that reserve space for wider annotations. */
+.reader-text > p .migaku-token > :is(.migaku-ruby, .migaku-fragment) {
 	align-self: flex-start;
 }
 
-.reader-text[data-mode='vocabulary'] > p .migaku-fragment .migaku-surface {
+.reader-text > p .migaku-fragment .migaku-surface {
 	text-align: start !important;
 }
 
