@@ -73,4 +73,23 @@ The importer checks for identical bytes before parsing and rechecks inside the I
 
 - Phase 6.3 uses provisional limits of 10 MiB, 50,000 records plus the header, and 500,000 fields per file. The importer can be cancelled while checking or parsing. It completes or rolls back once saving begins.
 - Automated tests used synthetic data. The private Shuukura reference counts and Migaku behavior on imported collections have yet to be confirmed.
-- Phase 6.4 is the complete storage engine. The import milestone establishes the collection, source row, derived-entry and position stores. The full library and cover workflow belongs to later phases.
+- Phase 6.3 establishes the collection, source row, derived-entry and position stores.
+
+## Phase 6.4 · Storage engine
+
+Version 2 of the `ttsun` IndexedDB database adds a local `covers` store through an additive upgrade. Existing version 1 collections, source rows, batches and positions stay in place. An upgrade blocked by another tab shows instructions to close the older tab. A newer database version is left intact and the user is directed to that app version.
+
+**Manage** on each library row exposes metadata-only renaming, local cover replacement and removal, and confirmed collection deletion. PNG, JPEG and WebP covers up to 10 MiB are decoded locally and resized to fit within 320 × 480 pixels without upscaling. The cover and its metadata are committed together. Deletion uses one transaction for the collection, original rows, both derived modes, positions and cover. The library refreshes changes from other tabs and loads a cover image only when its management panel is open.
+
+Reading progress uses the timestamp of the captured reading activity. A delayed write from an older tab cannot replace a newer position for that mode. The most recent activity or deliberate mode selection determines the last mode. Opening a saved batch records a separate last-opened timestamp and leaves its stored position timestamp alone. Storage checks confirm that the collection still exists before writing progress. The library shows estimated browser storage usage and offers an optional persistence request.
+
+### Verification
+
+- `pnpm check` completed with zero errors and zero warnings. The static build and all 31 Chromium tests passed through `pnpm test`.
+- Tests exercise a populated version 1 upgrade, blocked and newer-version handling, cross-tab renaming and deletion, deletion rollback, cover resize/replacement/removal and quota rollback, persistence denial, protection against stale and passive reading-position writes, and retention of a pending import when another tab deletes its duplicate.
+
+### Limits and next step
+
+- The library continues to use a compact list. The bookshelf, generated covers, artwork display and library organization controls belong to Phase 6.5.
+- Collections remain local to the current browser profile and origin. Backup/restore remains a follow-up. The version upgrade was verified in Chromium with a synthetic legacy database.
+- The cover file size limit applies to the encoded image. The browser decodes the source before downscaling it.

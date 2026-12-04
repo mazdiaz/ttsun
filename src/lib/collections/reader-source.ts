@@ -1,4 +1,4 @@
-import { openCollections } from './database';
+import { finishTransaction, openCollections, type OpenCallbacks } from './database';
 import { openPrototypeDatabase, readBatch as readPrototypeBatch } from '$lib/prototype/database';
 import { BATCH_SIZE, PAGE_COUNT, type Mode } from '$lib/prototype/fixtures';
 
@@ -8,11 +8,12 @@ export interface ReaderSource {
 	lastMode: Mode;
 	readBatch(mode: Mode, page: number): Promise<{ index: number; text: string }[]>;
 	readPosition(mode: Mode): Promise<number | undefined>;
-	savePosition(mode: Mode, index: number): Promise<unknown>;
+	savePosition(mode: Mode, index: number, activityAt: number): Promise<unknown>;
+	markOpened?(openedAt: number, selectedMode?: Mode): Promise<void>;
 	close(): void;
 }
 
-export async function openReaderSource(collectionId: string | null): Promise<ReaderSource | undefined> {
+export async function openReaderSource(collectionId: string | null, callbacks: OpenCallbacks): Promise<ReaderSource | undefined> {
 	if (collectionId === null) {
 		const database = await openPrototypeDatabase();
 		return {
@@ -26,7 +27,7 @@ export async function openReaderSource(collectionId: string | null): Promise<Rea
 		};
 	}
 
-	const database = await openCollections();
+	const database = await openCollections(callbacks);
 	try {
 		const collection = await database.get('collections', collectionId);
 		if (!collection) {
@@ -46,22 +47,41 @@ export async function openReaderSource(collectionId: string | null): Promise<Rea
 			async readPosition(mode) {
 				return (await database.get('positions', [collectionId, mode]))?.index;
 			},
-			async savePosition(mode, index) {
+			markOpened(openedAt, selectedMode) {
+				const tx = database.transaction('collections', 'readwrite');
+				return finishTransaction(tx, async () => {
+					const current = await tx.store.get(collectionId);
+					if (!current) throw new Error('Collection not found');
+					const newerOpen = openedAt > (current.lastOpenedAt ?? 0);
+					const newerSelection = selectedMode && openedAt > (current.lastActivityAt ?? 0);
+					if (newerOpen) current.lastOpenedAt = openedAt;
+					if (newerSelection) {
+						current.lastMode = selectedMode;
+						current.lastActivityAt = openedAt;
+					}
+					if (newerOpen || newerSelection) await tx.store.put(current);
+				});
+			},
+			savePosition(mode, index, activityAt) {
 				const tx = database.transaction(['collections', 'positions'], 'readwrite');
 				const collections = tx.objectStore('collections');
-				try {
-					const current = await collections.get(collectionId);
-					if (!current) throw new Error('Collection not found');
-					await Promise.all([
-						tx.objectStore('positions').put({ collectionId, mode, index, updatedAt: Date.now() }),
-						current.lastMode !== mode && collections.put({ ...current, lastMode: mode }),
-						tx.done
+				const positions = tx.objectStore('positions');
+				return finishTransaction(tx, async () => {
+					const [current, saved] = await Promise.all([
+						collections.get(collectionId), positions.get([collectionId, mode])
 					]);
-				} catch (error) {
-					try { tx.abort(); } catch { /* The transaction has already ended. */ }
-					await tx.done.catch(() => {});
-					throw error;
-				}
+					if (!current) throw new Error('Collection not found');
+					const newerPosition = !saved || activityAt > saved.updatedAt;
+					const newerActivity = activityAt > (current.lastActivityAt ?? 0);
+					if (newerActivity) {
+						current.lastMode = mode;
+						current.lastActivityAt = activityAt;
+					}
+					await Promise.all([
+						newerPosition && positions.put({ collectionId, mode, index, updatedAt: activityAt }),
+						newerActivity && collections.put(current)
+					]);
+				});
 			},
 			close: () => database.close()
 		};

@@ -13,6 +13,15 @@ export interface Collection {
 	rowCount: number;
 	counts: Record<Mode, number>;
 	lastMode: Mode;
+	lastOpenedAt?: number;
+	lastActivityAt?: number;
+	hasCover?: true;
+}
+
+export interface CoverImage {
+	blob: Blob;
+	width: number;
+	height: number;
 }
 
 interface StoredEntry extends DerivedEntry {
@@ -31,24 +40,65 @@ interface CollectionDatabase extends DBSchema {
 		key: [string, Mode];
 		value: { collectionId: string; mode: Mode; index: number; updatedAt: number };
 	};
+	covers: { key: string; value: CoverImage & { collectionId: string } };
 }
 
-export function openCollections() {
-	return openDB<CollectionDatabase>('ttsun', 1, {
-		upgrade(database) {
-			database.createObjectStore('collections', { keyPath: 'id' }).createIndex('fingerprint', 'fingerprint');
-			database.createObjectStore('sourceRows', { keyPath: ['collectionId', 'rowIndex'] });
-			database.createObjectStore('sentences', { keyPath: ['collectionId', 'index'] });
-			database.createObjectStore('vocabulary', { keyPath: ['collectionId', 'index'] });
-			database.createObjectStore('positions', { keyPath: ['collectionId', 'mode'] });
+export interface OpenCallbacks {
+	blocked?: () => void;
+	closed?: () => void;
+}
+
+export const BLOCKED_STORAGE = 'Close the other Ttsun tabs to finish updating browser storage.';
+export const CLOSED_STORAGE = 'The storage connection closed. Reload Ttsun to continue.';
+
+export function openCollections(callbacks: OpenCallbacks = {}) {
+	return openDB<CollectionDatabase>('ttsun', 2, {
+		upgrade(database, oldVersion) {
+			if (oldVersion === 0) {
+				database.createObjectStore('collections', { keyPath: 'id' }).createIndex('fingerprint', 'fingerprint');
+				database.createObjectStore('sourceRows', { keyPath: ['collectionId', 'rowIndex'] });
+				database.createObjectStore('sentences', { keyPath: ['collectionId', 'index'] });
+				database.createObjectStore('vocabulary', { keyPath: ['collectionId', 'index'] });
+				database.createObjectStore('positions', { keyPath: ['collectionId', 'mode'] });
+			}
+			database.createObjectStore('covers', { keyPath: 'collectionId' });
 		},
+		blocked: callbacks.blocked,
 		blocking(_version, _nextVersion, event) {
 			(event.target as IDBDatabase).close();
-		}
+			callbacks.closed?.();
+		},
+		terminated: callbacks.closed
 	});
 }
 
 export type CollectionsDatabase = Awaited<ReturnType<typeof openCollections>>;
+
+export async function finishTransaction<T>(
+	transaction: { done: Promise<unknown>; abort(): void },
+	write: () => T | Promise<T>
+): Promise<T> {
+	try {
+		const result = await write();
+		await transaction.done;
+		return result;
+	} catch (error) {
+		// Synchronous failures while queuing requests must also roll back earlier writes.
+		try { transaction.abort(); } catch { /* The transaction has already ended. */ }
+		await transaction.done.catch(() => {});
+		throw error;
+	}
+}
+
+export function storageError(error: unknown, fallback: string) {
+	if (error instanceof DOMException && error.name === 'VersionError') {
+		return 'This library was opened by a newer version of Ttsun. Open that version to access it.';
+	}
+	if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+		return `${fallback} The browser storage limit was reached.`;
+	}
+	return fallback;
+}
 
 export function findDuplicate(database: CollectionsDatabase, fingerprint: string) {
 	return database.getFromIndex('collections', 'fingerprint', fingerprint);
@@ -78,12 +128,11 @@ export async function commitImport(
 	};
 
 	const transaction = database.transaction(['collections', 'sourceRows', 'sentences', 'vocabulary', 'positions'], 'readwrite');
-	try {
+	return finishTransaction(transaction, async () => {
 		const collections = transaction.objectStore('collections');
 		// Recheck within the write transaction so simultaneous imports cannot both save silently.
 		const existing = await collections.index('fingerprint').get(fingerprint);
 		if (existing && !allowCopy) {
-			await transaction.done;
 			return { type: 'duplicate', collection: existing };
 		}
 
@@ -98,12 +147,6 @@ export async function commitImport(
 		const positions = unwrap(transaction.objectStore('positions'));
 		if (counts.sentence > 0) positions.add({ collectionId: id, mode: 'sentence', index: 0, updatedAt: importedAt });
 		positions.add({ collectionId: id, mode: 'vocabulary', index: 0, updatedAt: importedAt });
-		await transaction.done;
 		return { type: 'saved', collection };
-	} catch (error) {
-		// A synchronous failure while queuing requests also has to roll back earlier writes.
-		try { transaction.abort(); } catch { /* The transaction has already ended. */ }
-		await transaction.done.catch(() => {});
-		throw error;
-	}
+	});
 }

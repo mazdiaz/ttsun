@@ -3,6 +3,7 @@
 	import { base } from '$app/paths';
 	import { DEFAULT_APPEARANCE, FONT_SIZES, THEME_OPTIONS, readAppearance, saveAppearance, type Appearance } from '$lib/prototype/appearance';
 	import { openReaderSource, type ReaderSource } from '$lib/collections/reader-source';
+	import { BLOCKED_STORAGE, CLOSED_STORAGE, storageError } from '$lib/collections/database';
 	import { isMode, type Mode } from '$lib/prototype/fixtures';
 
 	let header: HTMLElement;
@@ -10,6 +11,8 @@
 	let source: ReaderSource | undefined;
 	let paragraphs: HTMLParagraphElement[] = [];
 	let anchor = 0;
+	let anchorActivityAt: number | undefined;
+	let observedScrollY = 0;
 	let saveTimer: number | undefined;
 	let navigating = false;
 
@@ -24,6 +27,7 @@
 	let ready = $state(false);
 	let controlsOpen = $state(false);
 	let loadError = $state('');
+	let storageNotice = $state('');
 	let positionError = $state(false);
 	let appearanceError = $state(false);
 	let appearance = $state<Appearance>(DEFAULT_APPEARANCE);
@@ -71,11 +75,13 @@
 		if (!entry) return;
 		anchor = index;
 		window.scrollTo(0, window.scrollY + entry.getBoundingClientRect().top - anchorLine());
+		observedScrollY = window.scrollY;
 	}
 
 	async function savePosition(index: number) {
+		if (anchorActivityAt === undefined && collectionId !== null) return true;
 		try {
-			await source?.savePosition(mode, index);
+			await source?.savePosition(mode, index, anchorActivityAt ?? performance.timeOrigin);
 			positionError = false;
 			return true;
 		} catch {
@@ -90,9 +96,19 @@
 		if (ready) void savePosition(anchor);
 	}
 
+	function captureAnchor() {
+		const scrollY = window.scrollY;
+		if (scrollY === observedScrollY) return false;
+		observedScrollY = scrollY;
+		const current = firstVisibleEntry();
+		if (current === anchor) return false;
+		anchor = current;
+		anchorActivityAt = performance.timeOrigin + performance.now();
+		return true;
+	}
+
 	function onScroll() {
-		if (!ready) return;
-		anchor = firstVisibleEntry();
+		if (!ready || !captureAnchor()) return;
 		if (saveTimer === undefined) saveTimer = window.setTimeout(flushPosition, 120);
 	}
 
@@ -104,7 +120,7 @@
 		navigating = true;
 		window.clearTimeout(saveTimer);
 		saveTimer = undefined;
-		anchor = firstVisibleEntry();
+		captureAnchor();
 		if (await savePosition(anchor) || allowUnsaved) window.location.assign(destination);
 		else navigating = false;
 	}
@@ -130,11 +146,15 @@
 				const requestedMode = params.get('mode');
 				collectionId = params.get('id');
 				const indexedDBStart = performance.now();
-				const connection = await openReaderSource(collectionId);
+				const connection = await openReaderSource(collectionId, {
+					blocked() { if (active) storageNotice = BLOCKED_STORAGE; },
+					closed() { if (active) storageNotice = CLOSED_STORAGE; }
+				});
 				if (!active) {
 					connection?.close();
 					return;
 				}
+				storageNotice = '';
 				if (!connection) {
 					loadError = 'This collection is unavailable. Return to the library to open a saved collection.';
 					return;
@@ -179,9 +199,26 @@
 				restoreEntry(canResume ? saved : first);
 				readyTime = Math.round(performance.measure('ttsun:reader-ready', { start: 0 }).duration);
 				ready = true;
-				if (anchor !== saved || mode !== connection.lastMode) void savePosition(anchor);
-			} catch {
-				if (active) loadError = 'The reader batch could not be loaded from browser storage.';
+				if (collectionId === null) {
+					if (anchor !== saved || mode !== connection.lastMode) void savePosition(anchor);
+				} else {
+					const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+					const directNavigation = navigation?.type === 'navigate';
+					const modeSelection = directNavigation && requestedMode === mode ? mode : undefined;
+					// Opening a saved anchor records a visit, but only a deliberate batch change records progress.
+					void connection.markOpened?.(performance.timeOrigin, modeSelection).catch(() => {
+						if (active) storageNotice = 'Could not record when this collection was opened.';
+					});
+					if (directNavigation && validPage(requestedPage) && !canResume) {
+						anchorActivityAt = performance.timeOrigin;
+						void savePosition(anchor);
+					}
+				}
+			} catch (cause) {
+				if (active) {
+					storageNotice = '';
+					loadError = storageError(cause, 'The reader batch could not be loaded from browser storage.');
+				}
 			}
 		}
 
@@ -262,11 +299,15 @@
 	<p class="reader-message" role="alert">{loadError}
 		<button type="button" onclick={() => window.location.reload()}>Retry</button>
 	</p>
-{:else if loading}
+{:else if loading && !storageNotice}
 	<p class="reader-message" role="status">Loading the batch…</p>
 {/if}
 
-{#if positionError}
+{#if storageNotice}
+	<p class={ready ? 'position-error' : 'reader-message'} role="status">{storageNotice}</p>
+{/if}
+
+{#if positionError && !storageNotice}
 	<p class="position-error" role="alert">The reading position could not be saved. Try again or return to Ttsun.</p>
 {/if}
 

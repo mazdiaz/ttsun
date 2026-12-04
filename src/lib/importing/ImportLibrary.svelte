@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
-	import { commitImport, findDuplicate, openCollections, type Collection, type CollectionsDatabase } from '$lib/collections/database';
+	import { BLOCKED_STORAGE, CLOSED_STORAGE, commitImport, findDuplicate, openCollections, storageError, type Collection, type CollectionsDatabase } from '$lib/collections/database';
+	import CollectionList from '$lib/collections/CollectionList.svelte';
+	import StorageStatus from '$lib/collections/StorageStatus.svelte';
 	import type { ParsedImport } from './csv';
 	import type { ImportRequest, ImportResult } from './protocol';
 
@@ -14,7 +16,9 @@
 		allowCopy: boolean;
 	}
 
-	let database: CollectionsDatabase | undefined;
+	let database = $state.raw<CollectionsDatabase>();
+	let channel: BroadcastChannel | undefined;
+	let refreshSequence = 0;
 	let job: Job | undefined;
 	let collections = $state<Collection[]>([]);
 	let available = $state(false);
@@ -22,9 +26,37 @@
 	let duplicate = $state<Collection>();
 	let error = $state('');
 	let notice = $state('');
+	let storageNotice = $state('');
 
 	function readerUrl(collection: Collection) {
 		return `${base}/reader/?${new URLSearchParams({ id: collection.id })}`;
+	}
+
+	async function refreshLibrary() {
+		const connection = database;
+		if (!connection) return;
+		const sequence = ++refreshSequence;
+		try {
+			const records = await connection.getAll('collections');
+			if (connection !== database || sequence !== refreshSequence) return;
+			collections = records.sort((a, b) => b.importedAt - a.importedAt);
+			if (job && phase === 'duplicate') {
+				const previousId = duplicate?.id;
+				duplicate = records.find((record) => record.id === previousId) ??
+					records.find((record) => record.fingerprint === job?.fingerprint);
+			}
+			storageNotice = '';
+			available = true;
+		} catch (cause) {
+			if (connection === database && sequence === refreshSequence) {
+				storageNotice = storageError(cause, 'Could not read browser storage. Reload Ttsun and retry.');
+			}
+		}
+	}
+
+	function collectionsChanged() {
+		channel?.postMessage('collections-changed');
+		return refreshLibrary();
 	}
 
 	function finish(current: Job) {
@@ -64,22 +96,36 @@
 				showDuplicate(result.collection);
 				return;
 			}
-			collections = [result.collection, ...collections];
 			notice = `Imported ${result.collection.title}.`;
 			if (data.unmatchedMarkers > 0) {
 				notice += ` Unmatched Jiten markers were kept in ${data.unmatchedMarkers} source record(s).`;
 			}
+			await collectionsChanged();
 			finish(current);
-		} catch {
-			fail(current, 'Could not save the collection to browser storage. Try the import again.');
+		} catch (cause) {
+			fail(current, storageError(cause, 'Could not save the collection to browser storage. Try the import again.'));
 		}
 	}
 
-	function copy() {
+	function continueImport(allowCopy: boolean) {
 		if (!job) return;
-		job.allowCopy = true;
+		job.allowCopy = allowCopy;
 		if (job.parsed) void save(job);
 		else requestParse(job);
+	}
+
+	async function openExisting(event: MouseEvent) {
+		if (!database || !job?.fingerprint || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		const current = job;
+		try {
+			const existing = await findDuplicate(database, job.fingerprint);
+			if (job !== current || phase !== 'duplicate') return;
+			if (existing) window.location.assign(readerUrl(existing));
+			else duplicate = undefined;
+		} catch (cause) {
+			error = storageError(cause, 'Could not open the existing collection.');
+		}
 	}
 
 	function cancel() {
@@ -132,26 +178,43 @@
 
 	onMount(() => {
 		let active = true;
+		try {
+			channel = new BroadcastChannel('ttsun-collections');
+			channel.onmessage = ({ data }) => { if (data === 'collections-changed') void refreshLibrary(); };
+		} catch { /* Focus and history navigation still refresh the library. */ }
+		window.addEventListener('focus', refreshLibrary);
+		window.addEventListener('pageshow', refreshLibrary);
 		void (async () => {
 			try {
-				const connection = await openCollections();
+				const connection = await openCollections({
+					blocked() { if (active) storageNotice = BLOCKED_STORAGE; },
+					closed() {
+						if (!active) return;
+						database = undefined;
+						available = false;
+						if (job) finish(job);
+						storageNotice = CLOSED_STORAGE;
+					}
+				});
 				if (!active) {
 					connection.close();
 					return;
 				}
 				database = connection;
-				const records = await connection.getAll('collections');
-				if (!active) return;
-				collections = records.sort((a, b) => b.importedAt - a.importedAt);
-				available = true;
-			} catch {
-				if (active) error = 'Could not open browser storage. Reload Ttsun and retry.';
+				await refreshLibrary();
+			} catch (cause) {
+				if (active) storageNotice = storageError(cause, 'Could not open browser storage. Reload Ttsun and retry.');
 			}
 		})();
 		return () => {
 			active = false;
 			if (job) finish(job);
 			database?.close();
+			database = undefined;
+			channel?.close();
+			channel = undefined;
+			window.removeEventListener('focus', refreshLibrary);
+			window.removeEventListener('pageshow', refreshLibrary);
 		};
 	});
 </script>
@@ -189,11 +252,19 @@
 		<small>Choose or drop a CSV up to 10 MiB. Files stay on this device.</small>
 	</div>
 
-	{#if duplicate}
-		<p>This file is already in the library as <strong>{duplicate.title}</strong>.</p>
+	{#if phase === 'duplicate'}
+		{#if duplicate}
+			<p>This file is already in the library as <strong>{duplicate.title}</strong>.</p>
+		{:else}
+			<p>The existing collection was removed. You can still import the selected file.</p>
+		{/if}
 		<div class="actions">
-			<a href={readerUrl(duplicate)} data-sveltekit-reload>Open existing</a>
-			<button type="button" onclick={copy}>Import independent copy</button>
+			{#if duplicate}
+				<a href={readerUrl(duplicate)} data-sveltekit-reload onclick={openExisting}>Open existing</a>
+				<button type="button" onclick={() => continueImport(true)}>Import independent copy</button>
+			{:else}
+				<button type="button" onclick={() => continueImport(false)}>Continue import</button>
+			{/if}
 			<button type="button" onclick={cancel}>Cancel import</button>
 		</div>
 	{:else if phase}
@@ -205,19 +276,14 @@
 		<p role="status">{notice}</p>
 	{/if}
 	{#if error}<p role="alert">{error}</p>{/if}
+	{#if storageNotice}<p role="status">{storageNotice}</p>{/if}
 
-	{#if collections.length}
-		<ul class="collections" data-sveltekit-reload>
-			{#each collections as collection (collection.id)}
-				<li>
-					<a href={readerUrl(collection)}>{collection.title}</a>
-					<small>{collection.counts.sentence} sentences · {collection.counts.vocabulary} words</small>
-				</li>
-			{/each}
-		</ul>
+	{#if database && collections.length}
+		<CollectionList {database} {collections} onChange={collectionsChanged} />
 	{:else if available}
 		<p>No collections yet.</p>
 	{/if}
+	{#if available}<StorageStatus />{/if}
 </section>
 
 <style>
@@ -230,7 +296,4 @@
 	}
 	.import-area input { max-width: 100%; }
 	.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; margin-block: 0.75rem; }
-	.collections { padding: 0; list-style: none; }
-	.collections li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.35rem 1rem; padding-block: 0.45rem; }
-	.collections a { overflow-wrap: anywhere; }
 </style>
