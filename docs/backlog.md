@@ -6,6 +6,7 @@ Not committed to v1:
 - Multi-column word layout and advanced filtering/sorting.
 - Folders, series, tags and automatic Jiten metadata/cover retrieval. Generated and optional custom local covers are now included in V1 (D12).
 - Manual bookmarks and additional mining modes.
+- Customizable reader settings panel placement and alternative settings layouts (D14).
 - Backup/restore (prioritize soon after prototype due to local storage risks).
 - Installable offline PWA; extension may still need network.
 - Direct Jiten API integration after terms/licensing review; no bulk mirroring.
