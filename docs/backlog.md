@@ -4,7 +4,7 @@ Not committed to v1:
 - Vertical Japanese reading (explicitly deferred by user).
 - TXT and APKG imports; additional data sources.
 - Multi-column word layout and advanced filtering/sorting.
-- Folders, series, tags, custom covers and automatic Jiten metadata.
+- Folders, series, tags and automatic Jiten metadata/cover retrieval. Generated and optional custom local covers are now included in V1 (D12).
 - Manual bookmarks and additional mining modes.
 - Backup/restore (prioritize soon after prototype due to local storage risks).
 - Installable offline PWA; extension may still need network.
