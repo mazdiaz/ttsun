@@ -44,6 +44,8 @@ Illustrative layout:
 Sample text is illustrative, not sourced from an export.
 
 ## Settings
+Global settings are accessible from the library; quick reader settings use a side panel (D14), proposed on the right, opened on demand. Alternative layouts and customizable placement are deferred. Adapt panel presentation to narrow screens and preserve the reading anchor and parsed text during appearance changes.
+
 Global preferences: theme (system/light/dark/sepia), Gothic/Mincho fonts, font size/weight, line height, entry spacing, reader width, separate batch sizes, library view and sorting. Auto-save; reset defaults; live appearance preview. CSS-only changes should not recreate parsed text. Per-collection position and last mode persist separately.
 
 Proposed defaults: system theme, Gothic 22px regular, line height 1.8, compact 8px spacing, maximum reader width 900px, 200 sentences or 500 words per page. Adjustable sizes and display-all option with warning about Migaku limits. Focus mode controls must remain discoverable. Keyboard navigation and shortcut assignments require conflict testing.
