@@ -1,5 +1,27 @@
-# UI/UX design — pending Phase 4
+# UI/UX design — Phase 4
 
-Reference: Ttsu Ebook Reader. See [application design](02-application-design.md) for agreed direction and preliminary wireframe.
+## 4.1 Visual identity — agreed direction
 
-Next: visual tokens (colors, spacing, typography), responsive library/reader/settings layouts, empty/import/error states, focus controls, accessibility and keyboard behavior. Prior chat mockups were illustrative. No final brand, logo or high-fidelity design approved. Prioritize stable native text and responsiveness over animation.
+The user selected option A: Ttsu-like classic, rather than a modern card-heavy dashboard. Prioritize familiarity, compact functional controls, fast response, unobtrusive branding, simple outlined icons, thin borders, modest corner rounding, minimal shadows and transitions. Ttsun should remain distinguishable from Ttsu. Japanese reader text takes precedence over decorative UI. Migaku owns word-status indicators.
+
+## Proposed design tokens (not individually approved)
+
+| Theme | Background | Surface | Text | Border | Accent |
+|---|---|---|---|---|---|
+| Light | #FAFAFA | #FFFFFF | #222222 | #E0E0E0 | #527DA5 |
+| Dark | #181818 | #222222 | #DEDEDE | #363636 | #83ABC9 |
+| Sepia | #F0E6D2 | #F7EFDF | #514638 | #D4C8B3 | #8B785E |
+
+System theme is the proposed default. Verify contrast, focus states and compatibility with Migaku colors during implementation. Use accent sparingly, not on mineable words.
+
+System sans-serif UI; Japanese Gothic and Mincho font stacks with local/system fonts first. Proposed sizes: application title 24px, section heading 18px, UI text 14px, secondary text 12px, reader text 22px adjustable, line height 1.8. Spacing scale 4/8/12/16/24/32px; toolbar 48–56px; radius 4–6px; borders 1px; reader max width 900px; covers 2:3. These are initial working values subject to accessibility and performance testing.
+
+Branding: use simple Ttsun wordmark initially; no finalized logo or icon. No requirement to copy Ttsu's assets or exact colors.
+
+## 4.2 Library — next design discussion
+
+Follow the flat bookshelf and import behavior already specified in [application design](02-application-design.md). Proposed compact top toolbar, cover grid with title and position indicator, optional list view, search/sort controls, empty-state import affordance, collection context menu. Exact placement and interaction design pending discussion.
+
+## Remaining work
+
+4.3 Reader interface; 4.4 Settings interface; 4.5 Responsive design; 4.6 Final design specification. Include accessibility, empty/loading/error states, focus controls and keyboard behavior. Previous chat mockups are illustrative, not implemented. Prioritize stable native HTML reader text and responsiveness over animation. No real Migaku tests yet.
