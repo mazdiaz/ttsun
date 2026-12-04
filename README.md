@@ -12,7 +12,7 @@ Ttsun is a separate project, not a replacement for Jiten or Migaku. It does not 
 
 ## Project status
 
-Phase 6.2 includes static Japanese controls and an IndexedDB reader with synthetic sentence and vocabulary batches. The project owner reported a pass for the Migaku Full Power workflow in Brave. See [development progress](docs/development-progress.md) for the test results and the Phase 6.3 handoff.
+Phase 6.3 adds local Jiten CSV import. Choose or drop an export on the library page, then open the saved collection in Sentences or Vocabulary. Exact duplicate files offer a choice to open the existing collection or save an independent copy. The library also retains the synthetic fixtures used for the Brave Migaku Full Power check. See [development progress](docs/development-progress.md) for verification results and scope.
 
 ## Documentation
 
@@ -29,6 +29,8 @@ Phase 6.2 includes static Japanese controls and an IndexedDB reader with synthet
 ## Initial scope
 
 CSV import, flat persistent local library, horizontal sentence and vocabulary modes, original CSV order, cleaned and deduplicated sentences, configurable batches, automatic independent reading positions, and reader appearance settings. Ttsu is the behavioral and visual reference, not a commitment to fork its source. The V1 design is desktop-first with responsive mobile/tablet layouts, generated and optional custom covers, hidden-by-default reader controls and an on-demand settings side panel.
+
+The current importer accepts UTF-8 comma-separated files with a `Word` header and optional `ExampleSentence` header. The prototype caps an import at 10 MiB, 50,000 records plus the header, and 500,000 fields. Use localhost or HTTPS. Collections stay in the browser profile and origin where they were imported.
 
 ## Development notes
 

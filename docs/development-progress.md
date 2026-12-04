@@ -54,4 +54,22 @@ The manual test origin is [http://127.0.0.1:4173/](http://127.0.0.1:4173/). For 
 
 ### Gate and next step
 
-The project owner confirmed the Brave workflow in both modes. Phase 6.3 is the local Jiten CSV importer, starting with synthetic fixtures for CSV parsing, ordered vocabulary and sentence extraction, and transactional storage. Implementation awaits the project owner’s approval to proceed.
+The project owner confirmed the Brave workflow in both modes and approved proceeding to the local Jiten CSV importer.
+
+## Phase 6.3 · Jiten CSV import
+
+The library accepts one CSV at a time through the file picker or drag and drop. A dedicated worker hashes the original bytes, decodes UTF-8, validates the CSV structure and processes it with Papa Parse. It accepts BOM, quoted commas, escaped quotes, multiline fields and mixed record endings. It preserves the original header order and parsed source fields, including unknown columns. Vocabulary retains duplicates in source order. Sentences retain their first cleaned occurrence in source order. Paired Jiten markers are removed from the displayed sentences and unmatched markers are retained with an import notice.
+
+The importer checks for identical bytes before parsing and rechecks inside the IndexedDB write transaction. Users can open the existing collection, create an independent copy or cancel. The `ttsun` database commits collection metadata, source rows, derived entries and initial positions together. The library loads metadata only. Saved collections use full-document reader navigation with 200 sentences or 500 words per batch, separate positions per mode and last-mode recovery. The `ttsun-prototype` database remains separate for the synthetic controls.
+
+### Verification
+
+- `pnpm install --frozen-lockfile` succeeded. `pnpm check` found zero errors and zero warnings.
+- The static production build succeeded through `pnpm test`. All 22 Chromium tests passed, including malformed CSV and UTF-8 validation, mixed line endings, native IndexedDB rollback, concurrent duplicates, cancellation, drag and drop, bounded batches, source fidelity and resume. The import test observed no off-origin requests.
+- One production-preview smoke run imported a generated 772,520-byte CSV with 3,062 source rows. It saved the expected 3,062 vocabulary entries and 1,692 unique sentences, and rendered the first batch of 200 sentences. File selection to visible collection took about 925 ms on this run.
+
+### Limits and next step
+
+- Phase 6.3 uses provisional limits of 10 MiB, 50,000 records plus the header, and 500,000 fields per file. The importer can be cancelled while checking or parsing. It completes or rolls back once saving begins.
+- Tests used synthetic data. The private Shuukura export and Migaku on imported collections remain unverified. Import an actual export in the same Brave profile and origin, compare the collection counts, and check Migaku on one batch in both modes.
+- Phase 6.4 is the complete storage engine. The import milestone establishes the collection, source row, derived-entry and position stores. The full library and cover workflow belongs to later phases.

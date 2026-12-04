@@ -2,12 +2,12 @@
 	import { onMount, tick } from 'svelte';
 	import { base } from '$app/paths';
 	import { DEFAULT_APPEARANCE, FONT_SIZES, THEME_OPTIONS, readAppearance, saveAppearance, type Appearance } from '$lib/prototype/appearance';
-	import { openPrototypeDatabase, readBatch, type Database } from '$lib/prototype/database';
-	import { BATCH_SIZE, PAGE_COUNT, isMode, isPage, type Mode } from '$lib/prototype/fixtures';
+	import { openReaderSource, type ReaderSource } from '$lib/collections/reader-source';
+	import { isMode, type Mode } from '$lib/prototype/fixtures';
 
 	let header: HTMLElement;
 	let textRegion: HTMLElement;
-	let database: Database | undefined;
+	let source: ReaderSource | undefined;
 	let paragraphs: HTMLParagraphElement[] = [];
 	let anchor = 0;
 	let saveTimer: number | undefined;
@@ -15,10 +15,15 @@
 
 	let mode = $state<Mode>('sentence');
 	let page = $state(1);
+	let counts = $state<Record<Mode, number>>({ sentence: 0, vocabulary: 0 });
+	let batchSize = $state(1);
+	let entryCount = $state(0);
+	let pageCount = $derived(Math.ceil(counts[mode] / batchSize));
+	let collectionId = $state<string | null>(null);
 	let loading = $state(true);
 	let ready = $state(false);
 	let controlsOpen = $state(false);
-	let loadError = $state(false);
+	let loadError = $state('');
 	let positionError = $state(false);
 	let appearanceError = $state(false);
 	let appearance = $state<Appearance>(DEFAULT_APPEARANCE);
@@ -26,6 +31,7 @@
 
 	function readerUrl(targetMode: Mode, targetPage?: number) {
 		const params = new URLSearchParams({ mode: targetMode });
+		if (collectionId !== null) params.set('id', collectionId);
 		if (targetPage !== undefined) params.set('page', String(targetPage));
 		return `${base}/reader/?${params}`;
 	}
@@ -61,7 +67,7 @@
 	}
 
 	function restoreEntry(index: number) {
-		const entry = paragraphs[index - (page - 1) * BATCH_SIZE];
+		const entry = paragraphs[index - (page - 1) * batchSize];
 		if (!entry) return;
 		anchor = index;
 		window.scrollTo(0, window.scrollY + entry.getBoundingClientRect().top - anchorLine());
@@ -69,7 +75,7 @@
 
 	async function savePosition(index: number) {
 		try {
-			await database?.put('positions', index, mode);
+			await source?.savePosition(mode, index);
 			positionError = false;
 			return true;
 		} catch {
@@ -122,22 +128,35 @@
 			try {
 				const params = new URLSearchParams(window.location.search);
 				const requestedMode = params.get('mode');
-				mode = isMode(requestedMode) ? requestedMode : 'sentence';
+				collectionId = params.get('id');
 				const indexedDBStart = performance.now();
-				const connection = await openPrototypeDatabase();
+				const connection = await openReaderSource(collectionId);
 				if (!active) {
-					connection.close();
+					connection?.close();
 					return;
 				}
-				database = connection;
-				const saved = await connection.get('positions', mode);
-				const resumePage = saved === undefined ? 1 : Math.floor(saved / BATCH_SIZE) + 1;
+				if (!connection) {
+					loadError = 'This collection is unavailable. Return to the library to open a saved collection.';
+					return;
+				}
+				source = connection;
+				counts = connection.counts;
+				const preferredMode = isMode(requestedMode) ? requestedMode : connection.lastMode;
+				mode = counts[preferredMode] > 0 ? preferredMode : 'vocabulary';
+				batchSize = connection.batchSizes[mode];
+				const saved = await connection.readPosition(mode);
+				const resumePage = saved === undefined ? 1 : Math.floor(saved / batchSize) + 1;
 				const requestedPage = Number(params.get('page'));
-				page = isPage(requestedPage) ? requestedPage : isPage(resumePage) ? resumePage : 1;
-				const entries = await readBatch(connection, mode, page);
+				const validPage = (value: number) => Number.isInteger(value) && value >= 1 && value <= pageCount;
+				page = validPage(requestedPage) ? requestedPage : validPage(resumePage) ? resumePage : 1;
+				const start = (page - 1) * batchSize;
+				const entries = await connection.readBatch(mode, page);
 				performance.measure('ttsun:indexeddb', { start: indexedDBStart });
 				if (!active) return;
-				if (entries.length !== BATCH_SIZE) throw new Error('Incomplete prototype batch');
+				if (!entries.length || entries.length !== Math.min(batchSize, counts[mode] - start)) {
+					throw new Error('Incomplete reader batch');
+				}
+				entryCount = entries.length;
 				loading = false;
 				await tick();
 				if (!active) return;
@@ -146,7 +165,7 @@
 				const fragment = document.createDocumentFragment();
 				paragraphs = entries.map((entry) => {
 					const paragraph = document.createElement('p');
-					paragraph.id = `${entry.mode}-${entry.index}`;
+					paragraph.id = `${mode}-${entry.index}`;
 					paragraph.dataset.entryIndex = String(entry.index);
 					paragraph.textContent = entry.text;
 					fragment.append(paragraph);
@@ -160,9 +179,9 @@
 				restoreEntry(canResume ? saved : first);
 				readyTime = Math.round(performance.measure('ttsun:reader-ready', { start: 0 }).duration);
 				ready = true;
-				if (anchor !== saved) void savePosition(anchor);
+				if (anchor !== saved || mode !== connection.lastMode) void savePosition(anchor);
 			} catch {
-				if (active) loadError = true;
+				if (active) loadError = 'The reader batch could not be loaded from browser storage.';
 			}
 		}
 
@@ -174,7 +193,7 @@
 		return () => {
 			active = false;
 			flushPosition();
-			database?.close();
+			source?.close();
 			window.removeEventListener('scroll', onScroll);
 			window.removeEventListener('resize', onResize);
 			document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -204,14 +223,18 @@
 			<span aria-current="true">Sentences</span>
 			<a href={readerUrl('vocabulary')} onclick={navigate}>Vocabulary</a>
 		{:else}
-			<a href={readerUrl('sentence')} onclick={navigate}>Sentences</a>
+			{#if counts.sentence > 0}
+				<a href={readerUrl('sentence')} onclick={navigate}>Sentences</a>
+			{:else}
+				<span>Sentences unavailable</span>
+			{/if}
 			<span aria-current="true">Vocabulary</span>
 		{/if}
 	</nav>
 	<nav aria-label="Batch navigation" data-sveltekit-reload>
 		{#if page > 1}<a href={readerUrl(mode, page - 1)} onclick={navigate}>Previous</a>{/if}
-		<span>Page {page} of {PAGE_COUNT}</span>
-		{#if page < PAGE_COUNT}<a href={readerUrl(mode, page + 1)} onclick={navigate}>Next</a>{/if}
+		<span>Page {page} of {pageCount}</span>
+		{#if page < pageCount}<a href={readerUrl(mode, page + 1)} onclick={navigate}>Next</a>{/if}
 	</nav>
 	<label>
 		Theme
@@ -231,12 +254,12 @@
 			{#each FONT_SIZES as size}<option value={size}>{size} px</option>{/each}
 		</select>
 	</label>
-	<small>{BATCH_SIZE} entries · reader ready in {readyTime} ms</small>
+	<small>{entryCount} {entryCount === 1 ? 'entry' : 'entries'} · reader ready in {readyTime} ms</small>
 	{#if appearanceError}<p role="status">Appearance preferences could not be saved.</p>{/if}
 </aside>
 
 {#if loadError}
-	<p class="reader-message" role="alert">The prototype batch could not be loaded from browser storage.
+	<p class="reader-message" role="alert">{loadError}
 		<button type="button" onclick={() => window.location.reload()}>Retry</button>
 	</p>
 {:else if loading}
