@@ -1,6 +1,6 @@
 # Application design — v1.0
 
-Status: working specification through Phase 2; visual design is not final.
+Status: working specification updated through Phase 4; visual details remain adjustable.
 
 ## Structure
 Three primary surfaces: Library (home), Reader, Settings. No marketing landing page or login in v1.
@@ -51,4 +51,4 @@ Global preferences: theme (system/light/dark/sepia), Gothic/Mincho fonts, font s
 Proposed defaults: system theme, Gothic 22px regular, line height 1.8, compact 8px spacing, maximum reader width 900px, 200 sentences or 500 words per page. Adjustable sizes and display-all option with warning about Migaku limits. Focus mode controls must remain discoverable. Keyboard navigation and shortcut assignments require conflict testing.
 
 ## UX references and limitations
-Aim for Ttsu-like responsiveness, minimalism and local library behavior. Previous chat mockups were illustrative, not working prototypes. Final typography, layouts, interaction states, accessible controls and responsive breakpoints are Phase 4 work.
+Aim for Ttsu-like responsiveness, minimalism and local library behavior. Previous chat mockups were illustrative, not working prototypes. Desktop-first development and compatibility testing are confirmed (D15); maintain responsive mobile/tablet layouts from V1. Exact typography, breakpoints, interaction details and accessibility validation remain implementation work. Mobile Migaku availability is platform-dependent.
