@@ -12,7 +12,7 @@ Ttsun is a separate project, not a replacement for Jiten or Migaku. It does not 
 
 ## Project status
 
-Planning only; no application code or compatibility tests yet. Vision, application design and functional requirements have been drafted. UI/UX design and technical architecture are next.
+Planning only; no application code or compatibility tests yet. Vision, application design, functional requirements and UI/UX working specifications have been drafted. Technical architecture is next.
 
 ## Documentation
 
@@ -27,7 +27,7 @@ Planning only; no application code or compatibility tests yet. Vision, applicati
 
 ## Initial scope
 
-CSV import, flat persistent local library, horizontal sentence and vocabulary modes, original CSV order, cleaned and deduplicated sentences, configurable batches, automatic independent reading positions, and reader appearance settings. Ttsu is the behavioral and visual reference, not a commitment to fork its source.
+CSV import, flat persistent local library, horizontal sentence and vocabulary modes, original CSV order, cleaned and deduplicated sentences, configurable batches, automatic independent reading positions, and reader appearance settings. Ttsu is the behavioral and visual reference, not a commitment to fork its source. The V1 design is desktop-first with responsive mobile/tablet layouts, generated and optional custom covers, hidden-by-default reader controls and an on-demand settings side panel.
 
 ## Development notes
 
