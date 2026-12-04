@@ -23,6 +23,7 @@ Open library at root. Flat collections, grid/list, search/sort, open/resume, ren
 - Native Japanese HTML paragraphs with lang=ja; horizontal reading, continuous scroll per batch.
 - Sentence and vocabulary modes, with independent configurable batch sizes and reading positions. Default 200 sentences/500 words (provisional); support smaller/larger batches and all.
 - Previous/next, page jump, mode switch, back, focus and settings. Full-page navigation/refresh for changed content proposed; no dynamic text replacement for appearance.
+- Reader controls are hidden by default (D13). Provide an accessible dedicated reveal/hide control, without intercepting Japanese text clicks or replacing parsed text. Optional persistent toolbar preference is proposed.
 - Save stable entry index (plus optional within-entry offset), not just page. On batch-size change locate the same entry; clamp invalid page/position. Restore mode and position on reopening or refresh. For 1-based position i, batch b: page = floor((i-1)/b)+1.
 - Keep all current batch text mounted; no lazy or virtualized reader text.
 - Empty mode: explain and offer switching to available mode. Keep unrelated Japanese metadata out of mineable DOM as feasible.
