@@ -1,6 +1,6 @@
 # Functional requirements — v1.0 draft
 
-Status: planning complete enough to proceed to visual design; no implementation verified.
+Status: working specification updated through Phase 4; no implementation verified.
 
 ## FR-01 Import
 - Accept Jiten CSV from picker or drag/drop. No manual field mapping for standard export.
@@ -46,4 +46,4 @@ MG-01 native HTML selectable Japanese text; MG-02 current batch fully in DOM; MG
 - Correct batching for both modes including empty, last partial batch, exact multiples and display all. Restore same position after changing batch size, mode, refresh and browser restart.
 - Rename/delete safely; preferences persist and reset independently; verify no dataset upload.
 - Real Migaku browser session: correct sentence/word parsing, known/seen indicators, dictionary popups, card creation, page-level stats, navigation and manual refresh, theme/font changes, long sessions and various page sizes. Test 50/100/200/500/1000 batches and larger only as practical; record browser, extension version, text length, timings and failures. Verify content load timing for local storage, shortcut conflicts and whether reparsing is needed. Extension behavior cannot be guaranteed by HTML alone.
-- Performance: measure cold/warm startup, import time, navigation and scroll responsiveness; targets TBD. Test on desktop and responsive viewport. No feature should compromise parsing reliability for cosmetic effects.
+- Performance: measure cold/warm startup, import time, navigation and scroll responsiveness; targets TBD. Prioritize desktop performance and real Migaku compatibility tests (D15); verify responsive tablet/mobile layouts, touch navigation, selectable text, reading-anchor preservation and absence of unintended horizontal overflow. Mobile Migaku parity is not a V1 release gate. No feature should compromise parsing reliability for cosmetic effects.
