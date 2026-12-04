@@ -46,6 +46,41 @@ test('markup-like input stays selectable literal text', async ({ page }) => {
 	expect(await page.evaluate(() => getSelection()?.toString())).toBe(literal);
 });
 
+test('wider inline translations keep vocabulary glyphs at the row start', async ({ page }) => {
+	for (const url of ['/control/vocabulary/2/', '/reader/?mode=vocabulary&page=2']) {
+		await page.goto(url);
+		await page.addStyleTag({ content: `
+			.migaku-token { display: inline-flex; flex-direction: column; align-items: center !important; }
+			.migaku-ruby, .migaku-fragment { display: flex; flex-direction: column; }
+			.migaku-fragment .migaku-surface { text-align: center !important; }
+		` });
+		const word = page.locator('#vocabulary-26');
+		await expect(word).toHaveText('赤道儀');
+		const offset = await word.evaluate((entry) => {
+			const token = document.createElement('span');
+			token.className = 'migaku-token';
+			const ruby = document.createElement('ruby');
+			ruby.className = 'migaku-ruby';
+			const fragment = document.createElement('span');
+			fragment.className = 'migaku-fragment';
+			const surface = document.createElement('span');
+			surface.className = 'migaku-surface';
+			surface.append(entry.firstChild!);
+			const translation = document.createElement('span');
+			translation.textContent = 'equatorial mount';
+			fragment.append(surface);
+			ruby.append(fragment);
+			token.append(ruby, translation);
+			entry.append(token);
+			const glyphs = document.createRange();
+			glyphs.selectNodeContents(surface);
+			return glyphs.getBoundingClientRect().left - entry.getBoundingClientRect().left;
+		});
+		expect(Math.abs(offset)).toBeLessThan(1);
+		await expect(word.getByText('equatorial mount', { exact: true })).toBeVisible();
+	}
+});
+
 test('previous, next and mode changes start new documents', async ({ page }) => {
 	await page.goto('/reader/?mode=sentence&page=1');
 	for (const [label, first] of [

@@ -12,7 +12,7 @@ Ttsun is a separate project, not a replacement for Jiten or Migaku. It does not 
 
 ## Project status
 
-Phase 6.2 includes a static Japanese control and an IndexedDB reader with synthetic sentence and vocabulary batches. Real Migaku Full Power verification is pending. See [development progress](docs/development-progress.md) for the test results and the [Chrome test procedure](docs/development-progress.md#manual-migaku-full-power-test).
+Phase 6.2 includes static Japanese controls and an IndexedDB reader with synthetic sentence and vocabulary batches. Brave testing confirmed Migaku parsing, highlights and known-word statistics. See [development progress](docs/development-progress.md) for the results and the remaining [Migaku Full Power checks](docs/development-progress.md#manual-migaku-full-power-test).
 
 ## Documentation
 

@@ -247,7 +247,7 @@
 	<p class="position-error" role="alert">The reading position could not be saved. Try again or return to Ttsun.</p>
 {/if}
 
-<main class="reader-text" data-reader-text data-resumable lang="ja" bind:this={textRegion}></main>
+<main class="reader-text" data-reader-text data-mode={mode} data-resumable lang="ja" bind:this={textRegion}></main>
 
 <style>
 	aside {
