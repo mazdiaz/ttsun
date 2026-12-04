@@ -25,6 +25,12 @@ Follow the flat bookshelf and import behavior already specified in [application 
 ### Collection covers — confirmed A+B
 V1 supports generated title-based covers plus optional user-selected local images. Import never requires a cover. Proposed implementation: stable background color, 2:3 display ratio, local image storage, validated image decoding and size reduction for large images, replace/remove custom cover to restore generated default. Cover changes do not affect reading position. Automatic Jiten cover retrieval remains deferred.
 
+## 4.3 Mining reader — working specification
+
+Confirmed: reader controls hidden by default (distraction-free mode). Support a discoverable dedicated menu toggle and optional persistent toolbar preference as proposed. Do not bind menu toggles to mineable Japanese text. Showing/hiding controls must not reload, recreate, or otherwise disturb Migaku-parsed text. Ensure keyboard and touch access to controls; exact toggle position, keyboard shortcuts, and overlay behavior remain provisional.
+
+Proposed revealed controls: compact top toolbar (library back, title, settings), sentence/vocabulary selector, bottom previous/next and page jump with position indicator, and appearance settings popover. Preserve independent reading positions. Appearance changes affect CSS only; content-changing mode, batch and page navigation use full document loads subject to real Migaku tests. Native Japanese paragraphs remain the primary content. No custom vocabulary-status highlights, definitions or translations.
+
 ## Remaining work
 
-4.3 Reader interface; 4.4 Settings interface; 4.5 Responsive design; 4.6 Final design specification. Include accessibility, empty/loading/error states, focus controls and keyboard behavior. Previous chat mockups are illustrative, not implemented. Prioritize stable native HTML reader text and responsiveness over animation. No real Migaku tests yet.
+4.4 Settings interface; 4.5 Responsive design; 4.6 Final design specification. Include accessibility, empty/loading/error states, focus controls and keyboard behavior. Previous chat mockups are illustrative, not implemented. Prioritize stable native HTML reader text and responsiveness over animation. No real Migaku tests yet.
