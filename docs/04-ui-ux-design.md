@@ -37,6 +37,14 @@ Confirmed: quick reader settings use a side panel in V1. Customizable placement 
 
 Global settings are accessible from the library and cover appearance, typography, reader layout, mining behavior, library preferences, data management and about. Quick reader settings expose commonly adjusted theme, font, size, line height, spacing, width and per-mode batch size. Auto-save valid preferences; reset defaults without changing collections or reading positions. Apply appearance via CSS without remounting parsed text, preserve reading anchor when layout changes, and reload only for content-changing settings where needed. Avoid duplicating Japanese sample text inside mineable reader DOM. Keyboard/touch access and focus handling require testing.
 
-## Remaining work
+## 4.5 Responsive design — confirmed desktop-first
 
-4.5 Responsive design; 4.6 Final design specification. Include accessibility, empty/loading/error states, focus controls and keyboard behavior. Previous chat mockups are illustrative, not implemented. Prioritize stable native HTML reader text and responsiveness over animation. No real Migaku tests yet.
+Desktop is the primary development and Migaku compatibility testing target (D15). Keep responsive mobile and tablet layouts from V1, but do not require mobile extension parity or delay the desktop release for platform-specific mining support. One responsive application, not separate device-specific apps.
+
+Proposed responsive behavior: adaptive bookshelf grid with consistent cover ratios; file picker and accessible collection menus on touch devices; reader width constrained to available space, no unintended horizontal overflow, preserve selectable Japanese text and reading anchor on resize. Desktop side panel should leave a usable reading area; narrow screens may use an overlay or full-width panel without unmounting reader text. Support portrait and landscape. Exact breakpoints, panel dimensions and keyboard shortcuts remain implementation decisions.
+
+## 4.6 Final design specification — working baseline
+
+Phase 4 planning is complete at working-specification level: classic Ttsu-inspired visual direction, flat bookshelf with generated and optional custom covers, horizontal sentence/vocabulary reader, hidden-by-default controls, on-demand settings side panel and desktop-first responsive layout. See application design and functional requirements for behavior.
+
+Implementation acceptance includes accessible keyboard/touch controls, focus handling, empty/loading/error states, responsive overflow checks, contrast testing, independent session recovery and real Migaku parsing tests. Proposed tokens, precise control placement and interaction details can be refined during prototyping. Previous chat mockups are illustrative, not implemented; no real Migaku tests yet. Next: Phase 5 technical architecture.
