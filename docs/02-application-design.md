@@ -21,7 +21,7 @@ Flat independent collections, like books in Ttsu. Import by file picker or drag/
 States: empty (import affordance), importing (nonblocking where feasible), populated, no search matches, error. No mandatory metadata form.
 
 ## Reader
-Horizontal initially; vertical later (user reports Migaku handles vertical Ttsu text well). Scroll a continuous list of independent entries within each batch. Plain selectable Japanese HTML paragraphs, no embedded definitions, furigana, translation, status coloring, or manual completion controls by default. Migaku owns vocabulary status. Keep controls unobtrusive; avoid text click handlers.
+Horizontal initially; vertical later (user reports Migaku handles vertical Ttsu text well). Scroll a continuous list of independent entries within each batch. Plain selectable Japanese HTML paragraphs, no embedded definitions, furigana, translation, status coloring, or manual completion controls by default. Migaku owns vocabulary status. Controls are hidden by default (D13). Provide a discoverable dedicated menu toggle; optional persistent toolbar is proposed. Avoid text click handlers and keep parsed Japanese text intact when toggling controls.
 
 Two modes share settings and UI:
 - Sentence: cleaned nonempty unique ExampleSentence values in original first-occurrence order.
