@@ -16,7 +16,7 @@ flowchart LR
 ```
 
 ## Library
-Flat independent collections, like books in Ttsu. Import by file picker or drag/drop; process automatically; remain in library after successful import with a small notification. Default title is filename without extension. Open a collection at last used mode and saved position. Provide search, title/recent/count sorting, grid and list views, rename, delete with confirmation and basic collection statistics. Covers may initially be generated placeholders; user cover images and grouping deferred. Progress represents reading position, not known-word mastery.
+Flat independent collections, like books in Ttsu. Import by file picker or drag/drop; process automatically; remain in library after successful import with a small notification. Default title is filename without extension. Open a collection at last used mode and saved position. Provide search, title/recent/count sorting, grid and list views, rename, delete with confirmation and basic collection statistics. V1 includes generated title-based covers and optional user-provided local cover images (confirmed in Phase 4.2). Users may replace or remove a custom cover without affecting progress. Grouping and automatic cover retrieval remain deferred. Progress represents reading position, not known-word mastery.
 
 States: empty (import affordance), importing (nonblocking where feasible), populated, no search matches, error. No mandatory metadata form.
 
