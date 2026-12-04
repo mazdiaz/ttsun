@@ -17,7 +17,7 @@ Process once at import, cache derived lists. Sentence cleaning: remove Jiten pai
 Prior planning reported a reference export with 3,062 rows, 9 columns, 2,790 nonempty sentence entries, 272 missing sentences, 1,692 unique cleaned sentences, 1,098 repeated sentences, and 3,047 distinct written words. These are prior observations, not reverified for this commit; reproduce against the private sample before using as acceptance counts. The source file is intentionally excluded from this public repository.
 
 ## FR-03 Library
-Open library at root. Flat collections, grid/list, search/sort, open/resume, rename, delete confirmation. Import and remain in library. Store source filename, title, unique ID, timestamps, original rows, derived lists, positions per mode, last mode. Deleting one collection must not affect others. Library progress is position, not mastery.
+Open library at root. Flat collections, grid/list, search/sort, open/resume, rename, delete confirmation. Import and remain in library. Store source filename, title, unique ID, timestamps, original rows, derived lists, positions per mode, last mode. V1 supports generated title-based covers and optional local custom cover images. Proposed implementation validates and downsizes images as needed; replacement or removal preserves collection data and reading positions. Cover import is optional; reset restores the generated cover. Deleting one collection must not affect others. Library progress is position, not mastery.
 
 ## FR-04 Reader
 - Native Japanese HTML paragraphs with lang=ja; horizontal reading, continuous scroll per batch.
