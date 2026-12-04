@@ -1,0 +1,19 @@
+# Local development and generated files
+node_modules/
+dist/
+build/
+.next/
+.svelte-kit/
+coverage/
+.env
+.env.*
+!.env.example
+.DS_Store
+# Personal vocabulary and backups (synthetic fixtures can be explicitly allowed later)
+*.csv
+*.apkg
+*.anki2
+*.anki21
+local-data/
+backups/
+private-data/
