@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      idb:
+        specifier: 8.0.4
+        version: 8.0.4
     devDependencies:
       '@playwright/test':
         specifier: 1.61.1
@@ -283,6 +287,9 @@ packages:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
+
+  idb@8.0.4:
+    resolution: {integrity: sha512-jd0ITCrN+Zah4J7R/Z2jnR3W7A4BXDAjmo62MwWuSjxCiueUAf7X5rbodEdidWzeknwXHmLpdZkoiiCppNi30Q==}
 
   is-reference@3.0.3:
     resolution: {integrity: sha512-ixkJoqQvAP88E6wLydLGGqCJsrFUnqoH6HnaczB8XmDH1oaWU+xxdptvikTgaEhtZ53Ky6YXiBuUI2WXLMCwjw==}
@@ -684,6 +691,8 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
+
+  idb@8.0.4: {}
 
   is-reference@3.0.3:
     dependencies:

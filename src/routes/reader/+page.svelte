@@ -1,0 +1,278 @@
+<script lang="ts">
+	import { onMount, tick } from 'svelte';
+	import { base } from '$app/paths';
+	import { DEFAULT_APPEARANCE, FONT_SIZES, THEME_OPTIONS, readAppearance, saveAppearance, type Appearance } from '$lib/prototype/appearance';
+	import { openPrototypeDatabase, readBatch, type Database } from '$lib/prototype/database';
+	import { BATCH_SIZE, PAGE_COUNT, isMode, isPage, type Mode } from '$lib/prototype/fixtures';
+
+	let header: HTMLElement;
+	let textRegion: HTMLElement;
+	let database: Database | undefined;
+	let paragraphs: HTMLParagraphElement[] = [];
+	let anchor = 0;
+	let saveTimer: number | undefined;
+	let navigating = false;
+
+	let mode = $state<Mode>('sentence');
+	let page = $state(1);
+	let loading = $state(true);
+	let ready = $state(false);
+	let controlsOpen = $state(false);
+	let loadError = $state(false);
+	let positionError = $state(false);
+	let appearanceError = $state(false);
+	let appearance = $state<Appearance>(DEFAULT_APPEARANCE);
+	let readyTime = $state(0);
+
+	function readerUrl(targetMode: Mode, targetPage?: number) {
+		const params = new URLSearchParams({ mode: targetMode });
+		if (targetPage !== undefined) params.set('page', String(targetPage));
+		return `${base}/reader/?${params}`;
+	}
+
+	function paintAppearance(settings: Appearance) {
+		const root = document.documentElement;
+		root.dataset.theme = settings.theme;
+		root.style.setProperty('--reader-font-size', `${settings.fontSize}px`);
+	}
+
+	function changeAppearance(settings: Appearance) {
+		const current = firstVisibleEntry();
+		appearance = settings;
+		paintAppearance(settings);
+		restoreEntry(current);
+		try {
+			saveAppearance(settings);
+			appearanceError = false;
+		} catch {
+			appearanceError = true;
+		}
+	}
+
+	function anchorLine() {
+		const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--reader-anchor-gap'));
+		return header.getBoundingClientRect().bottom + gap;
+	}
+
+	function firstVisibleEntry() {
+		const line = anchorLine();
+		const first = paragraphs.find((entry) => entry.getBoundingClientRect().bottom > line);
+		return first ? Number(first.dataset.entryIndex) : anchor;
+	}
+
+	function restoreEntry(index: number) {
+		const entry = paragraphs[index - (page - 1) * BATCH_SIZE];
+		if (!entry) return;
+		anchor = index;
+		window.scrollTo(0, window.scrollY + entry.getBoundingClientRect().top - anchorLine());
+	}
+
+	async function savePosition(index: number) {
+		try {
+			await database?.put('positions', index, mode);
+			positionError = false;
+			return true;
+		} catch {
+			positionError = true;
+			return false;
+		}
+	}
+
+	function flushPosition() {
+		window.clearTimeout(saveTimer);
+		saveTimer = undefined;
+		if (ready) void savePosition(anchor);
+	}
+
+	function onScroll() {
+		if (!ready) return;
+		anchor = firstVisibleEntry();
+		if (saveTimer === undefined) saveTimer = window.setTimeout(flushPosition, 120);
+	}
+
+	async function navigate(event: MouseEvent & { currentTarget: HTMLAnchorElement }, allowUnsaved = false) {
+		if (!ready || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+		const destination = event.currentTarget.href;
+		event.preventDefault();
+		if (navigating) return;
+		navigating = true;
+		window.clearTimeout(saveTimer);
+		saveTimer = undefined;
+		anchor = firstVisibleEntry();
+		if (await savePosition(anchor) || allowUnsaved) window.location.assign(destination);
+		else navigating = false;
+	}
+
+	onMount(() => {
+		let active = true;
+		const previousScrollRestoration = history.scrollRestoration;
+		history.scrollRestoration = 'manual';
+		appearance = readAppearance();
+		paintAppearance(appearance);
+
+		function onResize() {
+			if (ready) restoreEntry(anchor);
+		}
+
+		function onVisibilityChange() {
+			if (document.visibilityState === 'hidden') flushPosition();
+		}
+
+		async function load() {
+			try {
+				const params = new URLSearchParams(window.location.search);
+				const requestedMode = params.get('mode');
+				mode = isMode(requestedMode) ? requestedMode : 'sentence';
+				const indexedDBStart = performance.now();
+				const connection = await openPrototypeDatabase();
+				if (!active) {
+					connection.close();
+					return;
+				}
+				database = connection;
+				const saved = await connection.get('positions', mode);
+				const resumePage = saved === undefined ? 1 : Math.floor(saved / BATCH_SIZE) + 1;
+				const requestedPage = Number(params.get('page'));
+				page = isPage(requestedPage) ? requestedPage : isPage(resumePage) ? resumePage : 1;
+				const entries = await readBatch(connection, mode, page);
+				performance.measure('ttsun:indexeddb', { start: indexedDBStart });
+				if (!active) return;
+				if (entries.length !== BATCH_SIZE) throw new Error('Incomplete prototype batch');
+				loading = false;
+				await tick();
+				if (!active) return;
+
+				const mountStart = performance.now();
+				const fragment = document.createDocumentFragment();
+				paragraphs = entries.map((entry) => {
+					const paragraph = document.createElement('p');
+					paragraph.id = `${entry.mode}-${entry.index}`;
+					paragraph.dataset.entryIndex = String(entry.index);
+					paragraph.textContent = entry.text;
+					fragment.append(paragraph);
+					return paragraph;
+				});
+				// The route owns the container. Svelte never manages its descendants.
+				textRegion.append(fragment);
+				performance.measure('ttsun:mount', { start: mountStart });
+				const first = entries[0].index;
+				const canResume = saved !== undefined && Number.isInteger(saved) && saved >= first && saved < first + entries.length;
+				restoreEntry(canResume ? saved : first);
+				readyTime = Math.round(performance.measure('ttsun:reader-ready', { start: 0 }).duration);
+				ready = true;
+				if (anchor !== saved) void savePosition(anchor);
+			} catch {
+				if (active) loadError = true;
+			}
+		}
+
+		void load();
+		window.addEventListener('scroll', onScroll, { passive: true });
+		window.addEventListener('resize', onResize);
+		document.addEventListener('visibilitychange', onVisibilityChange);
+
+		return () => {
+			active = false;
+			flushPosition();
+			database?.close();
+			window.removeEventListener('scroll', onScroll);
+			window.removeEventListener('resize', onResize);
+			document.removeEventListener('visibilitychange', onVisibilityChange);
+			history.scrollRestoration = previousScrollRestoration;
+		};
+	});
+</script>
+
+<svelte:head>
+	<title>Reader · Ttsun</title>
+</svelte:head>
+
+<header class="reader-bar" bind:this={header}>
+	<a href="{base}/" data-sveltekit-reload onclick={(event) => navigate(event, true)}>Ttsun</a>
+	<button
+		type="button"
+		aria-controls="reader-controls"
+		aria-expanded={controlsOpen}
+		disabled={!ready}
+		onclick={() => (controlsOpen = !controlsOpen)}
+	>{controlsOpen ? 'Hide reader controls' : 'Show reader controls'}</button>
+</header>
+
+<aside id="reader-controls" aria-label="Reader controls" hidden={!controlsOpen}>
+	<nav aria-label="Reader mode" data-sveltekit-reload>
+		{#if mode === 'sentence'}
+			<span aria-current="true">Sentences</span>
+			<a href={readerUrl('vocabulary')} onclick={navigate}>Vocabulary</a>
+		{:else}
+			<a href={readerUrl('sentence')} onclick={navigate}>Sentences</a>
+			<span aria-current="true">Vocabulary</span>
+		{/if}
+	</nav>
+	<nav aria-label="Batch navigation" data-sveltekit-reload>
+		{#if page > 1}<a href={readerUrl(mode, page - 1)} onclick={navigate}>Previous</a>{/if}
+		<span>Page {page} of {PAGE_COUNT}</span>
+		{#if page < PAGE_COUNT}<a href={readerUrl(mode, page + 1)} onclick={navigate}>Next</a>{/if}
+	</nav>
+	<label>
+		Theme
+		<select value={appearance.theme} onchange={(event) => {
+			const theme = THEME_OPTIONS.find((option) => option === event.currentTarget.value);
+			if (theme) changeAppearance({ ...appearance, theme });
+		}}>
+			{#each THEME_OPTIONS as theme}<option value={theme}>{theme[0].toUpperCase() + theme.slice(1)}</option>{/each}
+		</select>
+	</label>
+	<label>
+		Font size
+		<select value={appearance.fontSize} onchange={(event) => {
+			const fontSize = FONT_SIZES.find((option) => String(option) === event.currentTarget.value);
+			if (fontSize) changeAppearance({ ...appearance, fontSize });
+		}}>
+			{#each FONT_SIZES as size}<option value={size}>{size} px</option>{/each}
+		</select>
+	</label>
+	<small>{BATCH_SIZE} entries · reader ready in {readyTime} ms</small>
+	{#if appearanceError}<p role="status">Appearance preferences could not be saved.</p>{/if}
+</aside>
+
+{#if loadError}
+	<p class="reader-message" role="alert">The prototype batch could not be loaded from browser storage.
+		<button type="button" onclick={() => window.location.reload()}>Retry</button>
+	</p>
+{:else if loading}
+	<p class="reader-message" role="status">Loading the batch…</p>
+{/if}
+
+{#if positionError}
+	<p class="position-error" role="alert">The reading position could not be saved. Try again or return to Ttsun.</p>
+{/if}
+
+<main class="reader-text" data-reader-text data-resumable lang="ja" bind:this={textRegion}></main>
+
+<style>
+	aside {
+		position: fixed;
+		z-index: 2;
+		inset: var(--reader-bar-height) 0 0 auto;
+		box-sizing: border-box;
+		width: min(100%, 19rem);
+		overflow: auto;
+		padding: 1rem;
+		border-inline-start: 1px solid var(--border);
+		background: var(--surface);
+	}
+
+	aside > * + * { margin-top: 1rem; }
+	aside nav, aside label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+	aside label { justify-content: space-between; }
+	aside small { display: block; }
+	.position-error {
+		position: fixed;
+		z-index: 3;
+		inset: auto 0 0;
+		margin: 0;
+		padding: 0.75rem 1rem;
+		border-top: 1px solid var(--border);
+		background: var(--surface);
+	}
+</style>
