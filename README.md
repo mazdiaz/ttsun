@@ -12,7 +12,7 @@ Ttsun is a separate project, not a replacement for Jiten or Migaku. It does not 
 
 ## Project status
 
-Planning only; no application code or compatibility tests yet. Vision, application design, functional requirements and UI/UX working specifications have been drafted. Technical architecture has a documented working baseline; hosting provider, canonical origin and license are still open. Next is a minimal Migaku compatibility proof of concept.
+Phase 6.1 establishes the SvelteKit application and static build. See the [development progress](docs/development-progress.md) for the compatibility gate and current test results.
 
 ## Documentation
 
@@ -24,6 +24,7 @@ Planning only; no application code or compatibility tests yet. Vision, applicati
 - [Decision log](docs/decision-log.md)
 - [Roadmap](docs/roadmap.md)
 - [Backlog](docs/backlog.md)
+- [Development progress](docs/development-progress.md)
 
 ## Initial scope
 
@@ -31,4 +32,13 @@ CSV import, flat persistent local library, horizontal sentence and vocabulary mo
 
 ## Development notes
 
-The selected foundation is Svelte 5, SvelteKit, TypeScript and Vite, with local-first IndexedDB. Supporting dependencies, hosting, canonical domain and software license remain to be finalized. Static deployment is preferred; no hosting account or deployment is configured. Proposed defaults and implementation choices are subject to real browser and Migaku testing. The repository must not contain personal vocabulary exports, backups, credentials or copyrighted source text. Use synthetic fixtures for automated tests. Ttsun is an independent companion project; no affiliation with the referenced products is implied.
+Use Node.js 24 LTS and pnpm 11.25.0.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open [the development server](http://127.0.0.1:5173/). Use `pnpm check` for Svelte and TypeScript diagnostics, `pnpm build` to generate `build/`, and `pnpm preview` to preview production output. Install the test browser with `pnpm exec playwright install chromium` and run `pnpm test` to build and exercise the production preview.
+
+Hosting provider, canonical domain and software license remain open. Keep personal vocabulary exports, backups, credentials and copyrighted source text out of the repository. Use synthetic fixtures for tests. Ttsun is an independent companion project.
