@@ -6,8 +6,8 @@
 | 2 Application design | Specified |
 | 3 Functional requirements | Specified (working draft) |
 | 4 UI/UX design | Specified (working baseline) |
-| 5 Technical architecture | In progress (framework selected) |
-| 6 Development | Pending |
+| 5 Technical architecture | Specified (hosting provider/domain and license pending) |
+| 6 Development | Next: early Migaku proof of concept |
 | 7 Real Migaku compatibility testing | Pending |
 | 8 Deployment | Pending |
 
