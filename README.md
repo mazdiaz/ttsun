@@ -12,7 +12,7 @@ Ttsun is a separate project, not a replacement for Jiten or Migaku. It does not 
 
 ## Project status
 
-Planning only; no application code or compatibility tests yet. Vision, application design, functional requirements and UI/UX working specifications have been drafted. Technical architecture is in progress; SvelteKit is selected.
+Planning only; no application code or compatibility tests yet. Vision, application design, functional requirements and UI/UX working specifications have been drafted. Technical architecture has a documented working baseline; hosting provider, canonical origin and license are still open. Next is a minimal Migaku compatibility proof of concept.
 
 ## Documentation
 
@@ -31,4 +31,4 @@ CSV import, flat persistent local library, horizontal sentence and vocabulary mo
 
 ## Development notes
 
-The selected foundation is Svelte 5, SvelteKit, TypeScript and Vite, with local-first IndexedDB. Supporting dependencies, hosting and software license remain to be finalized. Proposed defaults and implementation choices are subject to real browser and Migaku testing. The repository must not contain personal vocabulary exports, backups, credentials or copyrighted source text. Use synthetic fixtures for automated tests. Ttsun is an independent companion project; no affiliation with the referenced products is implied.
+The selected foundation is Svelte 5, SvelteKit, TypeScript and Vite, with local-first IndexedDB. Supporting dependencies, hosting, canonical domain and software license remain to be finalized. Static deployment is preferred; no hosting account or deployment is configured. Proposed defaults and implementation choices are subject to real browser and Migaku testing. The repository must not contain personal vocabulary exports, backups, credentials or copyrighted source text. Use synthetic fixtures for automated tests. Ttsun is an independent companion project; no affiliation with the referenced products is implied.
