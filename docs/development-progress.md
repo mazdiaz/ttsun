@@ -67,9 +67,10 @@ The importer checks for identical bytes before parsing and rechecks inside the I
 - `pnpm install --frozen-lockfile` succeeded. `pnpm check` found zero errors and zero warnings.
 - The static production build succeeded through `pnpm test`. All 22 Chromium tests passed, including malformed CSV and UTF-8 validation, mixed line endings, native IndexedDB rollback, concurrent duplicates, cancellation, drag and drop, bounded batches, source fidelity and resume. The import test observed no off-origin requests.
 - One production-preview smoke run imported a generated 772,520-byte CSV with 3,062 source rows. It saved the expected 3,062 vocabulary entries and 1,692 unique sentences, and rendered the first batch of 200 sentences. File selection to visible collection took about 925 ms on this run.
+- The project owner reported a successful live CSV import on 2026-12-04.
 
 ### Limits and next step
 
 - Phase 6.3 uses provisional limits of 10 MiB, 50,000 records plus the header, and 500,000 fields per file. The importer can be cancelled while checking or parsing. It completes or rolls back once saving begins.
-- Tests used synthetic data. The private Shuukura export and Migaku on imported collections remain unverified. Import an actual export in the same Brave profile and origin, compare the collection counts, and check Migaku on one batch in both modes.
+- Automated tests used synthetic data. The private Shuukura reference counts and Migaku behavior on imported collections have yet to be confirmed.
 - Phase 6.4 is the complete storage engine. The import milestone establishes the collection, source row, derived-entry and position stores. The full library and cover workflow belongs to later phases.
