@@ -6,7 +6,7 @@
 | 2 Application design | Specified |
 | 3 Functional requirements | Specified (working draft) |
 | 4 UI/UX design | Specified (working baseline) |
-| 5 Technical architecture | Next |
+| 5 Technical architecture | In progress (framework selected) |
 | 6 Development | Pending |
 | 7 Real Migaku compatibility testing | Pending |
 | 8 Deployment | Pending |
@@ -19,4 +19,4 @@
 5. Add error recovery, accessibility and performance checks.
 6. Test real desktop Migaku workflow and cross-browser behavior; verify responsive mobile/tablet layouts without requiring mobile extension parity; deploy only after core acceptance checks.
 
-No dates, framework or release guarantees have been set. Phase completion means planning specified, not implemented. Keep documentation updated as decisions change.
+No release dates or guarantees have been set. SvelteKit is the selected framework; supporting dependencies and deployment details remain open. Phase completion means planning specified, not implemented. Keep documentation updated as decisions change.
