@@ -31,7 +31,7 @@ The manual test origin is [http://127.0.0.1:4173/](http://127.0.0.1:4173/). For 
 | Static production build | `pnpm build` passed and emitted the home, reader shell, and four controls in `build/` |
 | Chromium | `pnpm test` passed all 14 tests, including alignment with simulated inline translations in both modes, the sentence fixture upgrade with position recovery, and safe literal rendering in a test-only record. |
 | Real Migaku in Brave | On 2026-12-04 the user reported correct parsing, highlights, and known-word statistics across the static controls and both IndexedDB reader modes. The static vocabulary page exposed an alignment issue after inline translations loaded. After a CSS correction, a live recheck with Migaku Early Access in Brave showed aligned text and active highlights on vocabulary page 2 in both the static control and the IndexedDB reader. |
-| Real Migaku Full Power gate | Dictionary and card-editor behavior, repeated navigation and refresh, parsed DOM preservation, and reading-position recovery with the real extension still need explicit results. Google Chrome has yet to be tested. |
+| Real Migaku Full Power in Brave | On 2026-12-04 the project owner confirmed that dictionary popups and the card editor worked in both modes, highlights and statistics followed batch and mode changes, and highlights remained usable through appearance changes while saved positions recovered after refresh and mode switches. This confirms the checked Brave workflow. Card saving and Google Chrome remain unverified. |
 
 ### Prototype choices and known limits
 
@@ -54,4 +54,4 @@ The manual test origin is [http://127.0.0.1:4173/](http://127.0.0.1:4173/). For 
 
 ### Gate and next step
 
-Record the actual Full Power results for both modes. Both need reliable overlays, current-page statistics, dictionary and card-editor behavior, along with preserved parsed DOM and reading positions. Consistent manual refresh is acceptable. If the static controls work and async batches still fail, compare the app timing with the observed parse timing before changing the renderer or adding features. Begin Phase 6.3 CSV import only after the gate passes and the project owner approves proceeding.
+The project owner confirmed the Brave workflow in both modes. Phase 6.3 is the local Jiten CSV importer, starting with synthetic fixtures for CSV parsing, ordered vocabulary and sentence extraction, and transactional storage. Implementation awaits the project owner’s approval to proceed.
