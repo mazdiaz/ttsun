@@ -18,9 +18,12 @@ System sans-serif UI; Japanese Gothic and Mincho font stacks with local/system f
 
 Branding: use simple Ttsun wordmark initially; no finalized logo or icon. No requirement to copy Ttsu's assets or exact colors.
 
-## 4.2 Library — next design discussion
+## 4.2 Library — working specification
 
-Follow the flat bookshelf and import behavior already specified in [application design](02-application-design.md). Proposed compact top toolbar, cover grid with title and position indicator, optional list view, search/sort controls, empty-state import affordance, collection context menu. Exact placement and interaction design pending discussion.
+Follow the flat bookshelf and import behavior already specified in [application design](02-application-design.md). Proposed compact top toolbar, cover grid with title and position indicator, optional list view, search/sort controls, empty-state import affordance, collection context menu. Use a compact import/settings toolbar; avoid large import banners when populated. Clicking a collection resumes reading; right-click or accessible menu button opens collection actions. Drag/drop and file picker import remain available. Exact placement and responsive behavior are provisional.
+
+### Collection covers — confirmed A+B
+V1 supports generated title-based covers plus optional user-selected local images. Import never requires a cover. Proposed implementation: stable background color, 2:3 display ratio, local image storage, validated image decoding and size reduction for large images, replace/remove custom cover to restore generated default. Cover changes do not affect reading position. Automatic Jiten cover retrieval remains deferred.
 
 ## Remaining work
 
