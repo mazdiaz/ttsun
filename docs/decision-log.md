@@ -1,6 +1,6 @@
 # Decision log
 
-## Confirmed direction (conversation through Phase 3)
+## Confirmed direction (through Phase 4.1)
 | ID | Decision | Rationale |
 |---|---|---|
 | D01 | Separate project named Ttsun | Distinct from existing jiten-migaku-miner |
@@ -14,10 +14,12 @@
 | D09 | Both sentence and vocabulary modes from v1 | Migaku can generate examples when needed |
 | D10 | GitHub repository is project source of truth | Preserve planning and code together |
 
+| D11 | Ttsu-like classic visual identity (option A) | Familiar, compact, functional interface rather than modern dashboard styling |
+
 ## Proposed working implementation choices
 Local-only v1, CSV first, first-occurrence sentence deduplication, missing sentence omission, preserve original rows, independent positions and batch sizes, full-page navigation, plain HTML, auto-save, compact 8px spacing, Gothic 22px, system theme, width 900px, 200 sentences/500 words, IndexedDB + localStorage, grid/list library, no custom dictionaries/known-word tracking/cards. Accepted as working direction where not explicitly rejected; not all defaults were individually approved.
 
 ## Open decisions
-Framework, hosting, license, final UI identity, exact reader controls and keyboard bindings, duplicate written-form display, exact batch limits, storage migration/backup design, real Migaku parsing timing and compatibility. No implementation or performance claim is established.
+Framework, hosting, license, final design tokens and branding, exact reader controls and keyboard bindings, duplicate written-form display, exact batch limits, storage migration/backup design, real Migaku parsing timing and compatibility. No implementation or performance claim is established.
 
 Update this log for significant decisions; mark superseded decisions rather than silently rewriting rationale.
