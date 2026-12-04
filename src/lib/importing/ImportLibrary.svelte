@@ -59,6 +59,13 @@
 		return refreshLibrary();
 	}
 
+	function collectionManaged(id: string, saved?: Collection) {
+		collections = saved
+			? collections.map((collection) => collection.id === id ? saved : collection)
+			: collections.filter((collection) => collection.id !== id);
+		void collectionsChanged();
+	}
+
 	function finish(current: Job) {
 		if (job !== current) return;
 		current.worker.terminate();
@@ -279,7 +286,7 @@
 	{#if storageNotice}<p role="status">{storageNotice}</p>{/if}
 
 	{#if database && collections.length}
-		<CollectionList {database} {collections} onChange={collectionsChanged} />
+		<CollectionList {database} {collections} onChange={collectionManaged} />
 	{:else if available}
 		<p>No collections yet.</p>
 	{/if}

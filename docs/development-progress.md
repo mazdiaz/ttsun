@@ -81,11 +81,13 @@ Version 2 of the `ttsun` IndexedDB database adds a local `covers` store through 
 
 **Manage** on each library row exposes metadata-only renaming, local cover replacement and removal, and confirmed collection deletion. PNG, JPEG and WebP covers up to 10 MiB are decoded locally and resized to fit within 320 × 480 pixels without upscaling. The cover and its metadata are committed together. Deletion uses one transaction for the collection, original rows, both derived modes, positions and cover. The library refreshes changes from other tabs and loads a cover image only when its management panel is open.
 
+A successful rename updates the library title immediately, and a successful custom cover upload displays the saved image in the open management panel. These updates use the committed values so they still appear if a follow-up storage read fails. The management panel shows a save confirmation.
+
 Reading progress uses the timestamp of the captured reading activity. A delayed write from an older tab cannot replace a newer position for that mode. The most recent activity or deliberate mode selection determines the last mode. Opening a saved batch records a separate last-opened timestamp and leaves its stored position timestamp alone. Storage checks confirm that the collection still exists before writing progress. The library shows estimated browser storage usage and offers an optional persistence request.
 
 ### Verification
 
-- `pnpm check` completed with zero errors and zero warnings. The static build and all 31 Chromium tests passed through `pnpm test`.
+- `pnpm check` completed with zero errors and zero warnings. The static build and all 32 Chromium tests passed through `pnpm test`, including immediate title and cover updates after a simulated storage read failure.
 - Tests exercise a populated version 1 upgrade, blocked and newer-version handling, cross-tab renaming and deletion, deletion rollback, cover resize/replacement/removal and quota rollback, persistence denial, protection against stale and passive reading-position writes, and retention of a pending import when another tab deletes its duplicate.
 
 ### Limits and next step

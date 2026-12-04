@@ -273,6 +273,36 @@ test('stores a decoded cover, rejects an invalid replacement, and removes the co
 	expect(await storedKeys(page)).toEqual(before);
 });
 
+test('shows a committed rename and cover even if follow-up storage reads fail', async ({ page }) => {
+	await page.goto('/');
+	await importCollection(page, 'Original', '月');
+	await manage(page, 'Original');
+	await page.evaluate(() => {
+		const getAll = IDBObjectStore.prototype.getAll;
+		const get = IDBObjectStore.prototype.get;
+		IDBObjectStore.prototype.getAll = function (...args) {
+			if (this.name === 'collections') throw new DOMException('Simulated library read failure', 'UnknownError');
+			return getAll.apply(this, args);
+		};
+		IDBObjectStore.prototype.get = function (...args) {
+			if (this.name === 'covers') throw new DOMException('Simulated cover read failure', 'UnknownError');
+			return get.apply(this, args);
+		};
+	});
+	await page.getByLabel('Collection title').fill('Renamed');
+	await page.getByRole('button', { name: 'Save title' }).click();
+	await expect(page.getByRole('link', { name: 'Renamed', exact: true })).toBeVisible();
+	await page.getByLabel('Custom cover').setInputFiles(await pngCover(page, 80, 120));
+	const cover = page.getByRole('img', { name: 'Custom cover preview' });
+	await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(80);
+	await page.getByLabel('Custom cover').setInputFiles(await pngCover(page, 120, 80));
+	await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(120);
+	await manage(page, 'Renamed');
+	await expect(cover).toHaveCount(0);
+	await manage(page, 'Renamed');
+	await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(120);
+});
+
 test('rolls back deletion if an associated store fails', async ({ page }) => {
 	await page.goto('/');
 	await importCollection(page, 'Retained', '海');

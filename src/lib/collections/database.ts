@@ -16,6 +16,7 @@ export interface Collection {
 	lastOpenedAt?: number;
 	lastActivityAt?: number;
 	hasCover?: true;
+	coverRevision?: number;
 }
 
 export interface CoverImage {

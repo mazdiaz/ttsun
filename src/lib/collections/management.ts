@@ -8,7 +8,9 @@ export function renameCollection(database: CollectionsDatabase, id: string, titl
 	return finishTransaction(tx, async () => {
 		const current = await tx.store.get(id);
 		if (!current) throw new Error('Collection not found');
-		await tx.store.put({ ...current, title: trimmed });
+		const updated = { ...current, title: trimmed };
+		await tx.store.put(updated);
+		return updated;
 	});
 }
 
@@ -32,12 +34,15 @@ export function setCover(database: CollectionsDatabase, id: string, image?: Cove
 		const collections = tx.objectStore('collections');
 		const current = await collections.get(id);
 		if (!current) throw new Error('Collection not found');
+		current.coverRevision = (current.coverRevision ?? 0) + 1;
 		const covers = tx.objectStore('covers');
 		if (image) {
-			await Promise.all([covers.put({ ...image, collectionId: id }), collections.put({ ...current, hasCover: true })]);
+			current.hasCover = true;
+			await Promise.all([covers.put({ ...image, collectionId: id }), collections.put(current)]);
 		} else {
 			delete current.hasCover;
 			await Promise.all([covers.delete(id), collections.put(current)]);
 		}
+		return current;
 	});
 }

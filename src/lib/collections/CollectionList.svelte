@@ -7,25 +7,35 @@
 	let { database, collections, onChange }: {
 		database: CollectionsDatabase;
 		collections: Collection[];
-		onChange: () => Promise<void>;
+		onChange: (id: string, collection?: Collection) => void;
 	} = $props();
 
 	let selectedId = $state<string>();
 	let selected = $derived(collections.find((collection) => collection.id === selectedId));
+	let coverId = $derived(selected?.hasCover ? selected.id : undefined);
+	let coverRevision = $derived(selected?.coverRevision);
 	let title = $state('');
 	let coverUrl = $state('');
+	let recentCover = $state.raw<{ id: string; revision: number | undefined; blob: Blob }>();
 	let confirmDeletion = $state(false);
 	let busy = $state(false);
 	let error = $state('');
+	let notice = $state('');
 
 	$effect(() => {
-		const collection = selected;
+		const id = coverId;
+		const revision = coverRevision;
 		const connection = database;
 		coverUrl = '';
-		if (!collection?.hasCover) return;
+		if (!id) return;
+		if (recentCover?.id === id && recentCover.revision === revision) {
+			const url = URL.createObjectURL(recentCover.blob);
+			coverUrl = url;
+			return () => URL.revokeObjectURL(url);
+		}
 		let active = true;
 		let url: string | undefined;
-		void connection.get('covers', collection.id).then((record) => {
+		void connection.get('covers', id).then((record) => {
 			if (active && record) {
 				url = URL.createObjectURL(record.blob);
 				coverUrl = url;
@@ -42,16 +52,24 @@
 		title = collection.title;
 		confirmDeletion = false;
 		error = '';
+		notice = '';
 	}
 
-	async function manage(change: (id: string) => Promise<void>, failure: string | ((cause: unknown) => string)) {
+	async function manage(
+		change: (id: string) => Promise<Collection | void>,
+		failure: string | ((cause: unknown) => string),
+		success = ''
+	) {
 		if (!selected || busy) return;
 		const id = selected.id;
 		busy = true;
 		error = '';
+		notice = '';
 		try {
-			await change(id);
-			await onChange();
+			const saved = await change(id);
+			if (!saved?.hasCover && recentCover?.id === id) recentCover = undefined;
+			onChange(id, saved || undefined);
+			notice = success;
 		} catch (cause) {
 			error = storageError(cause, typeof failure === 'string' ? failure : failure(cause));
 		} finally {
@@ -64,7 +82,7 @@
 			error = 'Enter a collection title.';
 			return;
 		}
-		void manage((id) => renameCollection(database, id, title), 'Could not rename the collection.');
+		void manage((id) => renameCollection(database, id, title), 'Could not rename the collection.', 'Title saved.');
 	}
 
 	function chooseCover(file: File) {
@@ -72,8 +90,10 @@
 		void manage(async (id) => {
 			const image = await prepareCover(file);
 			prepared = true;
-			await setCover(database, id, image);
-		}, (cause) => !prepared && cause instanceof Error ? cause.message : 'Could not save the cover.');
+			const saved = await setCover(database, id, image);
+			recentCover = { id, revision: saved.coverRevision, blob: image.blob };
+			return saved;
+		}, (cause) => !prepared && cause instanceof Error ? cause.message : 'Could not save the cover.', 'Cover saved.');
 	}
 </script>
 
@@ -104,7 +124,7 @@
 								if (file) chooseCover(file);
 							}} />
 							{#if collection.hasCover}
-								<button type="button" disabled={busy} onclick={() => manage((id) => setCover(database, id), 'Could not remove the cover.')}>Remove cover</button>
+								<button type="button" disabled={busy} onclick={() => manage((id) => setCover(database, id), 'Could not remove the cover.', 'Cover removed.')}>Remove cover</button>
 							{/if}
 						</div>
 					</div>
@@ -118,6 +138,7 @@
 						<button type="button" disabled={busy} onclick={() => (confirmDeletion = true)}>Delete collection</button>
 					{/if}
 					{#if error}<p role="alert">{error}</p>{/if}
+					{#if notice}<p role="status">{notice}</p>{/if}
 				</div>
 			{/if}
 		</li>
