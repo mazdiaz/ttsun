@@ -2,6 +2,13 @@ import { openDB, unwrap, type DBSchema } from 'idb';
 import type { DerivedEntry, ParsedImport } from '$lib/importing/csv';
 import type { Mode } from '$lib/prototype/fixtures';
 
+export interface Bookmark {
+	mode: Mode;
+	index: number;
+	createdAt: number;
+}
+export const MAX_BOOKMARKS = 1000;
+
 export interface Collection {
 	id: string;
 	title: string;
@@ -17,6 +24,7 @@ export interface Collection {
 	lastActivityAt?: number;
 	hasCover?: true;
 	coverRevision?: number;
+	bookmarks?: Bookmark[];
 }
 
 export interface CoverImage {

@@ -22,6 +22,10 @@ test('backup exports library and preferences and restores without overwriting ex
 			});
 		} finally { db.close(); }
 	})).toBe(true);
+	await page.getByRole('button',{name:'Bookmarks',exact:true}).click();
+	await page.getByRole('button',{name:'Save bookmark',exact:true}).click();
+	await expect(page.getByRole('button',{name:'Open sentence bookmark 1',exact:true})).toBeVisible();
+	await page.getByRole('button',{name:'Close bookmarks',exact:true}).click();
 	await page.goto('/settings/');
 	await page.getByRole('radio',{name:'Sepia',exact:true}).press('Space');
 	await page.getByRole('button',{name:'Data & storage',exact:true}).click();
@@ -33,6 +37,7 @@ test('backup exports library and preferences and restores without overwriting ex
 	const data = JSON.parse(bytes.toString());
 	expect(data.format).toBe('ttsun-backup');
 	expect(data.collections).toHaveLength(1);
+	expect(data.collections[0].bookmarks).toEqual([{mode:'sentence',index:0,createdAt:expect.any(Number)}]);
 	expect(data.sourceRows).toHaveLength(2);
 	expect(data.sentences).toHaveLength(2);
 	expect(data.reader.appearance.theme).toBe('sepia');
@@ -58,5 +63,7 @@ test('backup exports library and preferences and restores without overwriting ex
 		await expect(other.getByRole('alert')).toContainText('Unsupported Ttsun backup format or version.');
 		await other.getByRole('link',{name:'Library',exact:true}).click();
 		await expect(other.getByRole('link',{name:'Backup sample',exact:true})).toHaveCount(1);
+		await other.getByRole('link',{name:'Backup sample',exact:true}).click();
+		await expect(other.locator('#sentence-0')).toHaveAttribute('data-bookmarked','true');
 	} finally { await context.close(); }
 });

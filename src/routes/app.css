@@ -203,6 +203,13 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 	user-select: none;
 }
 .reader-text[data-entry-numbers].focusMode > p::before { visibility: hidden; }
+.reader-text[data-entry-numbers] > p[data-bookmarked='true']::before {
+	content: '◆ ' attr(data-entry-number);
+	color: var(--link);
+	font-weight: 700;
+}
+/* Fit a marked five-digit number without wrapping. */
+.reader-text[data-entry-numbers] { padding-inline: 52px; }
 .reader-text > p[data-search-target='true'] {
 	outline: 1px solid var(--search-match-underline);
 	outline-offset: 3px;
