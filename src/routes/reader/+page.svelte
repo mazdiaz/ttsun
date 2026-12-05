@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { base } from '$app/paths';
+	import { pushState, replaceState } from '$app/navigation';
 	import Icon from '$lib/ui/Icon.svelte';
 	import QuickSettings from '$lib/reader/QuickSettings.svelte';
 	import { scheduleAppearance } from '$lib/reader/appearance-updates';
@@ -22,6 +23,8 @@
 	let observedScrollY = 0;
 	let saveTimer: number | undefined;
 	let navigating = $state(false);
+	let pageNavigationError = $state('');
+	let pendingHistoryPage: number | undefined;
 
 	let mode = $state<Mode>('sentence');
 	let page = $state(1);
@@ -121,8 +124,88 @@
 		if (saveTimer === undefined) saveTimer = window.setTimeout(flushPosition, 120);
 	}
 
+	function pageFromUrl(destination: string) {
+		const url = new URL(destination, window.location.href);
+		if (url.origin !== window.location.origin || url.pathname !== window.location.pathname ||
+			url.searchParams.get('id') !== collectionId || (url.searchParams.get('mode') ?? mode) !== mode) return;
+		const target = Number(url.searchParams.get('page'));
+		return Number.isInteger(target) && target >= 1 && target <= pageCount ? target : undefined;
+	}
+
+	function buildBatch(entries: { index: number; text: string }[], entryMode: Mode) {
+		const fragment = document.createDocumentFragment();
+		const nodes = entries.map((entry) => {
+			const paragraph = document.createElement('p');
+			paragraph.id = `${entryMode}-${entry.index}`;
+			paragraph.dataset.entryIndex = String(entry.index);
+			paragraph.textContent = entry.text;
+			fragment.append(paragraph);
+			return paragraph;
+		});
+		return { fragment, nodes };
+	}
+
+	// Experimental: page turns replace only the native Japanese batch. Migaku
+	// may retain stale document statistics; a manual browser reload resets it.
+	async function changePage(target: number, fromHistory = false) {
+		if (!ready || !source || target < 1 || target > pageCount || !Number.isInteger(target)) return;
+		if (navigating) {
+			if (fromHistory) pendingHistoryPage = target;
+			return;
+		}
+		if (target === page) return;
+		const connection = source;
+		const previousPage = page;
+		navigating = true;
+		pageNavigationError = '';
+		try {
+			appearanceUpdates.flush();
+			window.clearTimeout(saveTimer);
+			saveTimer = undefined;
+			captureAnchor();
+			if (!(await savePosition(anchor))) throw new Error('Could not save the current reading position.');
+			const start = (target - 1) * batchSize;
+			const end = Math.min(start + batchSize, counts[mode]);
+			const entries = await connection.readBatch(mode, start, end);
+			if (source !== connection) return;
+			if (!entries.length || entries.length !== end - start) throw new Error('Incomplete reader batch');
+			const { fragment, nodes } = buildBatch(entries, mode);
+			// Persist the destination before publishing it so F5 resumes this page.
+			const activityAt = performance.timeOrigin + performance.now();
+			await connection.savePosition(mode, start, activityAt);
+			if (source !== connection) return;
+			if (!fromHistory && pendingHistoryPage === undefined) {
+				// Canonicalize the current entry before adding a shallow history entry.
+				replaceState(readerUrl(mode, previousPage), {});
+				pushState(readerUrl(mode, target), {});
+			}
+			page = target;
+			targetPage = target;
+			jumpOpen = false;
+			paragraphs = nodes;
+			textRegion.replaceChildren(fragment);
+			anchorActivityAt = activityAt;
+			restoreEntry(start);
+			positionError = false;
+		} catch (cause) {
+			if (source !== connection) return;
+			pageNavigationError = storageError(cause, 'Could not change page. Try again or refresh.');
+			if (fromHistory && pendingHistoryPage === undefined) replaceState(readerUrl(mode, page), {});
+		} finally {
+			navigating = false;
+			const queued = pendingHistoryPage;
+			pendingHistoryPage = undefined;
+			if (queued !== undefined && source === connection) void changePage(queued, true);
+		}
+	}
+
 	async function navigateTo(destination: string, allowUnsaved = false) {
 		if (!ready || navigating) return;
+		const target = pageFromUrl(destination);
+		if (target !== undefined) {
+			await changePage(target);
+			return;
+		}
 		appearanceUpdates.flush();
 		navigating = true;
 		window.clearTimeout(saveTimer);
@@ -135,6 +218,7 @@
 	function navigate(event: MouseEvent & { currentTarget: HTMLAnchorElement }, allowUnsaved = false) {
 		if (!ready || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 		event.preventDefault();
+		if (navigating) return;
 		void navigateTo(event.currentTarget.href, allowUnsaved);
 	}
 
@@ -242,6 +326,11 @@
 			flushPosition();
 		}
 
+		function onHistoryPage() {
+			const target = pageFromUrl(window.location.href);
+			if (target !== undefined) void changePage(target, true);
+		}
+
 		function onPageShow(event: PageTransitionEvent) {
 			if (event.persisted) navigating = false;
 		}
@@ -325,17 +414,10 @@
 				if (!active) return;
 
 				const mountStart = performance.now();
-				const fragment = document.createDocumentFragment();
-				paragraphs = entries.map((entry) => {
-					const paragraph = document.createElement('p');
-					paragraph.id = `${mode}-${entry.index}`;
-					paragraph.dataset.entryIndex = String(entry.index);
-					paragraph.textContent = entry.text;
-					fragment.append(paragraph);
-					return paragraph;
-				});
+				const batch = buildBatch(entries, mode);
+				paragraphs = batch.nodes;
 				// The route owns the container. Svelte never manages its descendants.
-				textRegion.append(fragment);
+				textRegion.append(batch.fragment);
 				performance.measure('ttsun:mount', { start: mountStart });
 				const first = entries[0].index;
 				const canResume = saved !== undefined && Number.isInteger(saved) && saved >= first && saved < first + entries.length;
@@ -371,6 +453,7 @@
 		window.addEventListener('keydown', closeControlsWithEscape);
 		window.addEventListener('keydown', navigateWithArrows);
 		window.addEventListener('pageshow', onPageShow);
+		window.addEventListener('popstate', onHistoryPage);
 		window.addEventListener('pagehide', appearanceUpdates.flush);
 		document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -380,11 +463,13 @@
 			appearanceUpdates.discard();
 			flushPosition();
 			source?.close();
+			source = undefined;
 			window.removeEventListener('scroll', onScroll);
 			window.removeEventListener('resize', onResize);
 			window.removeEventListener('keydown', closeControlsWithEscape);
 			window.removeEventListener('keydown', navigateWithArrows);
 			window.removeEventListener('pageshow', onPageShow);
+			window.removeEventListener('popstate', onHistoryPage);
 			window.removeEventListener('pagehide', appearanceUpdates.flush);
 			document.removeEventListener('visibilitychange', onVisibilityChange);
 			history.scrollRestoration = previousScrollRestoration;
@@ -442,19 +527,19 @@
 		</p>
 		<nav class="batch-navigation" aria-label="Batch navigation" data-sveltekit-reload>
 			{#if page > 1}
-				<a class="control icon-button" aria-label="Previous" title="Previous (←)" href={readerUrl(mode, page - 1)} onclick={navigate}>
+				<a class="control icon-button" aria-disabled={navigating} aria-label="Previous" title="Previous (←)" href={readerUrl(mode, page - 1)} onclick={navigate}>
 					<Icon name="previous" size={17} />
 				</a>
 			{/if}
 			{#if pageCount > 1}
-				<button bind:this={jumpButton} type="button" aria-expanded={jumpOpen} aria-controls="page-jump" onclick={toggleJump}>
+				<button bind:this={jumpButton} type="button" aria-expanded={jumpOpen} aria-controls="page-jump" disabled={navigating} onclick={toggleJump}>
 					Page {page} of {pageCount}<Icon name="chevron" size={14} />
 				</button>
 			{:else}
 				<span>Page {page} of {pageCount}</span>
 			{/if}
 			{#if page < pageCount}
-				<a class="control icon-button" aria-label="Next" title="Next (→)" href={readerUrl(mode, page + 1)} onclick={navigate}>
+				<a class="control icon-button" aria-disabled={navigating} aria-label="Next" title="Next (→)" href={readerUrl(mode, page + 1)} onclick={navigate}>
 					<Icon name="next" size={17} />
 				</a>
 			{/if}
@@ -490,6 +575,10 @@
 
 {#if storageNotice}
 	<p class={ready ? 'position-error' : 'reader-message'} role="status">{storageNotice}</p>
+{/if}
+
+{#if pageNavigationError}
+	<p class="position-error" role="alert">{pageNavigationError} <button type="button" onclick={() => window.location.reload()}>Refresh</button></p>
 {/if}
 
 {#if positionError && !storageNotice}
@@ -549,6 +638,7 @@
 
 	.batch-navigation { grid-column: 2; grid-row: 1; justify-content: center; }
 	.batch-navigation :is(button, a) { min-height: 40px; white-space: nowrap; }
+	.batch-navigation a[aria-disabled='true'] { opacity: .6; cursor: default; }
 	.saved-position { grid-column: 3; grid-row: 1; justify-self: end; display: grid; gap: 8px; margin: 0; width: min(198px, 100%); font-size: 12px; font-variant-numeric: tabular-nums; }
 	.saved-position progress { width: 100%; height: 4px; }
 	.page-jump { position: absolute; inset: auto 50% calc(100% + 64px) auto; transform: translateX(50%); display: grid; gap: 0.45rem; width: min(300px, calc(100vw - 32px)); box-sizing: border-box; }

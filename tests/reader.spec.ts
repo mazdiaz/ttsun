@@ -134,7 +134,7 @@ test('wider inline translations keep Japanese glyphs at the row start in both mo
 	}
 });
 
-test('previous, next and mode changes start new documents', async ({ page }) => {
+test('previous and next keep the document; mode changes still start a new one', async ({ page }) => {
 	await page.goto('/reader/?mode=sentence&page=1');
 	for (const [label, first] of [
 		['Next', '夜明け前に観測所へ向かった。'],
@@ -146,7 +146,8 @@ test('previous, next and mode changes start new documents', async ({ page }) => 
 		await page.evaluate(() => document.documentElement.setAttribute('data-test-document', 'old'));
 		await page.getByRole('link', { name: label, exact: true }).click();
 		await expect(page.locator(`${reader} > p`).first()).toHaveText(first);
-		await expect(page.locator('html')).not.toHaveAttribute('data-test-document');
+		if (label === 'Vocabulary') await expect(page.locator('html')).not.toHaveAttribute('data-test-document');
+		else await expect(page.locator('html')).toHaveAttribute('data-test-document', 'old');
 	}
 });
 
@@ -251,4 +252,54 @@ test('a failed position write still allows the reader to return home', async ({ 
 	await expect(page).toHaveURL(/\/reader\/$/);
 	await page.getByRole('link', { name: 'Library' }).click();
 	await expect(page.getByRole('heading', { name: 'Ttsun', exact: true })).toBeVisible();
+});
+
+
+test('in-place page turns keep chrome and document, replace only the batch, and refresh correctly', async ({ page }) => {
+	await page.goto('/reader/?mode=sentence&page=1');
+	const region = page.locator('[data-reader-text]');
+	await expect(region.locator('#sentence-0')).toBeVisible();
+	const first = await region.locator('#sentence-0').elementHandle();
+	const shell = await page.locator('.reader-controls-shell').elementHandle();
+	await page.evaluate(() => document.documentElement.dataset.inPlace = 'yes');
+	await page.getByRole('link', { name: 'Next', exact: true }).click();
+	await expect(region.locator('#sentence-24')).toBeVisible();
+	await expect(page).toHaveURL(/page=2/);
+	await expect(page.locator('html')).toHaveAttribute('data-in-place', 'yes');
+	expect(await first!.evaluate(node => node.isConnected)).toBe(false);
+	expect(await page.locator('.reader-controls-shell').evaluate((node, old) => node === old, shell)).toBe(true);
+	await page.goBack();
+	await expect(region.locator('#sentence-0')).toBeVisible();
+	await expect(page).toHaveURL(/page=1/);
+	await page.goForward();
+	await expect(region.locator('#sentence-24')).toBeVisible();
+	await expect(page).toHaveURL(/page=2/);
+	await page.reload();
+	await expect(region.locator('#sentence-24')).toBeVisible();
+	await expect(page.locator('html')).not.toHaveAttribute('data-in-place');
+	await expect(page.getByRole('button', { name: 'Page 2 of 2', exact: true })).toBeVisible();
+});
+
+test('a failed page save keeps the existing batch and can be retried', async ({ page }) => {
+	await page.goto('/reader/?mode=sentence&page=1');
+	const first = page.locator('#sentence-0');
+	await expect(first).toBeVisible();
+	const original = await first.elementHandle();
+	await page.evaluate(() => {
+		const put = IDBObjectStore.prototype.put;
+		IDBObjectStore.prototype.put = function (value, key) {
+			if (this.name === 'positions') {
+				IDBObjectStore.prototype.put = put;
+				throw new DOMException('Write unavailable', 'InvalidStateError');
+			}
+			return put.call(this, value, key);
+		};
+	});
+	await page.getByRole('link', { name: 'Next', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeVisible();
+	await expect(page).toHaveURL(/page=1/);
+	expect(await first.evaluate((node, old) => node === old, original)).toBe(true);
+	await page.getByRole('link', { name: 'Next', exact: true }).click();
+	await expect(page.locator('#sentence-24')).toBeVisible();
+	await expect(page).toHaveURL(/page=2/);
 });
