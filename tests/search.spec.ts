@@ -104,3 +104,37 @@ test('entry numbers are global, do not enter native text, and hide in focus mode
 	await expect.poll(()=>entry.evaluate(node=>getComputedStyle(node,'::before').visibility)).toBe('visible');
 	expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+
+test('entry labels stay on a single horizontal line with up to five digits', async ({page}) => {
+	for (const width of [320, 1440, 1920]) {
+		await page.setViewportSize({width,height:760});
+		await page.goto('/reader/?mode=sentence&page=2');
+		const entry=page.locator('#sentence-24');
+		await expect(entry).toBeVisible();
+		await page.evaluate(() => {
+			document.documentElement.style.setProperty('--reader-font-size','30px');
+			document.documentElement.style.setProperty('--reader-font-weight','600');
+			document.documentElement.style.setProperty('--reader-width','1600px');
+		});
+		for (const number of ['401','9999','50000']) {
+			const style=await entry.evaluate((node,number)=>{
+				// Exercise the largest supported labels without a large CSV fixture.
+				(node as HTMLElement).dataset.entryNumber=number;
+				const label=getComputedStyle(node,'::before');
+				return {content:label.content,width:parseFloat(label.width),height:parseFloat(label.height),
+					lineHeight:parseFloat(label.lineHeight),whiteSpace:label.whiteSpace,
+					writingMode:label.writingMode,wordBreak:label.wordBreak,overflowWrap:label.overflowWrap,textAlign:label.textAlign};
+			},number);
+			expect(style.content).toBe(JSON.stringify(number));
+			expect(style.width).toBeGreaterThanOrEqual(25);
+			expect(style.height).toBeCloseTo(style.lineHeight,0);
+			expect(style.whiteSpace).toBe('nowrap');
+			expect(style.writingMode).toBe('horizontal-tb');
+			expect(style.wordBreak).toBe('normal');
+			expect(style.overflowWrap).toBe('normal');
+			expect(style.textAlign).toBe('end');
+		}
+		expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+	}
+});

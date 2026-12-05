@@ -179,15 +179,25 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 
 /* Numbers and search target markers are paint-only chrome. They do not add
  * text descendants or change the entry geometry between focus/chrome states. */
-.reader-text[data-entry-numbers] { padding-inline: 40px; }
+.reader-text[data-entry-numbers] { padding-inline: 44px; }
 .reader-text[data-entry-numbers] > p { position: relative; }
 .reader-text[data-entry-numbers] > p::before {
 	content: attr(data-entry-number);
 	position: absolute;
-	inset-inline-end: calc(100% + 7px);
-	inset-block-start: 0.35em;
-	font: 500 10px/1.4 system-ui, sans-serif;
+	inset-inline-end: calc(100% + 8px);
+	/* A right-only absolute box otherwise shrink-wraps against the paragraph's
+	   containing block; overflow-wrap:anywhere then breaks it digit by digit. */
+	inline-size: max-content;
+	min-inline-size: 5ch;
+	inset-block-start: calc((var(--reader-font-size) * var(--reader-line-height) - 14px) / 2);
+	font: 500 10px/14px system-ui, sans-serif;
 	font-variant-numeric: tabular-nums;
+	writing-mode: horizontal-tb;
+	direction: ltr;
+	text-align: end;
+	white-space: nowrap;
+	overflow-wrap: normal;
+	word-break: normal;
 	color: var(--muted);
 	pointer-events: none;
 	user-select: none;
