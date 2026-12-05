@@ -37,13 +37,17 @@
 		};
 	});
 
-	const appearanceUpdates = scheduleAppearance((patch: Partial<Appearance>) => {
-		reader.appearance = { ...reader.appearance, ...patch };
+	const appearanceUpdates = scheduleAppearance(() => {
 		paintReaderAppearance(reader.appearance);
 	}, (success) => {
 		message = success ? 'Appearance saved.' : 'Appearance preferences could not be saved.';
 		failure = !success;
 	});
+
+	function updateAppearance(patch: Partial<Appearance>) {
+		reader.appearance = { ...reader.appearance, ...patch };
+		appearanceUpdates.update(patch);
+	}
 
 	function applyBatchSizes() {
 		const patch: Partial<BatchSizes> = {};
@@ -111,10 +115,10 @@
 					<section aria-labelledby="appearance-title">
 						<h2 class="section-heading" id="appearance-title">Appearance</h2>
 								<p class="muted">Make your reading space feel like your own.</p>
-						<AppearanceFields section="theme" value={reader.appearance} onChange={appearanceUpdates.update} onCommit={appearanceUpdates.flush} />
+						<AppearanceFields section="theme" value={reader.appearance} onChange={updateAppearance} onCommit={appearanceUpdates.flush} />
 						<div class="typography-heading">Typography</div>
 						<div class="typography-layout">
-						<div class="typography-controls"><AppearanceFields section="typography" value={reader.appearance} onChange={appearanceUpdates.update} onCommit={appearanceUpdates.flush} /></div>
+						<div class="typography-controls"><AppearanceFields section="typography" value={reader.appearance} onChange={updateAppearance} onCommit={appearanceUpdates.flush} /></div>
 						<div class="preview">
 							<h3>Live preview</h3>
 							<div class="sample" lang="ja" style:width={`${reader.appearance.width / 1600 * 100}%`}>

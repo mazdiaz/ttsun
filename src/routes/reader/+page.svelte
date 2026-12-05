@@ -56,13 +56,18 @@
 		return `${base}/reader/?${params}`;
 	}
 
-	const appearanceUpdates = scheduleAppearance((patch) => {
+	const appearanceUpdates = scheduleAppearance(() => {
 		captureAnchor();
 		const current = anchor;
-		appearance = { ...appearance, ...patch };
 		paintReaderAppearance(appearance);
 		restoreEntry(current);
 	}, (success) => { appearanceError = !success; });
+
+	function updateAppearance(patch: Partial<Appearance>) {
+		// Update control values immediately; only the expensive reader paint is coalesced.
+		appearance = { ...appearance, ...patch };
+		appearanceUpdates.update(patch);
+	}
 
 	function anchorLine() {
 		const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--reader-anchor-gap'));
@@ -249,6 +254,7 @@
 	// Chrome is a fixed overlay. Showing it must not measure, reflow or scroll
 	// the native reading region, especially after an extension has annotated it.
 	function toggleControls() {
+		if (settingsOpen) appearanceUpdates.flush();
 		if (focusMode) {
 			focusMode = false;
 			controlsOpen = true;
@@ -264,6 +270,7 @@
 	}
 
 	function enterFocus() {
+		if (settingsOpen) appearanceUpdates.flush();
 		controlsOpen = settingsOpen = jumpOpen = false;
 		focusMode = true;
 		void tick().then(() => controlsButton.focus({ preventScroll: true }));
@@ -275,6 +282,7 @@
 	}
 
 	async function closeSettings() {
+		appearanceUpdates.flush();
 		settingsOpen = false;
 		await tick();
 		settingsButton?.focus({ preventScroll: true });
@@ -381,12 +389,21 @@
 			if (!ready || navigating || settingsOpen || jumpOpen || event.defaultPrevented || event.isComposing ||
 				event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
 				(event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
-			const target = event.composedPath()[0];
+			const path = event.composedPath();
+			const target = path[0];
 			if (!(target instanceof Element)) return;
+			const panel = document.getElementById('quick-settings');
+			const focused = document.activeElement;
+			// Also check actual panel visibility and focus, not just component state.
+			// This keeps paging disabled even when focus moves back to the text.
+			if (panel && (!panel.hidden || path.includes(panel) || panel.contains(focused))) return;
+			const interactive = 'input, textarea, select, a, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="tab"], [role="tablist"], [role="dialog"], [role="listbox"], [role="menu"]';
+			if (path.some(node => node instanceof Element && node.matches(interactive)) ||
+				(focused instanceof Element && focused.closest(interactive))) return;
 			// Never capture arrows from form controls, popups, extension UI or selected text.
 			if (target !== document.body && target !== document.documentElement &&
 				!textRegion.contains(target) && target !== controlsButton) return;
-			if (target.closest('input, textarea, select, a, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="listbox"], [role="menu"]')) return;
+			if (target.closest(interactive)) return;
 			if (document.querySelector('dialog[open]') || document.getSelection()?.toString()) return;
 			const destination = page + (event.key === 'ArrowRight' ? 1 : -1);
 			if (destination < 1 || destination > pageCount) return;
@@ -589,7 +606,7 @@
 
 		<QuickSettings open={settingsOpen} {appearance} {appearanceError} draft={draftBatchSizes} committed={batchPreferences}
 			activeMode={collectionId === null ? undefined : mode} disabled={navigating} {batchNotice}
-			onAppearance={appearanceUpdates.update} onCommit={appearanceUpdates.flush}
+			onAppearance={updateAppearance} onCommit={appearanceUpdates.flush}
 			onBatchChange={(mode, size) => (draftBatchSizes[mode] = size)} onApply={applyBatchSizes} onClose={closeSettings} />
 
 {#if loadError}
