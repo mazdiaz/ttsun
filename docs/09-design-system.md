@@ -1,6 +1,6 @@
-# Ttsun — Quiet Editorial design system v1.0 (proposed implementation baseline)
+# Ttsun — Quiet Editorial design system v1.0 (approved implementation baseline)
 
-Date: 2026-12-05. Consolidates D21–D26 and the screen directions in [UI/UX design](04-ui-ux-design.md). Final baseline and implementation still require owner go-ahead. This document refines D11, not D04–D16 behavior. No app code changed.
+Date: 2026-12-05. Consolidates D21–D27 and the screen directions in [UI/UX design](04-ui-ux-design.md). Owner approved the working baseline and incremental Codex implementation on 2026-12-05 (D27). Hosted preview updates and production promotion remain separate approvals. This document refines D11, not D04–D16 behavior. No app code changed at the approval step. See [Codex handoff](09-codex-handoff.md).
 
 ## Identity
 Reader-first, warm, calm, book-like but not ornamental. Proposed original simple open-book outline on sage rounded square and Ttsun editorial serif wordmark; small favicon and About usage. Working tagline "A quieter place to read." No imitation of upstream assets, external artwork, font downloads or mandatory new packages. Do not turn the reader into a dashboard.

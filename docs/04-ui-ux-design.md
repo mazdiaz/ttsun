@@ -87,4 +87,4 @@ Acceptance: contrast targets WCAG AA (4.5:1 normal text, 3:1 large text and rele
 
 ### Consolidated design system
 
-See [Quiet Editorial design system v1.0](09-design-system.md) for proposed shared tokens, identity, component specifications and acceptance criteria. The consolidated implementation baseline is pending owner approval; earlier Phase 4 tokens are historical proposals where superseded by the refined palette. No application code changes or production promotion.
+See [Quiet Editorial design system v1.0](09-design-system.md) for approved working tokens, identity, component specifications and acceptance criteria (D27). The owner authorized incremental Codex implementation on 2026-12-05; earlier Phase 4 tokens are historical proposals where superseded by the refined palette. No application code changes or production promotion at the approval step. See [Phase 9 handoff](09-codex-handoff.md).

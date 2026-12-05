@@ -169,3 +169,7 @@ The review cleared MIT for Ttsun’s original code, with `mazdiaz` as the copyri
 - The owner reported that the guided Brave test passed with Migaku Full Power in both reading modes. It covered highlights, known-word statistics, dictionary popups, navigation, typography, batch-size changes, and reading position recovery.
 - With the owner’s approval, save a disposable card from synthetic text and confirm it reaches the selected destination. Live Migaku in Chrome remains to be checked where available.
 - Production requires explicit owner approval after acceptance. Use the [manual acceptance checklist](deployment.md#manual-acceptance-on-https) to record the remaining results.
+
+## Phase 9 · Quiet Editorial UI/UX refinement
+
+On 2026-12-05, the owner approved the consolidated [design system](09-design-system.md) as an implementation baseline (D27). The [Codex handoff](09-codex-handoff.md) covers shared tokens, bookshelf, reader controls, quick settings, global settings and responsive/interaction polish. Preserve the working app engine, schema, local data, and Migaku behavior. No redesign code or tests have been executed at this planning approval; Phase 8 release gates remain open. Separate approval required to update the hosted acceptance preview or promote to production.
