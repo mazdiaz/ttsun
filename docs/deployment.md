@@ -17,6 +17,10 @@ pnpm exec wrangler deploy --dry-run
 
 `pnpm test` creates `build/`. The Cloudflare tests run that output through Wrangler's local asset runtime. The dry run validates packaging without Cloudflare authentication. The GitHub Actions workflow runs both suites and saves the static build artifact. Use synthetic data for all acceptance testing.
 
+### Phase 9 candidate
+
+The local candidate was packaged from application commit `15518ff` after the standard Chromium suite, Wrangler-local checks, and dry run passed. The static build identifier is `1796437501049`. The [Phase 9 review](phase-9-review/README.md) records the package checksum and comparison to the previous build. An update to the stable acceptance preview requires separate owner approval. Its previous staging deployment is `463af2e7-7163-4e03-a587-c9714296f153` (build `1796432977761`, commit `01a12d6`).
+
 ## Authenticate and publish an HTTPS preview
 
 1. In **Workers & Pages**, select the intended Cloudflare account on Workers Free. If needed, set its free `workers.dev` subdomain. Keep the subdomain and the configured `ttsun` Worker name stable once chosen. [Cloudflare `workers.dev` setup](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
