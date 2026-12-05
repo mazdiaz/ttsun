@@ -222,6 +222,30 @@
 		void navigateTo(event.currentTarget.href, allowUnsaved);
 	}
 
+	async function refreshPage() {
+		if (!ready || navigating) return;
+		appearanceUpdates.flush();
+		navigating = true;
+		pageNavigationError = '';
+		window.clearTimeout(saveTimer);
+		saveTimer = undefined;
+		captureAnchor();
+		// Explicit refresh is a deliberate reading action. Save the currently
+		// displayed entry before reloading, even if the reader hasn't scrolled.
+		anchorActivityAt = performance.timeOrigin + performance.now();
+		if (!(await savePosition(anchor))) {
+			navigating = false;
+			return;
+		}
+		try {
+			replaceState(readerUrl(mode, page), {});
+			window.location.reload();
+		} catch (cause) {
+			pageNavigationError = storageError(cause, 'Could not refresh this page. Try again.');
+			navigating = false;
+		}
+	}
+
 	// Chrome is a fixed overlay. Showing it must not measure, reflow or scroll
 	// the native reading region, especially after an extension has annotated it.
 	function toggleControls() {
@@ -543,6 +567,9 @@
 					<Icon name="next" size={17} />
 				</a>
 			{/if}
+			<button class="icon-button reader-refresh" type="button" aria-label="Refresh page" title="Refresh page for fresh Migaku analysis" disabled={!ready || navigating} onclick={refreshPage}>
+				<Icon name="refresh" size={17} />
+			</button>
 		</nav>
 		<form id="page-jump" class="notice page-jump" aria-label="Jump to page" hidden={!jumpOpen} onsubmit={(event) => {
 			event.preventDefault();
@@ -639,6 +666,8 @@
 	.batch-navigation { grid-column: 2; grid-row: 1; justify-content: center; }
 	.batch-navigation :is(button, a) { min-height: 40px; white-space: nowrap; }
 	.batch-navigation a[aria-disabled='true'] { opacity: .6; cursor: default; }
+	.reader-refresh { color: var(--link); flex-shrink: 0; }
+	@media (pointer: coarse) { .batch-navigation .reader-refresh { min-width: 44px; min-height: 44px; } }
 	.saved-position { grid-column: 3; grid-row: 1; justify-self: end; display: grid; gap: 8px; margin: 0; width: min(198px, 100%); font-size: 12px; font-variant-numeric: tabular-nums; }
 	.saved-position progress { width: 100%; height: 4px; }
 	.page-jump { position: absolute; inset: auto 50% calc(100% + 64px) auto; transform: translateX(50%); display: grid; gap: 0.45rem; width: min(300px, calc(100vw - 32px)); box-sizing: border-box; }
