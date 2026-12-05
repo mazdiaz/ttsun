@@ -34,6 +34,6 @@
 Local-only v1, CSV first, first-occurrence sentence deduplication, missing sentence omission, preserve original rows, independent positions and batch sizes, full-page navigation, plain HTML, auto-save, compact 8px spacing, Gothic 22px, system theme, width 900px, 200 sentences/500 words, IndexedDB + localStorage, grid/list library, no custom dictionaries/known-word tracking/cards. Accepted as working direction where not explicitly rejected; not all defaults were individually approved.
 
 ## Open decisions
-Exact assigned workers.dev hostname, final design tokens and branding, exact reader controls and keyboard bindings, duplicate written-form display, exact batch limits, storage migration/backup design, and hosted Migaku parsing timing and compatibility. See [development progress](development-progress.md) for implemented versions and browser checks.
+Final design tokens and branding, exact reader controls and keyboard bindings, duplicate written-form display, exact batch limits, storage migration/backup design, and hosted Migaku parsing timing and compatibility. See [development progress](development-progress.md) for the assigned hostname, implemented versions and browser checks.
 
 Update this log for significant decisions; mark superseded decisions rather than silently rewriting rationale.

@@ -189,7 +189,7 @@ See [development progress](development-progress.md) for test results, browser ch
 
 ### Hosting and cost
 
-Cloudflare Workers Static Assets serves the SvelteKit `adapter-static` build from the root of a free `workers.dev` HTTPS origin (D17–D19). The Wrangler configuration publishes only `build/`. It declares no Worker script, backend bindings, or app telemetry. The exact production hostname awaits Cloudflare account setup. Keep the Worker name and account subdomain stable after the first data import. [Cloudflare static asset billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) · [Cloudflare hostname setup](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
+Cloudflare Workers Static Assets serves the SvelteKit `adapter-static` build from the root of a free `workers.dev` HTTPS origin (D17–D19). The Wrangler configuration publishes only `build/`. It declares no Worker script, backend bindings, or app telemetry. The assigned production hostname is `ttsun.mazdiaz.workers.dev` and its route is disabled. Keep the Worker name and account subdomain stable after the first data import. [Cloudflare static asset billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) · [Cloudflare hostname setup](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
 
 ### Static build and releases
 
@@ -204,4 +204,4 @@ Handle database versionchange, older tabs, migration failures and app update not
 
 ### Release status
 
-The Cloudflare candidate passed local verification. Account setup, exact HTTPS URLs, hosted acceptance, and production approval are tracked in [development progress](development-progress.md).
+The Cloudflare candidate passed local verification and the HTTPS acceptance preview is live. Browser and Migaku acceptance results and production approval are tracked in [development progress](development-progress.md).

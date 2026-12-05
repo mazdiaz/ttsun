@@ -3,7 +3,7 @@
 	"name": "ttsun",
 	"compatibility_date": "2026-12-05",
 	"workers_dev": true,
-	"preview_urls": false,
+	"preview_urls": true,
 	"send_metrics": false,
 	"observability": { "enabled": false },
 	"assets": {

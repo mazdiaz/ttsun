@@ -51,6 +51,6 @@ Serve the contents of `build/` at the root of a static web origin. The host must
 
 The [GitHub Actions workflow](.github/workflows/static-checks.yml) checks pull requests and pushes to `main`. After `pnpm build`, run `pnpm test:cloudflare` to verify routes, cache headers, reader links, and license notices with Wrangler's local runtime. A passing Actions run saves the static output as a downloadable artifact.
 
-Cloudflare Workers Static Assets is configured for a free `workers.dev` HTTPS origin. The exact URL awaits Cloudflare authentication and setup. See the [deployment guide](docs/deployment.md) for the dry run, hosted preview, and production approval steps.
+The [HTTPS acceptance preview](https://phase8-acceptance-ttsun.mazdiaz.workers.dev/) is hosted on Cloudflare Workers Static Assets. Use synthetic collections on this origin. See the [deployment guide](docs/deployment.md) for preview updates, Migaku acceptance and production approval.
 
 Ttsun's original code is released under the [MIT License](LICENSE). Upstream licenses ship in [NOTICES.txt](static/NOTICES.txt). Keep personal vocabulary exports, backups, credentials and copyrighted source text out of the repository. Use synthetic fixtures for tests.
