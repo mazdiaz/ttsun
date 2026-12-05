@@ -506,15 +506,14 @@
 	.study-list { display:grid; gap:12px; }
 	article { box-sizing:border-box; min-width:0; border:1px solid var(--border); border-radius:12px; background:var(--surface); padding:16px; scroll-margin-top:68px; overflow-wrap:anywhere; }
 	.pronunciation-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px; }
-	.word-block { flex:1 1 112px; min-width:0; overflow-wrap:anywhere; }
-	.pitch-block { flex:0 1 auto; min-width:0; max-width:100%; margin-inline-start:auto; }
+	.word-block { flex:0 1 auto; min-width:0; max-width:100%; overflow-wrap:anywhere; }
+	.pitch-block { flex:0 1 auto; min-width:0; max-width:100%; }
 	/* Use the actual card width, not the viewport: a narrow reader width
 	   on desktop should receive the same stacked layout as a small phone. */
 	article { container-type:inline-size; }
 	@container (max-width: 280px) {
 		.pronunciation-header { flex-direction:column; align-items:stretch; gap:2px; }
 		.word-block { flex:auto; }
-		.pitch-block { margin-inline-start:0; }
 	}
 	.card-top { display:flex; align-items:center; justify-content:space-between; }
 	.entry-number { color:var(--muted); font-variant-numeric:tabular-nums; }

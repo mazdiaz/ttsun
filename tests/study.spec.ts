@@ -315,7 +315,11 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 			const pitch=node.querySelector('.pitch-block')!.getBoundingClientRect();
 			return {wordRight:word.right,wordBottom:word.bottom,pitchLeft:pitch.left,pitchTop:pitch.top};
 		});
-		if (width===1440) expect(layout.pitchLeft).toBeGreaterThanOrEqual(layout.wordRight);
+		if (width===1440 || width===390) {
+			expect(layout.pitchLeft-layout.wordRight).toBeGreaterThanOrEqual(19);
+			expect(layout.pitchLeft-layout.wordRight).toBeLessThanOrEqual(21);
+			expect(layout.pitchTop).toBeLessThan(layout.wordBottom);
+		}
 		else if (width===320) expect(layout.pitchTop).toBeGreaterThanOrEqual(layout.wordBottom);
 		expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 	}
