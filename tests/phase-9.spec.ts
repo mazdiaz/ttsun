@@ -205,9 +205,11 @@ test('normal reader starts expanded, title is centered and mode segments have eq
 	const box = (await title.boundingBox())!;
 	expect(Math.abs(box.x + box.width / 2 - (await page.evaluate(() => document.documentElement.clientWidth)) / 2)).toBeLessThan(3);
 	const mode = page.getByRole('navigation', { name: 'Reader mode' });
-	const a = (await mode.getByText('Sentences', { exact: true }).boundingBox())!;
-	const b = (await mode.getByText('Vocabulary', { exact: true }).boundingBox())!;
+	const a = (await mode.getByRole('link', { name: 'Sentences', exact: true }).boundingBox())!;
+	const b = (await mode.getByRole('link', { name: 'Vocabulary', exact: true }).boundingBox())!;
 	expect(Math.abs(a.width - b.width)).toBeLessThan(2);
+	expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+	expect(Math.abs(a.height - b.height)).toBeLessThan(2);
 	expect(a.width).toBeGreaterThan(80);
 	await page.getByRole('button', { name: 'Enter focus mode' }).click();
 	await expect(page.getByRole('link', { name: 'Library', exact: true })).toHaveCount(0);
@@ -252,4 +254,47 @@ test('global settings line height and scaled reader width preview update and per
 	await page.reload();
 	await expect(line).toHaveValue('1.9');
 	await expect(width).toHaveValue('1000');
+});
+
+
+test('mode labels stay inside their segments and use theme colors in both reading modes', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.goto('/settings/');
+	for (const theme of ['Dark', 'Sepia', 'Light']) {
+		await page.goto('/settings/');
+		await page.getByRole('radio', { name: theme, exact: true }).press('Space');
+		await page.goto('/reader/?mode=sentence&page=1');
+		for (const name of ['Sentences', 'Vocabulary']) {
+			const nav = page.getByRole('navigation', { name: 'Reader mode' });
+			const selected = nav.locator('[aria-current="page"]');
+			await expect(selected).toHaveAttribute('aria-label', name);
+			const layout = await nav.evaluate((node) => Array.from(node.children).map((child) => {
+				const box = child.getBoundingClientRect();
+				const style = getComputedStyle(child);
+				return { x: box.x, y: box.y, w: box.width, h: box.height, label: getComputedStyle(child, '::before').content, text: child.textContent, background: style.backgroundColor, color: style.color };
+			}));
+			expect(layout).toHaveLength(2);
+			expect(layout[0].label).toBe('"Sentences"');
+			expect(layout[1].label).toBe('"Vocabulary"');
+			expect(layout.every(tab => !tab.text && tab.w > 80 && tab.h >= 34)).toBe(true);
+			expect(Math.abs(layout[0].y - layout[1].y)).toBeLessThan(2);
+			expect(Math.abs(layout[0].w - layout[1].w)).toBeLessThan(2);
+			expect(layout[0].background).not.toBe(layout[1].background);
+			if (name === 'Sentences') await nav.getByRole('link', { name: 'Vocabulary', exact: true }).click();
+		}
+	}
+});
+
+test('saved sepia is painted before hydration even on a dark system', async ({ page }) => {
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.goto('/settings/');
+	await page.getByRole('radio', { name: 'Sepia', exact: true }).press('Space');
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia');
+	await page.route(/\/_app\/immutable\/.*\.js(?:\?.*)?$/, route => route.abort());
+	for (const mode of ['sentence', 'vocabulary']) {
+		await page.goto('/reader/?mode=' + mode + '&page=1', { waitUntil: 'domcontentloaded' });
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia');
+		await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(237, 227, 208)');
+	}
 });

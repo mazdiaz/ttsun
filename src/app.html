@@ -3,6 +3,28 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!-- Restore theme before styles, hydration and the first visible paint. -->
+		<script>
+			(() => {
+				const readObject = (key) => {
+					try {
+						const value = JSON.parse(localStorage.getItem(key) || 'null');
+						return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+					} catch { return null; }
+				};
+				const appearance = readObject('ttsun:reader-preferences-v1')?.appearance;
+				const saved = appearance && typeof appearance === 'object' && !Array.isArray(appearance)
+					? appearance : readObject('ttsun-prototype:appearance');
+				const theme = saved?.theme;
+				document.documentElement.dataset.theme = ['system', 'light', 'dark', 'sepia'].includes(theme) ? theme : 'system';
+			})();
+		</script>
+		<style>
+			html { color-scheme: light dark; background: var(--background, light-dark(#f5f3ee, #1c1e1d)); }
+			html[data-theme="light"] { color-scheme: light; background: var(--background, #f5f3ee); }
+			html[data-theme="dark"] { color-scheme: dark; background: var(--background, #1c1e1d); }
+			html[data-theme="sepia"] { color-scheme: light; background: var(--background, #ede3d0); }
+		</style>
 		%sveltekit.head%
 	</head>
 	<body>
