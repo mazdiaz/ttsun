@@ -11,7 +11,7 @@
 </script>
 
 {#if data.positions.length}
-	<div class="pitch-patterns" aria-label="Pitch accent">
+	<div class="pitch-patterns" role="group" aria-label="Pitch accent patterns">
 		{#each data.positions as position (position)}
 			<div class="pitch-row">
 				<div class="pitch-scroll">
@@ -31,7 +31,8 @@
 {/if}
 
 <style>
-	.pitch-patterns { display:grid; gap:2px; margin:3px 0 6px; }
+	.pitch-patterns { display:grid; gap:2px; margin:3px 0 6px; min-width:0; max-width:100%; }
+	.pitch-row { justify-content:space-between; }
 	.pitch-row { display:flex; gap:6px; align-items:center; max-width:100%; min-width:0; }
 	.pitch-scroll { min-width:0; overflow-x:auto; }
 	.pitch-graph { display:block; flex:none; color:var(--link); }

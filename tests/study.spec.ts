@@ -68,7 +68,7 @@ test('study works for a word-only collection and never invents fields', async ({
 	await expect(page.getByLabel('Sentence',{exact:true})).toBeDisabled();
 	await expect(page.getByLabel('Occurrences',{exact:true})).toBeDisabled();
 	await expect(page.getByLabel('Furigana',{exact:true})).toBeDisabled();
-	await expect(page.getByLabel('Pitch accent',{exact:true})).toBeDisabled();
+	await expect(page.getByRole('checkbox',{name:'Pitch accent',exact:true})).toBeDisabled();
 	await expect(page.getByLabel('Frequency rank',{exact:true})).toBeDisabled();
 	await expect(page.getByLabel('Minimum occurrences',{exact:true})).toBeDisabled();
 	await expect(page.locator('#study-order option[value=most]')).toBeDisabled();
@@ -291,7 +291,7 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	const settings=page.getByRole('button',{name:'Quick settings',exact:true});
 	await settings.click();
 	await page.getByLabel('Furigana',{exact:true}).uncheck();
-	await page.getByLabel('Pitch accent',{exact:true}).uncheck();
+	await page.getByRole('checkbox',{name:'Pitch accent',exact:true}).uncheck();
 	await page.getByLabel('Frequency rank',{exact:true}).uncheck();
 	await expect(entry(1).locator('.word')).toHaveText('食べる');
 	await expect(page.locator('.pitch-graph')).toHaveCount(0);
@@ -302,10 +302,23 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	await expect(page.locator('.pitch-graph')).toHaveCount(0);
 	await settings.click();
 	await page.getByLabel('Furigana',{exact:true}).check();
-	await page.getByLabel('Pitch accent',{exact:true}).check();
+	await page.getByRole('checkbox',{name:'Pitch accent',exact:true}).check();
 	await page.getByLabel('Frequency rank',{exact:true}).check();
 	await page.getByRole('button',{name:'Close quick settings',exact:true}).click();
 	await expect(entry(1).locator('.pitch-graph')).toBeVisible();
-	await page.setViewportSize({width:320,height:640});
-	expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+	// Check actual boxes, not just CSS: the graph is beside the word when
+	// there is room and below it when the card is narrow.
+	for (const width of [1440,390,320]) {
+		await page.setViewportSize({width,height:844});
+		const layout=await entry(1).evaluate(node=>{
+			const word=node.querySelector('.word-block')!.getBoundingClientRect();
+			const pitch=node.querySelector('.pitch-block')!.getBoundingClientRect();
+			return {wordRight:word.right,wordBottom:word.bottom,pitchLeft:pitch.left,pitchTop:pitch.top};
+		});
+		if (width===1440) expect(layout.pitchLeft).toBeGreaterThanOrEqual(layout.wordRight);
+		else if (width===320) expect(layout.pitchTop).toBeGreaterThanOrEqual(layout.wordBottom);
+		expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+	}
+	await expect(entry(6).locator('.pitch-block')).toHaveCount(0);
+	await expect(entry(7).locator('.pitch-block')).toHaveCount(0);
 });

@@ -3,7 +3,7 @@
 	import { base } from '$app/paths';
 	import Icon from '$lib/ui/Icon.svelte';
 	import PitchGraph from '$lib/reader/PitchGraph.svelte';
-	import { rubyParts } from '$lib/collections/pronunciation';
+	import { rubyParts, pitchPatterns } from '$lib/collections/pronunciation';
 	import { openCollections, storageError, BLOCKED_STORAGE, CLOSED_STORAGE, type Collection, type CollectionsDatabase } from '$lib/collections/database';
 	import { openReaderSource, type ReaderSource } from '$lib/collections/reader-source';
 	import { readStudyEntries, searchStudy, saveStudyPosition, sentenceParts, meaningPreview, studyColumns, STUDY_PAGE_SIZE, readOccurrenceCounts, orderStudyIndices, shuffledRanks, STUDY_ORDERS, MINIMUM_OCCURRENCES, type StudyOrder, type StudyEntry } from '$lib/collections/study';
@@ -422,9 +422,15 @@
 							<small class="entry-number">#{entry.index+1}</small>
 							<button type="button" class="icon-button bookmark" aria-label={(bookmarks.has(entry.index)?'Remove bookmark for entry ':'Bookmark entry ')+(entry.index+1)} aria-pressed={bookmarks.has(entry.index)} title={bookmarks.has(entry.index)?'Remove bookmark':'Bookmark'} disabled={savingBookmark || busy} onclick={()=>toggleBookmark(entry.index)}><Icon name="bookmark" size={20}/></button>
 						</div>
-						{#if showReading && entry.reading}<p class="reading" lang="ja">{entry.reading}</p>{/if}
+						<div class="pronunciation-header">
+							<div class="word-block">
+								{#if showReading && entry.reading}<p class="reading" lang="ja">{entry.reading}</p>{/if}
 						<h2 class="word" lang="ja" aria-label={entry.word}>{#if showFurigana}{#each rubyParts(entry.word,entry.furigana,entry.reading) as part}{#if part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}{:else}{entry.word}{/if}</h2>
-						{#if showPitch && entry.pitchPositions && entry.reading}<PitchGraph reading={entry.reading} positions={entry.pitchPositions}/>{/if}
+							</div>
+							{#if showPitch && entry.pitchPositions && entry.reading && pitchPatterns(entry.reading,entry.pitchPositions).positions.length}
+								<div class="pitch-block"><PitchGraph reading={entry.reading} positions={entry.pitchPositions}/></div>
+							{/if}
+						</div>
 						<div class="word-stats">
 							{#if showOccurrences && entry.occurrences !== undefined}<p class="occurrences muted" title="Occurrences in this title"><strong>{entry.occurrences.toLocaleString()}</strong> {entry.occurrences === 1 ? 'occurrence' : 'occurrences'}</p>{/if}
 							{#if showFrequency && entry.frequency !== undefined}<p class="frequency muted" title="General Japanese frequency rank (lower is more frequent)"><strong>{entry.frequency.toLocaleString()}</strong> frequency rank</p>{/if}
@@ -499,6 +505,17 @@
 	.missing { font-size:13px; margin:0; }
 	.study-list { display:grid; gap:12px; }
 	article { box-sizing:border-box; min-width:0; border:1px solid var(--border); border-radius:12px; background:var(--surface); padding:16px; scroll-margin-top:68px; overflow-wrap:anywhere; }
+	.pronunciation-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px; }
+	.word-block { flex:1 1 112px; min-width:0; overflow-wrap:anywhere; }
+	.pitch-block { flex:0 1 auto; min-width:0; max-width:100%; margin-inline-start:auto; }
+	/* Use the actual card width, not the viewport: a narrow reader width
+	   on desktop should receive the same stacked layout as a small phone. */
+	article { container-type:inline-size; }
+	@container (max-width: 280px) {
+		.pronunciation-header { flex-direction:column; align-items:stretch; gap:2px; }
+		.word-block { flex:auto; }
+		.pitch-block { margin-inline-start:0; }
+	}
 	.card-top { display:flex; align-items:center; justify-content:space-between; }
 	.entry-number { color:var(--muted); font-variant-numeric:tabular-nums; }
 	.focusMode .card-top { visibility:hidden; }
