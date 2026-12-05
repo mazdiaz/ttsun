@@ -122,3 +122,37 @@ test('study meanings collapse independently and the reader chrome stays at the b
 		await page.getByRole('button',{name:'Exit focus mode',exact:true}).click();
 	}
 });
+
+
+test('study formats flat CSV gloss lists and searches hidden meanings', async ({page})=>{
+	await page.setViewportSize({width:390,height:844});
+	await page.goto('/');
+	const input=page.getByLabel('Jiten CSV file');
+	await expect(input).toBeEnabled();
+	const csv=['Word,Definitions',
+		'体,"body,torso,trunk,build,physique,frame,figure,health,constitution"',
+		'姿,"appearance (shape,form),figure,posture,look"',
+		'月,"moon,lunar body"',
+		'取る,"1. take,hold\n2. receive,accept\n3. choose\n4. capture"'].join('\n');
+	await input.setInputFiles({name:'Gloss formatting.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+	await page.getByRole('link',{name:'Gloss formatting',exact:true}).click();
+	await page.getByRole('link',{name:'Study',exact:true}).click();
+	const first=page.getByRole('article',{name:'Study entry 1',exact:true});
+	const second=page.getByRole('article',{name:'Study entry 2',exact:true});
+	const third=page.getByRole('article',{name:'Study entry 3',exact:true});
+	const fourth=page.getByRole('article',{name:'Study entry 4',exact:true});
+	await expect(first.locator('.meaning')).toHaveText('body, torso, trunk…');
+	await expect(second.locator('.meaning')).toHaveText('appearance (shape, form), figure, posture…');
+	await expect(third.locator('.meaning')).toHaveText('moon, lunar body');
+	await expect(third.getByRole('button',{name:'Show all meanings'})).toHaveCount(0);
+	await expect(fourth.locator('.meaning')).toHaveText('1. take, hold 2. receive, accept 3. choose…');
+	await first.getByRole('button',{name:'Show all meanings'}).click();
+	await expect(first.locator('.meaning')).toHaveText('body, torso, trunk, build, physique, frame, figure, health, constitution');
+	await first.getByRole('button',{name:'Show less'}).click();
+	await expect(first.locator('.meaning')).toHaveText('body, torso, trunk…');
+	await page.getByRole('button',{name:'Search collection',exact:true}).click();
+	await page.getByLabel('Search study vocabulary').fill('constitution');
+	await page.getByRole('button',{name:'Search',exact:true}).click();
+	await expect(page.getByRole('article')).toHaveCount(1);
+	await expect(first).toBeVisible();
+});
