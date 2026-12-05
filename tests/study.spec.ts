@@ -18,7 +18,7 @@ test('study uses original vocabulary rows and CSV context, supports search, fiel
 	const first=page.getByRole('article',{name:'Study entry 1',exact:true});
 	const second=page.getByRole('article',{name:'Study entry 2',exact:true});
 	await expect(first).toContainText('かんそく');
-	await expect(first.locator('.entry-number')).toHaveText('1');
+	await expect(first.locator('.entry-number')).toHaveText('#1');
 	await page.getByRole('button',{name:'Quick settings',exact:true}).click();
 	await expect(first).toContainText('observation');
 	await expect(first.locator('mark')).toHaveText('観測');
@@ -94,8 +94,8 @@ test('study meanings collapse independently and the reader chrome stays at the b
 	await expect(second.locator('.meaning')).toHaveText('to go; to travel; to proceed…');
 	await expect(third.locator('.meaning')).toHaveText('moon, lunar body');
 	await expect(third.getByRole('button',{name:'Show all meanings'})).toHaveCount(0);
-	await expect(first.locator('.entry-number')).toHaveText('1');
-	await expect(second.locator('.entry-number')).toHaveText('2');
+	await expect(first.locator('.entry-number')).toHaveText('#1');
+	await expect(second.locator('.entry-number')).toHaveText('#2');
 	await first.getByRole('button',{name:'Show all meanings'}).click();
 	await expect(first.locator('.meaning')).toHaveText(long);
 	await expect(first.getByRole('button',{name:'Show less'})).toHaveAttribute('aria-expanded','true');

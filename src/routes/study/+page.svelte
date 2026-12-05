@@ -350,7 +350,7 @@
 				{#each cards as entry (entry.index)}
 					<article id={'study-entry-'+entry.index} data-study-index={entry.index} aria-label={'Study entry '+(entry.index+1)}>
 						<div class="card-top">
-							<small class="entry-number">{entry.index+1}</small>
+							<small class="entry-number">#{entry.index+1}</small>
 							<button type="button" class="icon-button bookmark" aria-label={(bookmarks.has(entry.index)?'Remove bookmark for entry ':'Bookmark entry ')+(entry.index+1)} aria-pressed={bookmarks.has(entry.index)} title={bookmarks.has(entry.index)?'Remove bookmark':'Bookmark'} disabled={savingBookmark || busy} onclick={()=>toggleBookmark(entry.index)}><Icon name="bookmark" size={20}/></button>
 						</div>
 						{#if showReading && entry.reading}<p class="reading" lang="ja">{entry.reading}</p>{/if}
