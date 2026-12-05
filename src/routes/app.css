@@ -6,9 +6,18 @@
 	--border: #d7d7d7;
 	--link: #345f7e;
 	--reader-font-size: 22px;
+	--reader-font-weight: 400;
+	--reader-line-height: 1.8;
+	--reader-entry-spacing: 8px;
+	--reader-width: 900px;
+	--reader-font: 'Yu Gothic', Meiryo, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif;
 	--reader-bar-height: 56px;
 	--reader-anchor-gap: 12px;
 	font-family: system-ui, sans-serif;
+}
+
+:root[data-reader-font='mincho'] {
+	--reader-font: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -80,10 +89,10 @@ button { cursor: pointer; }
 .reader-bar > a { font-size: 1rem; font-weight: 650; }
 
 .reader-text {
-	max-width: 900px;
+	max-width: var(--reader-width);
 	margin-inline: auto;
 	padding: var(--reader-anchor-gap) clamp(1rem, 4vw, 2rem) 2rem;
-	font: var(--reader-font-size) / 1.8 'Yu Gothic', Meiryo, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif;
+	font: var(--reader-font-weight) var(--reader-font-size) / var(--reader-line-height) var(--reader-font);
 	overflow-wrap: anywhere;
 }
 
@@ -93,7 +102,7 @@ button { cursor: pointer; }
 }
 
 .reader-text > p {
-	margin: 0 0 8px;
+	margin: 0 0 var(--reader-entry-spacing);
 	scroll-margin-top: calc(var(--reader-bar-height) + var(--reader-anchor-gap));
 }
 

@@ -7,8 +7,8 @@
 | 3 Functional requirements | Specified (working draft) |
 | 4 UI/UX design | Specified (working baseline) |
 | 5 Technical architecture | Specified (hosting provider/domain and license pending) |
-| 6 Development | Next: early Migaku proof of concept |
-| 7 Real Migaku compatibility testing | Pending |
+| 6 Development | Implemented through Phase 6.8 and verified locally |
+| 7 Real Migaku compatibility testing | Brave passed the prototype check. Full Power on the updated reader is pending |
 | 8 Deployment | Pending |
 
 ## Development sequence (proposed)
@@ -19,4 +19,4 @@
 5. Add error recovery, accessibility and performance checks.
 6. Test real desktop Migaku workflow and cross-browser behavior; verify responsive mobile/tablet layouts without requiring mobile extension parity; deploy only after core acceptance checks.
 
-No release dates or guarantees have been set. SvelteKit is the selected framework; supporting dependencies and deployment details remain open. Phase completion means planning specified, not implemented. Keep documentation updated as decisions change.
+No release dates or guarantees have been set. See [development progress](development-progress.md) for implementation and verification results. Hosting, production domain and license remain open.

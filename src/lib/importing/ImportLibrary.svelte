@@ -261,6 +261,8 @@
 <header class="library-bar">
 	<div class="library-bar-inner">
 		<h1>Ttsun</h1>
+		<div class="library-actions">
+		<a class="settings-link" href="{base}/settings/" data-sveltekit-reload>Settings</a>
 		<div role="group" aria-label="Import Jiten CSV" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
 			<button id="import-jiten-csv" class="import-button" type="button" disabled={!available || phase !== undefined} onclick={() => picker.click()}>
 				<span aria-hidden="true">＋</span> Import CSV
@@ -279,6 +281,7 @@
 					if (file) start(file);
 				}}
 			/>
+		</div>
 		</div>
 	</div>
 </header>
@@ -331,6 +334,9 @@
 	.library-bar-inner, .library { max-width: 72rem; margin-inline: auto; padding-inline: clamp(1rem, 5vw, 3.1rem); }
 	.library-bar-inner { min-height: 3.8rem; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
 	.library-bar h1 { margin: 0; color: var(--library-accent); font: 650 1.62rem / 1 Georgia, 'Times New Roman', serif; }
+	.library-actions { display: flex; align-items: center; gap: clamp(0.65rem, 2.5vw, 1.15rem); }
+	.settings-link { color: var(--library-accent); font-size: 0.88rem; text-decoration: none; }
+	.settings-link:hover { text-decoration: underline; }
 	.import-button {
 		min-height: 2.15rem;
 		padding: 0.35rem 0.8rem;

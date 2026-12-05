@@ -1,20 +1,24 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { base } from '$app/paths';
-	import { DEFAULT_APPEARANCE, FONT_SIZES, THEME_OPTIONS, readAppearance, saveAppearance, type Appearance } from '$lib/prototype/appearance';
+	import AppearanceFields from '$lib/reader/AppearanceFields.svelte';
+	import BatchSizeFields from '$lib/reader/BatchSizeFields.svelte';
+	import { DEFAULT_READER_PREFERENCES, effectiveBatchSize, paintReaderAppearance, readReaderPreferences, saveReaderPreferences, type Appearance, type BatchSizes } from '$lib/reader/preferences';
 	import { openReaderSource, type ReaderSource } from '$lib/collections/reader-source';
 	import { BLOCKED_STORAGE, CLOSED_STORAGE, storageError } from '$lib/collections/database';
-	import { isMode, type Mode } from '$lib/prototype/fixtures';
+	import { BATCH_SIZE, isMode, type Mode } from '$lib/prototype/fixtures';
 
 	let header: HTMLElement;
 	let textRegion: HTMLElement;
+	let controlsButton: HTMLButtonElement;
+	let controlsPanel: HTMLElement;
 	let source: ReaderSource | undefined;
 	let paragraphs: HTMLParagraphElement[] = [];
-	let anchor = 0;
+	let anchor = $state(0);
 	let anchorActivityAt: number | undefined;
 	let observedScrollY = 0;
 	let saveTimer: number | undefined;
-	let navigating = false;
+	let navigating = $state(false);
 
 	let mode = $state<Mode>('sentence');
 	let page = $state(1);
@@ -23,14 +27,20 @@
 	let entryCount = $state(0);
 	let pageCount = $derived(Math.ceil(counts[mode] / batchSize));
 	let collectionId = $state<string | null>(null);
+	let collectionTitle = $state('');
 	let loading = $state(true);
 	let ready = $state(false);
 	let controlsOpen = $state(false);
+	let focusMode = $state(false);
+	let targetPage = $state<number>();
 	let loadError = $state('');
 	let storageNotice = $state('');
 	let positionError = $state(false);
 	let appearanceError = $state(false);
-	let appearance = $state<Appearance>(DEFAULT_APPEARANCE);
+	let appearance = $state<Appearance>(DEFAULT_READER_PREFERENCES.appearance);
+	let batchPreferences = $state<BatchSizes>(DEFAULT_READER_PREFERENCES.batchSizes);
+	let draftBatchSizes = $state<BatchSizes>({ ...DEFAULT_READER_PREFERENCES.batchSizes });
+	let batchNotice = $state('');
 	let readyTime = $state(0);
 
 	function readerUrl(targetMode: Mode, targetPage?: number) {
@@ -40,23 +50,18 @@
 		return `${base}/reader/?${params}`;
 	}
 
-	function paintAppearance(settings: Appearance) {
-		const root = document.documentElement;
-		root.dataset.theme = settings.theme;
-		root.style.setProperty('--reader-font-size', `${settings.fontSize}px`);
-	}
-
-	function changeAppearance(settings: Appearance) {
-		const current = firstVisibleEntry();
-		appearance = settings;
-		paintAppearance(settings);
-		restoreEntry(current);
+	function changeAppearance(patch: Partial<Appearance>) {
+		captureAnchor();
+		const current = anchor;
 		try {
-			saveAppearance(settings);
+			appearance = saveReaderPreferences(patch).appearance;
 			appearanceError = false;
 		} catch {
+			appearance = { ...appearance, ...patch };
 			appearanceError = true;
 		}
+		paintReaderAppearance(appearance);
+		restoreEntry(current);
 	}
 
 	function anchorLine() {
@@ -65,9 +70,15 @@
 	}
 
 	function firstVisibleEntry() {
-		const line = anchorLine();
-		const first = paragraphs.find((entry) => entry.getBoundingClientRect().bottom > line);
-		return first ? Number(first.dataset.entryIndex) : anchor;
+		const line = anchorLine() + 0.5;
+		let start = 0;
+		let end = paragraphs.length;
+		while (start < end) {
+			const middle = Math.floor((start + end) / 2);
+			if (paragraphs[middle].getBoundingClientRect().bottom > line) end = middle;
+			else start = middle + 1;
+		}
+		return start < paragraphs.length ? Number(paragraphs[start].dataset.entryIndex) : anchor;
 	}
 
 	function restoreEntry(index: number) {
@@ -93,7 +104,7 @@
 	function flushPosition() {
 		window.clearTimeout(saveTimer);
 		saveTimer = undefined;
-		if (ready) void savePosition(anchor);
+		if (ready && !navigating) void savePosition(anchor);
 	}
 
 	function captureAnchor() {
@@ -108,15 +119,12 @@
 	}
 
 	function onScroll() {
-		if (!ready || !captureAnchor()) return;
+		if (!ready || navigating || !captureAnchor()) return;
 		if (saveTimer === undefined) saveTimer = window.setTimeout(flushPosition, 120);
 	}
 
-	async function navigate(event: MouseEvent & { currentTarget: HTMLAnchorElement }, allowUnsaved = false) {
-		if (!ready || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-		const destination = event.currentTarget.href;
-		event.preventDefault();
-		if (navigating) return;
+	async function navigateTo(destination: string, allowUnsaved = false) {
+		if (!ready || navigating) return;
 		navigating = true;
 		window.clearTimeout(saveTimer);
 		saveTimer = undefined;
@@ -125,12 +133,67 @@
 		else navigating = false;
 	}
 
+	function navigate(event: MouseEvent & { currentTarget: HTMLAnchorElement }, allowUnsaved = false) {
+		if (!ready || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		void navigateTo(event.currentTarget.href, allowUnsaved);
+	}
+
+	function toggleControls() {
+		if (focusMode) focusMode = false;
+		else controlsOpen = !controlsOpen;
+	}
+
+	function enterFocus() {
+		controlsOpen = false;
+		focusMode = true;
+		controlsButton.focus({ preventScroll: true });
+	}
+
+	async function applyBatchSizes() {
+		if (!ready || collectionId === null || navigating) return;
+		const patch: Partial<BatchSizes> = {};
+		if (draftBatchSizes.sentence !== batchPreferences.sentence) patch.sentence = draftBatchSizes.sentence;
+		if (draftBatchSizes.vocabulary !== batchPreferences.vocabulary) patch.vocabulary = draftBatchSizes.vocabulary;
+		const next = { ...readReaderPreferences().batchSizes, ...patch };
+		navigating = true;
+		batchNotice = '';
+		let retainedAnchor = anchor;
+		if (effectiveBatchSize(next[mode], counts[mode]) !== batchSize) {
+			window.clearTimeout(saveTimer);
+			saveTimer = undefined;
+			captureAnchor();
+			retainedAnchor = anchor;
+			anchorActivityAt = performance.timeOrigin + performance.now();
+			if (!(await savePosition(retainedAnchor))) {
+				navigating = false;
+				return;
+			}
+		}
+		try {
+			batchPreferences = saveReaderPreferences({}, patch).batchSizes;
+			draftBatchSizes = { ...batchPreferences };
+			const nextSize = effectiveBatchSize(batchPreferences[mode], counts[mode]);
+			if (nextSize !== batchSize) {
+				window.location.assign(readerUrl(mode, Math.floor(retainedAnchor / nextSize) + 1));
+				return;
+			}
+			batchNotice = 'Batch sizes saved.';
+		} catch {
+			batchNotice = 'Batch sizes could not be saved.';
+		}
+		navigating = false;
+	}
+
 	onMount(() => {
 		let active = true;
 		const previousScrollRestoration = history.scrollRestoration;
 		history.scrollRestoration = 'manual';
-		appearance = readAppearance();
-		paintAppearance(appearance);
+		const preferences = readReaderPreferences();
+		appearance = preferences.appearance;
+		batchPreferences = preferences.batchSizes;
+		draftBatchSizes = { ...batchPreferences };
+		paintReaderAppearance(appearance);
 
 		function onResize() {
 			if (ready) restoreEntry(anchor);
@@ -138,6 +201,17 @@
 
 		function onVisibilityChange() {
 			if (document.visibilityState === 'hidden') flushPosition();
+		}
+
+		function onPageShow(event: PageTransitionEvent) {
+			if (event.persisted) navigating = false;
+		}
+
+		function closeControlsWithEscape(event: KeyboardEvent) {
+			if (event.key !== 'Escape' || event.defaultPrevented || !controlsOpen ||
+				!(event.target instanceof Node) || !controlsPanel.contains(event.target)) return;
+			controlsOpen = false;
+			controlsButton.focus({ preventScroll: true });
 		}
 
 		async function load() {
@@ -160,20 +234,23 @@
 					return;
 				}
 				source = connection;
+				collectionTitle = connection.title;
 				counts = connection.counts;
 				const preferredMode = isMode(requestedMode) ? requestedMode : connection.lastMode;
 				mode = counts[preferredMode] > 0 ? preferredMode : 'vocabulary';
-				batchSize = connection.batchSizes[mode];
+				batchSize = collectionId === null ? BATCH_SIZE : effectiveBatchSize(batchPreferences[mode], counts[mode]);
 				const saved = await connection.readPosition(mode);
 				const resumePage = saved === undefined ? 1 : Math.floor(saved / batchSize) + 1;
 				const requestedPage = Number(params.get('page'));
 				const validPage = (value: number) => Number.isInteger(value) && value >= 1 && value <= pageCount;
 				page = validPage(requestedPage) ? requestedPage : validPage(resumePage) ? resumePage : 1;
+				targetPage = page;
 				const start = (page - 1) * batchSize;
-				const entries = await connection.readBatch(mode, page);
+				const end = Math.min(start + batchSize, counts[mode]);
+				const entries = await connection.readBatch(mode, start, end);
 				performance.measure('ttsun:indexeddb', { start: indexedDBStart });
 				if (!active) return;
-				if (!entries.length || entries.length !== Math.min(batchSize, counts[mode] - start)) {
+				if (!entries.length || entries.length !== end - start) {
 					throw new Error('Incomplete reader batch');
 				}
 				entryCount = entries.length;
@@ -225,6 +302,8 @@
 		void load();
 		window.addEventListener('scroll', onScroll, { passive: true });
 		window.addEventListener('resize', onResize);
+		window.addEventListener('keydown', closeControlsWithEscape);
+		window.addEventListener('pageshow', onPageShow);
 		document.addEventListener('visibilitychange', onVisibilityChange);
 
 		return () => {
@@ -233,6 +312,8 @@
 			source?.close();
 			window.removeEventListener('scroll', onScroll);
 			window.removeEventListener('resize', onResize);
+			window.removeEventListener('keydown', closeControlsWithEscape);
+			window.removeEventListener('pageshow', onPageShow);
 			document.removeEventListener('visibilitychange', onVisibilityChange);
 			history.scrollRestoration = previousScrollRestoration;
 		};
@@ -240,24 +321,26 @@
 </script>
 
 <svelte:head>
-	<title>Reader · Ttsun</title>
+	<title>{collectionTitle || 'Reader'} · Ttsun</title>
 </svelte:head>
 
-<header class="reader-bar" bind:this={header}>
-	<a href="{base}/" data-sveltekit-reload onclick={(event) => navigate(event, true)}>Ttsun</a>
+<header class="reader-bar" class:focus-mode={focusMode} bind:this={header}>
+	{#if !focusMode}<a href="{base}/" data-sveltekit-reload onclick={(event) => navigate(event, true)}>Ttsun</a>{/if}
 	<button
+		bind:this={controlsButton}
 		type="button"
 		aria-controls="reader-controls"
 		aria-expanded={controlsOpen}
 		disabled={!ready}
-		onclick={() => (controlsOpen = !controlsOpen)}
-	>{controlsOpen ? 'Hide reader controls' : 'Show reader controls'}</button>
+		onclick={toggleControls}
+	>{focusMode ? 'Exit focus mode' : controlsOpen ? 'Hide reader controls' : 'Show reader controls'}</button>
 </header>
 
-<aside id="reader-controls" aria-label="Reader controls" hidden={!controlsOpen}>
-	<nav aria-label="Reader mode" data-sveltekit-reload>
+<aside id="reader-controls" aria-label="Reader controls" hidden={!controlsOpen} bind:this={controlsPanel}>
+	{#if controlsOpen}<h2 dir="auto">{collectionTitle}</h2>{/if}
+	<nav class="reading-navigation" aria-label="Reader mode" data-sveltekit-reload>
 		{#if mode === 'sentence'}
-			<span aria-current="true">Sentences</span>
+			<span class="current-mode" aria-current="true">Sentences</span>
 			<a href={readerUrl('vocabulary')} onclick={navigate}>Vocabulary</a>
 		{:else}
 			{#if counts.sentence > 0}
@@ -265,34 +348,44 @@
 			{:else}
 				<span>Sentences unavailable</span>
 			{/if}
-			<span aria-current="true">Vocabulary</span>
+			<span class="current-mode" aria-current="true">Vocabulary</span>
 		{/if}
 	</nav>
-	<nav aria-label="Batch navigation" data-sveltekit-reload>
+	<nav class="reading-navigation" aria-label="Batch navigation" data-sveltekit-reload>
 		{#if page > 1}<a href={readerUrl(mode, page - 1)} onclick={navigate}>Previous</a>{/if}
 		<span>Page {page} of {pageCount}</span>
 		{#if page < pageCount}<a href={readerUrl(mode, page + 1)} onclick={navigate}>Next</a>{/if}
 	</nav>
-	<label>
-		Theme
-		<select value={appearance.theme} onchange={(event) => {
-			const theme = THEME_OPTIONS.find((option) => option === event.currentTarget.value);
-			if (theme) changeAppearance({ ...appearance, theme });
+	{#if pageCount > 1}
+		<form class="page-jump" onsubmit={(event) => {
+			event.preventDefault();
+			if (targetPage && targetPage !== page && Number.isInteger(targetPage) && targetPage >= 1 && targetPage <= pageCount) {
+				void navigateTo(readerUrl(mode, targetPage));
+			}
 		}}>
-			{#each THEME_OPTIONS as theme}<option value={theme}>{theme[0].toUpperCase() + theme.slice(1)}</option>{/each}
-		</select>
-	</label>
-	<label>
-		Font size
-		<select value={appearance.fontSize} onchange={(event) => {
-			const fontSize = FONT_SIZES.find((option) => String(option) === event.currentTarget.value);
-			if (fontSize) changeAppearance({ ...appearance, fontSize });
-		}}>
-			{#each FONT_SIZES as size}<option value={size}>{size} px</option>{/each}
-		</select>
-	</label>
+			<label for="target-page">Page number</label>
+			<input id="target-page" type="number" min="1" max={pageCount} bind:value={targetPage} disabled={navigating} required />
+			<button type="submit" disabled={navigating}>Go to page</button>
+		</form>
+	{/if}
+	<div class="reading-navigation">
+		<span>Entry {anchor + 1} of {counts[mode]}</span>
+		<button type="button" onclick={enterFocus}>Enter focus mode</button>
+	</div>
+	<section class="reader-setting-group" aria-labelledby="quick-appearance">
+		<h3 id="quick-appearance">Appearance</h3>
+		<AppearanceFields value={appearance} onChange={changeAppearance} />
+		{#if appearanceError}<p role="status">Appearance preferences could not be saved.</p>{/if}
+	</section>
+	{#if collectionId !== null}
+		<section class="reader-setting-group" aria-labelledby="quick-batches">
+			<h3 id="quick-batches">Batch sizes</h3>
+			<BatchSizeFields value={draftBatchSizes} committed={batchPreferences} disabled={navigating}
+				onChange={(mode, size) => (draftBatchSizes[mode] = size)} onApply={applyBatchSizes} />
+			{#if batchNotice}<p role="status">{batchNotice}</p>{/if}
+		</section>
+	{/if}
 	<small>{entryCount} {entryCount === 1 ? 'entry' : 'entries'} · reader ready in {readyTime} ms</small>
-	{#if appearanceError}<p role="status">Appearance preferences could not be saved.</p>{/if}
 </aside>
 
 {#if loadError}
@@ -314,21 +407,29 @@
 <main class="reader-text" data-reader-text data-resumable lang="ja" bind:this={textRegion}></main>
 
 <style>
+	.focus-mode { justify-content: end; background: transparent; border-color: transparent; pointer-events: none; }
+	.focus-mode button { pointer-events: auto; }
+
 	aside {
 		position: fixed;
 		z-index: 2;
 		inset: var(--reader-bar-height) 0 0 auto;
 		box-sizing: border-box;
-		width: min(100%, 19rem);
+		width: min(100%, 21rem);
 		overflow: auto;
 		padding: 1rem;
 		border-inline-start: 1px solid var(--border);
 		background: var(--surface);
 	}
 
-	aside > * + * { margin-top: 1rem; }
-	aside nav, aside label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
-	aside label { justify-content: space-between; }
+	aside h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+	aside > * + * { margin-block-start: 0.85rem; }
+	.reading-navigation, .page-jump { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
+	.current-mode { font-weight: 650; }
+	.page-jump input { width: 4.5rem; min-height: 2rem; box-sizing: border-box; font: inherit; }
+	.reader-setting-group { padding-top: 0.85rem; border-top: 1px solid var(--border); }
+	.reader-setting-group h3 { margin: 0 0 0.55rem; font-size: 0.96rem; }
+	.reader-setting-group p { margin-bottom: 0; }
 	aside small { display: block; }
 	.position-error {
 		position: fixed;

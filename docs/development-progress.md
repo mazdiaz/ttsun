@@ -110,3 +110,23 @@ The **Import CSV** button and library drop area keep imports on the bookshelf. A
 - Tests cover generated and custom covers, offscreen cover loading, keyboard focus during deletion confirmation, search and saved sort/view preferences, mobile overflow, and reading position recovery. Desktop light and phone-width dark layouts were inspected in a disposable Brave session with synthetic collections.
 
 Phase 6.6 is the mining reader interface.
+
+## Phase 6.6 · Mining reader
+
+The reader controls remain hidden on entry. The side panel identifies the collection and shows its current mode, page and entry position. Previous, next, page jump and mode changes open a new document. Focus mode hides the header chrome while keeping a visible exit button. Escape closes the controls when focus is inside the panel. Document-wide navigation shortcuts remain deferred until they can be checked with Migaku.
+
+Imported collections support independent sentence and vocabulary batch sizes from 10 to 1,000, with 200 and 500 as their defaults. An optional All entries setting warns about parsing load and takes effect only after Apply. Changing the active batch size saves the current entry, then reloads at the page containing that entry. The compatibility fixtures retain two fixed 24-entry batches per mode.
+
+## Phase 6.7 · Settings
+
+The library’s Settings page and the reader’s quick panel share theme, Gothic/Mincho, font size and weight, line height, entry spacing, and reader width. Theme and typography changes update CSS around the existing paragraphs. The full Settings page also has a live sample, library sort/view defaults, a reset, and browser storage information. Resetting preferences does not reset reading progress or collections. Existing prototype theme and font size are read as a fallback until saved in the current preferences.
+
+## Phase 6.8 · Integration and verification
+
+- The frozen dependency install completed, Svelte and TypeScript reported zero errors and warnings, and the static build passed. All 44 Playwright Chromium tests passed.
+- Tests cover document-based navigation, per-mode batch sizes, display-all confirmation, save failure and retry, restoration from a persisted history event, extension-like node identity, zero-spacing anchors, and preference migration/reset.
+- Separate clean-profile Brave and Firefox smoke tests at 390 CSS pixels imported a 71-row synthetic collection, opened a 25-entry first batch, jumped to a 21-entry final batch, changed typography and restored page 3 after refresh. Both browsers reported no horizontal overflow. Migaku was disabled in these integration runs.
+
+### Phase 7 · Live Migaku check
+
+The earlier Brave Full Power results apply to the compatibility prototype. On this build, open one imported collection in Brave with Migaku Full Power. Check highlights, current-page statistics, dictionary and the card editor in both modes. While on a middle entry, change the font or spacing, enter and exit focus mode, then apply a smaller batch size and confirm the same entry is restored. Try a page jump and a normal refresh, recording any manual step needed to restore parsing. Google Chrome, saving a real card, larger display-all batches and production hosting remain unverified.

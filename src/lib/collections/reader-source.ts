@@ -4,9 +4,9 @@ import { BATCH_SIZE, PAGE_COUNT, type Mode } from '$lib/prototype/fixtures';
 
 export interface ReaderSource {
 	counts: Record<Mode, number>;
-	batchSizes: Record<Mode, number>;
+	title: string;
 	lastMode: Mode;
-	readBatch(mode: Mode, page: number): Promise<{ index: number; text: string }[]>;
+	readBatch(mode: Mode, start: number, end: number): Promise<{ index: number; text: string }[]>;
 	readPosition(mode: Mode): Promise<number | undefined>;
 	savePosition(mode: Mode, index: number, activityAt: number): Promise<unknown>;
 	markOpened?(openedAt: number, selectedMode?: Mode): Promise<void>;
@@ -18,9 +18,9 @@ export async function openReaderSource(collectionId: string | null, callbacks: O
 		const database = await openPrototypeDatabase();
 		return {
 			counts: { sentence: BATCH_SIZE * PAGE_COUNT, vocabulary: BATCH_SIZE * PAGE_COUNT },
-			batchSizes: { sentence: BATCH_SIZE, vocabulary: BATCH_SIZE },
+			title: 'Compatibility fixture',
 			lastMode: 'sentence',
-			readBatch: (mode, page) => readPrototypeBatch(database, mode, page),
+			readBatch: (mode, start, end) => readPrototypeBatch(database, mode, start, end),
 			readPosition: (mode) => database.get('positions', mode),
 			savePosition: (mode, index) => database.put('positions', index, mode),
 			close: () => database.close()
@@ -34,14 +34,12 @@ export async function openReaderSource(collectionId: string | null, callbacks: O
 			database.close();
 			return undefined;
 		}
-		const batchSizes = { sentence: 200, vocabulary: 500 };
 		return {
 			counts: collection.counts,
-			batchSizes,
+			title: collection.title,
 			lastMode: collection.lastMode,
-			readBatch(mode, page) {
-				const start = (page - 1) * batchSizes[mode];
-				const range = IDBKeyRange.bound([collectionId, start], [collectionId, start + batchSizes[mode]], false, true);
+			readBatch(mode, start, end) {
+				const range = IDBKeyRange.bound([collectionId, start], [collectionId, end], false, true);
 				return database.getAll(mode === 'sentence' ? 'sentences' : 'vocabulary', range);
 			},
 			async readPosition(mode) {

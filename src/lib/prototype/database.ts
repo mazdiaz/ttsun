@@ -1,5 +1,5 @@
 import { openDB, unwrap, type DBSchema } from 'idb';
-import { BATCH_SIZE, FIXTURES, MODES, type Mode } from './fixtures';
+import { FIXTURES, MODES, type Mode } from './fixtures';
 
 interface Entry {
 	mode: Mode;
@@ -36,7 +36,6 @@ export function openPrototypeDatabase() {
 
 export type Database = Awaited<ReturnType<typeof openPrototypeDatabase>>;
 
-export function readBatch(database: Database, mode: Mode, page: number) {
-	const start = (page - 1) * BATCH_SIZE;
-	return database.getAll('entries', IDBKeyRange.bound([mode, start], [mode, start + BATCH_SIZE], false, true));
+export function readBatch(database: Database, mode: Mode, start: number, end: number) {
+	return database.getAll('entries', IDBKeyRange.bound([mode, start], [mode, end], false, true));
 }

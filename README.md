@@ -12,7 +12,7 @@ Ttsun is a separate project, not a replacement for Jiten or Migaku. It does not 
 
 ## Project status
 
-Phase 6.5 adds a bookshelf with generated covers and local custom covers. Choose or drop a Jiten CSV, then select a book to resume reading. Search by title or source filename, sort the library, or switch between **Grid** and **List**. Use the book’s **Manage** menu to rename it, change its cover, or delete it with confirmation. See [development progress](docs/development-progress.md) for verification results and scope.
+Phases 6.6–6.8 add reader page jumps, focus mode, configurable batches and global settings. Open a collection from the bookshelf and select **Show reader controls** for navigation and quick adjustments. The library’s **Settings** link opens the global preferences. See [development progress](docs/development-progress.md) for the browser results and the next Migaku checks.
 
 ## Documentation
 

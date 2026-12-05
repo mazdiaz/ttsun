@@ -32,6 +32,7 @@ interface LibraryPreferences {
 	view: LibraryView;
 }
 
+export const DEFAULT_LIBRARY_PREFERENCES: LibraryPreferences = { sort: 'imported', view: 'grid' };
 const KEY = 'ttsun:library-view-v1';
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
@@ -48,7 +49,12 @@ export function readLibraryPreferences(): LibraryPreferences {
 }
 
 export function saveLibraryPreferences(preferences: LibraryPreferences) {
-	try { localStorage.setItem(KEY, JSON.stringify(preferences)); } catch { /* Keep the current view for this session. */ }
+	try {
+		localStorage.setItem(KEY, JSON.stringify(preferences));
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 export function filterLibrary(collections: LibraryCollection[], search: string, sort: LibrarySort) {
