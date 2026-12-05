@@ -30,6 +30,11 @@
 	let bookmarksPanel: ReturnType<typeof Bookmarks>;
 	let bookmarksButton: HTMLButtonElement;
 	let bookmarkKeys = new Set<string>();
+	let hoveredBookmark: HTMLParagraphElement | undefined;
+	let bookmarkSaving = false;
+	let bookmarkFeedback = $state('');
+	let bookmarkError = $state('');
+	let bookmarkErrorTimer: number | undefined;
 	let clearSearchTarget: (() => void) | undefined;
 	const SEARCH_HANDOFF = 'ttsun:search-handoff-v1';
 	let paragraphs: HTMLParagraphElement[] = [];
@@ -213,6 +218,7 @@
 			}
 			clearSearchTarget?.();
 			clearSearchTarget = undefined;
+			clearBookmarkHover();
 			page = target;
 			targetPage = target;
 			jumpOpen = false;
@@ -235,6 +241,60 @@
 		}
 	}
 
+	// The number is a CSS pseudo-element; its hit events target the paragraph.
+	// Only the gutter activates bookmarks. Never intercept Japanese text clicks.
+	function numberAt(event: MouseEvent): HTMLParagraphElement | undefined {
+		if (!ready || navigating || focusMode || settingsOpen || searchOpen || bookmarksOpen || jumpOpen || !source?.setBookmark) return;
+		const entry = event.target;
+		if (!(entry instanceof HTMLParagraphElement) || entry.parentElement !== textRegion || !entry.dataset.entryNumber) return;
+		const rect = entry.getBoundingClientRect();
+		if (event.clientX >= rect.left - 4 || event.clientX < rect.left - 52) return;
+		return entry;
+	}
+
+	function clearBookmarkHover() {
+		if (hoveredBookmark) delete hoveredBookmark.dataset.bookmarkHover;
+		hoveredBookmark = undefined;
+	}
+
+	function onBookmarkHover(event: PointerEvent) {
+		const entry = numberAt(event);
+		if (entry === hoveredBookmark) return;
+		clearBookmarkHover();
+		if (entry) {
+			hoveredBookmark = entry;
+			entry.dataset.bookmarkHover = 'true';
+		}
+	}
+
+	async function onBookmarkClick(event: MouseEvent) {
+		if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+		const entry = numberAt(event);
+		const connection = source;
+		if (!entry || !connection?.setBookmark) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (bookmarkSaving) return;
+		const index = Number(entry.dataset.entryIndex);
+		const entryMode = mode;
+		const saved = !bookmarkKeys.has(entryMode + ':' + index);
+		bookmarkSaving = true;
+		bookmarkFeedback = '';
+		bookmarkError = '';
+		window.clearTimeout(bookmarkErrorTimer);
+		try {
+			const items = await connection.setBookmark(entryMode, index, saved);
+			if (source !== connection) return;
+			updateBookmarks(items);
+			bookmarkFeedback = saved ? 'Bookmark saved for entry ' + (index + 1) : 'Bookmark removed for entry ' + (index + 1);
+		} catch (cause) {
+			if (source !== connection) return;
+			bookmarkError = cause instanceof Error && cause.message.includes('bookmark limit')
+				? cause.message : 'Could not change bookmark. Try again.';
+			bookmarkErrorTimer = window.setTimeout(() => { bookmarkError = ''; }, 5000);
+		} finally { bookmarkSaving = false; }
+	}
+
 	function updateBookmarks(items: Bookmark[]) {
 		bookmarkKeys = new Set(items.map(item => item.mode + ':' + item.index));
 		for (const entry of paragraphs) {
@@ -244,7 +304,8 @@
 	}
 
 	async function openBookmarks() {
-		if (!ready || navigating || !source?.readBookmarks) return;
+		if (!ready || navigating || bookmarkSaving || !source?.readBookmarks) return;
+		clearBookmarkHover();
 		if (settingsOpen) await closeSettings();
 		captureAnchor();
 		jumpOpen = false;
@@ -362,6 +423,7 @@
 	}
 
 	function enterFocus() {
+		clearBookmarkHover();
 		if (settingsOpen) appearanceUpdates.flush();
 		controlsOpen = settingsOpen = jumpOpen = false;
 		focusMode = true;
@@ -369,6 +431,7 @@
 	}
 
 	function openSettings() {
+		clearBookmarkHover();
 		jumpOpen = false;
 		settingsOpen = true;
 	}
@@ -595,6 +658,9 @@
 		}
 
 		void load();
+		textRegion.addEventListener('pointermove', onBookmarkHover, { passive: true });
+		textRegion.addEventListener('pointerleave', clearBookmarkHover);
+		textRegion.addEventListener('click', onBookmarkClick, true);
 		window.addEventListener('scroll', onScroll, { passive: true });
 		window.addEventListener('resize', onResize);
 		window.addEventListener('keydown', closeControlsWithEscape);
@@ -608,6 +674,11 @@
 			active = false;
 			appearanceUpdates.flush();
 			appearanceUpdates.discard();
+			textRegion.removeEventListener('pointermove', onBookmarkHover);
+			textRegion.removeEventListener('pointerleave', clearBookmarkHover);
+			textRegion.removeEventListener('click', onBookmarkClick, true);
+			clearBookmarkHover();
+			window.clearTimeout(bookmarkErrorTimer);
 			clearSearchTarget?.();
 			clearSearchTarget = undefined;
 			flushPosition();
@@ -751,7 +822,9 @@
 	<p class="position-error" role="alert">{pageNavigationError} <button type="button" onclick={refreshPage}>Refresh</button></p>
 {/if}
 
-<main class="reader-text" class:focusMode data-reader-text data-resumable data-entry-numbers lang="ja" bind:this={textRegion}></main>
+<p class="visually-hidden" aria-live="polite">{bookmarkFeedback}</p>
+{#if bookmarkError}<p class="bookmark-error notice" role="alert">{bookmarkError}</p>{/if}
+<main class="reader-text" class:focusMode data-reader-text data-resumable data-entry-numbers data-quick-bookmarks={collectionId !== null ? 'true' : undefined} lang="ja" bind:this={textRegion}></main>
 
 </div>
 
@@ -813,6 +886,7 @@
 	.page-jump div { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 	.page-jump input { width: 5rem; }
 	.reader-chrome .reader-text { padding-top: calc(var(--reader-top-clearance) + var(--reader-anchor-gap)); padding-bottom: max(var(--reader-bottom-space), calc(100dvh - var(--reader-top-clearance) - var(--reader-anchor-gap) - 1lh)); }
+	.bookmark-error { position: fixed; z-index: 2; inset: auto 16px 150px; width: fit-content; max-width: calc(100% - 32px); margin-inline: auto; box-sizing: border-box; }
 	.position-error { position: sticky; z-index: 1; top: var(--reader-top-clearance); margin: 0; padding: 0.65rem var(--gutter); border-block: 1px solid var(--border); background: var(--surface); }
 	@media (min-width: 56rem) {
 		.reader-controls-shell.docked { --dock: var(--quick-width); }
