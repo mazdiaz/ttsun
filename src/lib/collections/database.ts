@@ -25,6 +25,7 @@ export interface Collection {
 	hasCover?: true;
 	coverRevision?: number;
 	bookmarks?: Bookmark[];
+	studyPosition?: { index: number; updatedAt: number };
 }
 
 export interface CoverImage {

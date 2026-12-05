@@ -51,7 +51,7 @@
 
 <div class="backup">
 	<h3>Backup &amp; restore</h3>
-	<p class="muted">Save your collections, original CSV data, covers, bookmarks, reading progress and preferences to a local file. Backups may contain your imported reading material. Keep them private.</p>
+	<p class="muted">Save your collections, original CSV data, covers, bookmarks, reading and study progress, and preferences to a local file. Backups may contain your imported reading material. Keep them private.</p>
 	<button class="primary" type="button" disabled={busy} onclick={download}>Export backup</button>
 	<label class="picker">Restore backup file
 		<input type="file" accept=".json,application/json" disabled={busy} onchange={event => {

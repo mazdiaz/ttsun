@@ -775,7 +775,7 @@
 	</header>
 
 	<footer id="reader-controls" aria-label="Reader controls" hidden={!controlsOpen} data-reader-controls>
-		<nav class="ttsun-mode-switch" aria-label="Reader mode" data-sveltekit-reload>
+		<nav class="ttsun-mode-switch" class:with-study={collectionId !== null} aria-label="Reader mode" data-sveltekit-reload>
 			{#if mode === 'sentence'}
 				<a class="ttsun-mode-tab" aria-current="page" aria-label="Sentences" data-label="Sentences" href={readerUrl('sentence', page)} onclick={(event) => event.preventDefault()}></a>
 			{:else if counts.sentence > 0}
@@ -787,6 +787,9 @@
 				<a class="ttsun-mode-tab" aria-current="page" aria-label="Vocabulary" data-label="Vocabulary" href={readerUrl('vocabulary', page)} onclick={(event) => event.preventDefault()}></a>
 			{:else}
 				<a class="ttsun-mode-tab" aria-label="Vocabulary" data-label="Vocabulary" href={readerUrl('vocabulary')} onclick={navigate}></a>
+			{/if}
+			{#if collectionId !== null}
+				<a class="ttsun-mode-tab" aria-label="Study" data-label="Study" href="{base}/study/?{new URLSearchParams({id:collectionId})}" onclick={navigate}></a>
 			{/if}
 		</nav>
 		<p class="saved-position muted" aria-label="Reading position">
@@ -914,6 +917,7 @@
 	.batch-navigation { display: flex; align-items: center; gap: 8px; }
 	/* Generated chrome labels are not text nodes for an external parser to split or move. */
 	.ttsun-mode-switch { grid-column: 1; grid-row: 1; display: flex; flex-direction: row; flex-wrap: nowrap; justify-self: start; align-items: stretch; gap: 3px; box-sizing: border-box; width: min(226px, 100%); padding: 3px; border-radius: 8px; background: var(--track); }
+	.ttsun-mode-switch.with-study { width: min(312px, 100%); }
 	.ttsun-mode-switch > .ttsun-mode-tab { box-sizing: border-box; display: flex; flex: 1 1 0; align-items: center; justify-content: center; min-width: 0; min-height: 34px; padding: 5px 4px; border: 0; border-radius: 6px; font: 500 13px/1.2 system-ui, sans-serif; text-align: center; white-space: nowrap; text-decoration: none; color: var(--link); background: transparent; }
 	.ttsun-mode-tab::before { content: attr(data-label); display: block; pointer-events: none; }
 	.ttsun-mode-switch > a.ttsun-mode-tab:not([aria-current]):hover { background: var(--hover); }
@@ -971,6 +975,10 @@
 	@media (width < 56rem) {
 		.reader-controls-shell.docked { visibility: hidden; }
 	}
+	@media (max-width: 62rem) {
+		footer:has(.with-study) { display: flex; flex-wrap: wrap; justify-content: space-between; }
+		footer:has(.with-study) .saved-position { order: 1; width: 100%; }
+	}
 	@media (max-width: 52rem) {
 		 .expanded .reader-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; padding-inline: 16px; gap: 4px; }
 		.expanded .reader-actions h1 { position: static; transform: none; width: 100%; grid-column: 1 / -1; grid-row: 1; text-align: center; font-size: 1rem; }
@@ -989,6 +997,7 @@
 		footer { gap: 6px; }
 		.batch-navigation { gap: 4px; }
 		.ttsun-mode-switch { width: min(226px, 100%); flex-shrink: 0; }
+		.ttsun-mode-switch.with-study { width: min(312px, 100%); }
 		.ttsun-mode-switch > .ttsun-mode-tab { font-size: 12px; padding-inline: 6px; min-height: 38px; }
 		.page-jump { inset-block-end: calc(100% + 88px); }
 	}
