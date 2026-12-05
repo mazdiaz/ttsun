@@ -208,6 +208,21 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 	color: var(--link);
 	font-weight: 700;
 }
+/* The generated number is the only hit target; Japanese descendants remain
+ * unchanged. Hover adds an affordance without changing line or gutter size. */
+.reader-text[data-quick-bookmarks]:not(.focusMode) > p::before {
+	pointer-events: auto;
+	cursor: pointer;
+}
+.reader-text[data-quick-bookmarks]:not(.focusMode) > p[data-bookmark-hover='true']:not([data-bookmarked='true'])::before {
+	content: '◇ ' attr(data-entry-number);
+	color: var(--link);
+	font-weight: 700;
+}
+.reader-text[data-quick-bookmarks]:not(.focusMode) > p[data-bookmark-hover='true'][data-bookmarked='true']::before {
+	color: var(--link);
+	text-decoration: underline;
+}
 /* Fit a marked five-digit number without wrapping. */
 .reader-text[data-entry-numbers] { padding-inline: 52px; }
 .reader-text > p[data-search-target='true'] {
