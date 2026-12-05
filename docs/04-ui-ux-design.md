@@ -51,7 +51,7 @@ Implementation acceptance includes accessible keyboard/touch controls, focus han
 
 ## Phase 9 — Quiet Editorial refinement
 
-The [approved Phase 9 design system](09-design-system.md) supersedes the provisional palettes and pending approval notes in the historical screen directions below. Current implementation and verification are documented in the [Phase 9 review](phase-9-review/README.md).
+The [approved Phase 9 design system](09-design-system.md) and [Figma reference](09-figma-review.md) supersede the provisional palettes and historical reader header directions. The original candidate is documented in [Phase 9 review](phase-9-review/README.md), with follow-up changes in [correction review](phase-9-correction-review.md).
 
 D21 establishes the working design direction: warm paper-like neutrals, muted sage accents, restrained editorial headings, system-first UI typography, native Japanese text, consistent outline icons and modest rounding. Keep Ttsu as the behavioral reference. Refine rather than replace the current functional implementation. Exact tokens and layouts are not yet approved. Proposed light palette: canvas #F5F3EE, surface #FDFCF9, border #DCD8CF, accent #52695E, ink #292D2A. Dark and sepia themes remain supported; contrast and actual Migaku overlays must be checked before implementation approval.
 
@@ -90,3 +90,7 @@ Acceptance: contrast targets WCAG AA (4.5:1 normal text, 3:1 large text and rele
 ### Consolidated design system
 
 See [Quiet Editorial design system v1.0](09-design-system.md) for approved working tokens, identity, component specifications and acceptance criteria (D27). The owner authorized incremental Codex implementation on 2026-12-05; earlier Phase 4 tokens are historical proposals where superseded by the refined palette. No application code changes or production promotion at the approval step. See [Phase 9 handoff](09-codex-handoff.md).
+
+### Phase 9 visual correction — D28/D29
+
+[Figma review reference](09-figma-review.md) supersedes earlier reader header placement: use floating bottom-corner Library and controls buttons, expanded bottom toolbar, and a bottom close action for quick settings. Owner accepted this design after observing Migaku's toolbar overlap and dynamic popup positioning. Do not depend on extension internals. Keep reading text, anchors, data and mining logic intact. D30 accepts Figma Revision 4 as the visual implementation baseline. Actual rendered app acceptance and real browser checks remain pending.
