@@ -2,6 +2,8 @@
 	import { onMount, tick } from 'svelte';
 	import { base } from '$app/paths';
 	import Icon from '$lib/ui/Icon.svelte';
+	import PitchGraph from '$lib/reader/PitchGraph.svelte';
+	import { rubyParts } from '$lib/collections/pronunciation';
 	import { openCollections, storageError, BLOCKED_STORAGE, CLOSED_STORAGE, type Collection, type CollectionsDatabase } from '$lib/collections/database';
 	import { openReaderSource, type ReaderSource } from '$lib/collections/reader-source';
 	import { readStudyEntries, searchStudy, saveStudyPosition, sentenceParts, meaningPreview, studyColumns, STUDY_PAGE_SIZE, readOccurrenceCounts, orderStudyIndices, shuffledRanks, STUDY_ORDERS, MINIMUM_OCCURRENCES, type StudyOrder, type StudyEntry } from '$lib/collections/study';
@@ -40,6 +42,9 @@
 	let showMeaning = $state(true);
 	let showSentence = $state(true);
 	let showOccurrences = $state(true);
+	let showFurigana = $state(true);
+	let showPitch = $state(true);
+	let showFrequency = $state(true);
 	let order = $state<StudyOrder>('original');
 	let minimum = $state(0);
 	let draftOrder = $state<StudyOrder>('original');
@@ -119,7 +124,7 @@
 		} catch { notice = 'Study progress could not be saved. Try again.'; }
 	}
 	function visibility() {
-		try { localStorage.setItem(VISIBILITY_KEY,JSON.stringify({reading:showReading,meaning:showMeaning,sentence:showSentence,occurrences:showOccurrences})); }
+		try { localStorage.setItem(VISIBILITY_KEY,JSON.stringify({reading:showReading,meaning:showMeaning,sentence:showSentence,occurrences:showOccurrences,furigana:showFurigana,pitch:showPitch,frequency:showFrequency})); }
 		catch { notice = 'Field visibility could not be saved.'; }
 	}
 	function readVisibility() {
@@ -129,6 +134,9 @@
 			showMeaning = saved?.meaning !== false;
 			showSentence = saved?.sentence !== false;
 			showOccurrences = saved?.occurrences !== false;
+			showFurigana = saved?.furigana !== false;
+			showPitch = saved?.pitch !== false;
+			showFrequency = saved?.frequency !== false;
 		} catch { /* Keep defaults. */ }
 	}
 	function rebuildList() {
@@ -360,6 +368,9 @@
 					<label><input type="checkbox" bind:checked={showMeaning} onchange={visibility} disabled={columns?.meaning === -1}/> Meaning</label>
 					<label><input type="checkbox" bind:checked={showSentence} onchange={visibility} disabled={columns?.sentence === -1}/> Sentence</label>
 					<label><input type="checkbox" bind:checked={showOccurrences} onchange={visibility} disabled={columns?.occurrences === -1}/> Occurrences</label>
+					<label><input type="checkbox" bind:checked={showFurigana} onchange={visibility} disabled={columns?.furigana === -1 || columns?.reading === -1}/> Furigana</label>
+					<label><input type="checkbox" bind:checked={showPitch} onchange={visibility} disabled={columns?.pitch === -1 || columns?.reading === -1}/> Pitch accent</label>
+					<label><input type="checkbox" bind:checked={showFrequency} onchange={visibility} disabled={columns?.frequency === -1}/> Frequency rank</label>
 				</fieldset>
 				<form class="order-settings" onsubmit={event=>{event.preventDefault();void applyOrder();}}>
 					<label for="study-order">Study order</label>
@@ -412,8 +423,12 @@
 							<button type="button" class="icon-button bookmark" aria-label={(bookmarks.has(entry.index)?'Remove bookmark for entry ':'Bookmark entry ')+(entry.index+1)} aria-pressed={bookmarks.has(entry.index)} title={bookmarks.has(entry.index)?'Remove bookmark':'Bookmark'} disabled={savingBookmark || busy} onclick={()=>toggleBookmark(entry.index)}><Icon name="bookmark" size={20}/></button>
 						</div>
 						{#if showReading && entry.reading}<p class="reading" lang="ja">{entry.reading}</p>{/if}
-						<h2 class="word" lang="ja">{entry.word}</h2>
-						{#if showOccurrences && entry.occurrences !== undefined}<p class="occurrences muted" title="Occurrences in this title"><strong>{entry.occurrences.toLocaleString()}</strong> {entry.occurrences === 1 ? 'occurrence' : 'occurrences'}</p>{/if}
+						<h2 class="word" lang="ja" aria-label={entry.word}>{#if showFurigana}{#each rubyParts(entry.word,entry.furigana,entry.reading) as part}{#if part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}{:else}{entry.word}{/if}</h2>
+						{#if showPitch && entry.pitchPositions && entry.reading}<PitchGraph reading={entry.reading} positions={entry.pitchPositions}/>{/if}
+						<div class="word-stats">
+							{#if showOccurrences && entry.occurrences !== undefined}<p class="occurrences muted" title="Occurrences in this title"><strong>{entry.occurrences.toLocaleString()}</strong> {entry.occurrences === 1 ? 'occurrence' : 'occurrences'}</p>{/if}
+							{#if showFrequency && entry.frequency !== undefined}<p class="frequency muted" title="General Japanese frequency rank (lower is more frequent)"><strong>{entry.frequency.toLocaleString()}</strong> frequency rank</p>{/if}
+						</div>
 						{#if showMeaning && entry.meaning}
 							{@const preview = meaningPreview(entry.meaning)}
 							{@const expanded = expandedMeanings.has(entry.index)}
@@ -475,8 +490,9 @@
 	.order-settings select { width:100%; min-width:0; }
 	.order-settings label { font-weight:500; font-size:13px; }
 	.study-order-summary { font-size:13px; margin:0 0 12px; }
-	.occurrences { margin:4px 0 8px; font-size:12px; font-variant-numeric:tabular-nums; }
-	.occurrences strong { color:var(--link); font-size:16px; font-weight:600; }
+	.word-stats { display:flex; flex-wrap:wrap; gap:4px 20px; }
+	.occurrences, .frequency { margin:4px 0 8px; font-size:12px; font-variant-numeric:tabular-nums; }
+	.occurrences strong, .frequency strong { color:var(--link); font-size:16px; font-weight:600; }
 	.search { display:grid; gap:8px; }
 	.search input { min-width:0; width:100%; box-sizing:border-box; }
 	.search-actions { display:flex; flex-wrap:wrap; gap:8px; }
@@ -490,6 +506,8 @@
 	.bookmark[aria-pressed=true] { color:var(--link); background:var(--selected); }
 	.reading { font:400 14px/1.6 var(--reader-font); color:var(--muted); margin:0; }
 	.word { margin:0 0 8px; font:var(--reader-font-weight) max(24px,var(--reader-font-size))/1.4 var(--reader-font); }
+	.word rt { font:400 .48em/1.2 var(--reader-font); color:var(--muted); }
+	.word ruby { ruby-align:center; }
 	.meaning { color:var(--text); font-size:15px; line-height:1.6; white-space:pre-wrap; margin:8px 0 0; }
 	.meaning-toggle { display:flex; justify-content:start; gap:4px; min-height:36px; margin:3px 0 0; padding:4px 0; color:var(--link); font-size:13px; }
 	.meaning-toggle[aria-expanded=true] :global(svg) { transform:rotate(180deg); }

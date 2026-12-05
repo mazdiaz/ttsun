@@ -67,6 +67,9 @@ test('study works for a word-only collection and never invents fields', async ({
 	await expect(page.getByLabel('Reading',{exact:true})).toBeDisabled();
 	await expect(page.getByLabel('Sentence',{exact:true})).toBeDisabled();
 	await expect(page.getByLabel('Occurrences',{exact:true})).toBeDisabled();
+	await expect(page.getByLabel('Furigana',{exact:true})).toBeDisabled();
+	await expect(page.getByLabel('Pitch accent',{exact:true})).toBeDisabled();
+	await expect(page.getByLabel('Frequency rank',{exact:true})).toBeDisabled();
 	await expect(page.getByLabel('Minimum occurrences',{exact:true})).toBeDisabled();
 	await expect(page.locator('#study-order option[value=most]')).toBeDisabled();
 	await expect(page.locator('#study-order option[value=least]')).toBeDisabled();
@@ -242,4 +245,67 @@ test('study occurrence counts sort and filter without losing original positions 
 	await page.getByLabel('Occurrences',{exact:true}).check();
 	await close.click();
 	await expect(articles.nth(1).locator('.occurrences')).toHaveText('38 occurrences');
+});
+
+
+test('study reads Jiten furigana, pitch positions and general frequency without guessing missing values', async ({page})=>{
+	await page.setViewportSize({width:390,height:844});
+	await page.goto('/');
+	const input=page.getByLabel('Jiten CSV file');
+	await expect(input).toBeEnabled();
+	const csv=['Word,ReadingFurigana,ReadingKana,Occurences,ReadingFrequency,PitchPositions,Definitions',
+		'食べる,食[た]べる,たべる,38,150,2,eat',
+		'お金,お金[かね],おかね,7,273,"0,3",money',
+		'切符,切[きっ]符[ぷ],きっぷ,2,300,0,ticket',
+		'旅行,旅[りょ]行[こう],りょこう,5,200,1,travel',
+		'部屋,部屋[へや],へや,8,273,2,room',
+		'空,空[そら],そら,1,,,sky',
+		'月,偽[つき],つき,1,invalid,"99,-1,x",moon',
+		'例,例[れい],れい,1,0,"0,0,2,9",example'].join('\n');
+	await input.setInputFiles({name:'Pronunciation sample.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+	await page.getByRole('link',{name:'Pronunciation sample',exact:true}).click();
+	await page.getByRole('link',{name:'Study',exact:true}).click();
+	const entry=(i:number)=>page.getByRole('article',{name:'Study entry '+i,exact:true});
+	await expect(entry(1).locator('.word ruby rt')).toHaveText('た');
+	await expect(entry(1).locator('.frequency')).toHaveText('150 frequency rank');
+	await expect(entry(1).locator('.occurrences')).toHaveText('38 occurrences');
+	await expect(entry(1).locator('.pitch-graph')).toHaveAttribute('data-position','2');
+	await expect(entry(1).locator('polyline')).toHaveAttribute('points','18,29 46,10 74,29 102,29');
+	await expect(entry(2).locator('.word ruby rt')).toHaveText('かね');
+	await expect(entry(2).locator('.word ruby')).toHaveText('金かね');
+	await expect(entry(2).locator('.pitch-graph')).toHaveCount(2);
+	await expect(entry(2).locator('.pitch-graph[data-position="0"] polyline')).toHaveAttribute('points','18,29 46,10 74,10 102,10');
+	await expect(entry(2).locator('.pitch-graph[data-position="3"] polyline')).toHaveAttribute('points','18,29 46,10 74,10 102,29');
+	await expect(entry(3).locator('.pitch-graph text')).toHaveText(['き','っ','ぷ']);
+	await expect(entry(4).locator('.pitch-graph text')).toHaveText(['りょ','こ','う']);
+	await expect(entry(4).locator('polyline')).toHaveAttribute('points','18,10 46,29 74,29 102,29');
+	await expect(entry(5).locator('.pitch-graph[data-position="2"] polyline')).toHaveAttribute('points','18,29 46,10 74,29');
+	await expect(entry(6).locator('.pitch-graph')).toHaveCount(0);
+	await expect(entry(6).locator('.frequency')).toHaveCount(0);
+	await expect(entry(7).locator('.word ruby')).toHaveCount(0);
+	await expect(entry(7).locator('.word')).toHaveText('月');
+	await expect(entry(7).locator('.pitch-graph')).toHaveCount(0);
+	await expect(entry(7).locator('.frequency')).toHaveCount(0);
+	await expect(entry(8).locator('.pitch-graph')).toHaveCount(2);
+	await expect(entry(8).locator('.frequency')).toHaveCount(0);
+	const settings=page.getByRole('button',{name:'Quick settings',exact:true});
+	await settings.click();
+	await page.getByLabel('Furigana',{exact:true}).uncheck();
+	await page.getByLabel('Pitch accent',{exact:true}).uncheck();
+	await page.getByLabel('Frequency rank',{exact:true}).uncheck();
+	await expect(entry(1).locator('.word')).toHaveText('食べる');
+	await expect(page.locator('.pitch-graph')).toHaveCount(0);
+	await expect(page.locator('.frequency')).toHaveCount(0);
+	await page.getByRole('button',{name:'Close quick settings',exact:true}).click();
+	await page.reload();
+	await expect(entry(1).locator('.word')).toHaveText('食べる');
+	await expect(page.locator('.pitch-graph')).toHaveCount(0);
+	await settings.click();
+	await page.getByLabel('Furigana',{exact:true}).check();
+	await page.getByLabel('Pitch accent',{exact:true}).check();
+	await page.getByLabel('Frequency rank',{exact:true}).check();
+	await page.getByRole('button',{name:'Close quick settings',exact:true}).click();
+	await expect(entry(1).locator('.pitch-graph')).toBeVisible();
+	await page.setViewportSize({width:320,height:640});
+	expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
