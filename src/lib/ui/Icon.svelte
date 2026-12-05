@@ -1,6 +1,6 @@
 <script lang="ts">
 	let { name, size = 20 }: {
-		name: 'plus' | 'settings' | 'grid' | 'list' | 'more' | 'back' | 'controls' | 'focus' | 'close' | 'previous' | 'next' | 'check' | 'chevron' | 'refresh';
+		name: 'plus' | 'settings' | 'grid' | 'list' | 'more' | 'back' | 'controls' | 'focus' | 'close' | 'previous' | 'next' | 'check' | 'chevron' | 'refresh' | 'search';
 		size?: number;
 	} = $props();
 
@@ -18,7 +18,8 @@
 		next: 'm9 5 7 7-7 7',
 		check: 'm5 12 4 4L19 6',
 		chevron: 'm6 9 6 6 6-6',
-		refresh: 'M20 7v5h-5M4 17v-5h5M5.6 8a7 7 0 0 1 11.6-2.4L20 9M4 15l2.8 3.4A7 7 0 0 0 18.4 16'
+		refresh: 'M20 7v5h-5M4 17v-5h5M5.6 8a7 7 0 0 1 11.6-2.4L20 9M4 15l2.8 3.4A7 7 0 0 0 18.4 16',
+		search: 'M16 16l4 4M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0z'
 	};
 </script>
 

@@ -55,3 +55,5 @@ Update this log for significant decisions; mark superseded decisions rather than
 
 ## Phase 10 decision
 D31: Owner approved backup/restore, collection search, bookmarks and vertical reading as the next foundational feature set after confirming no problems so far in hosted daily use. Implement incrementally. Proposed ordering and safe restore semantics are documented in the roadmap; no automatic production or preview deployment.
+
+D32: Owner authorized future GitHub merges without individual confirmation. Merge reviewed implementation after CI passes; do not bypass failing checks. Hosted preview and production deployments remain separately authorized. This supersedes the per-merge approval requirement in D27/D30 only.
