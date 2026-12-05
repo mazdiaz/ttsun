@@ -20,7 +20,7 @@ async function showQuickSettings(page: Page, tab: 'Appearance' | 'Mining' = 'App
 	if (tab === 'Mining') await page.getByRole('tab', { name: 'Mining', exact: true }).click();
 }
 
-test('jumps to a page with full-document navigation and updates position', async ({ page }) => {
+test('jumps to a page in place and updates position', async ({ page }) => {
 	await importReader(page, 401);
 	await showControls(page);
 	await page.evaluate(() => document.documentElement.dataset.testDocument = 'original');
@@ -28,7 +28,7 @@ test('jumps to a page with full-document navigation and updates position', async
 	await page.getByLabel('Page number', { exact: true }).fill('3');
 	await page.getByRole('button', { name: 'Go to page', exact: true }).click();
 	await expect(page.locator('[data-reader-text] > p')).toHaveText(['星400を見た。']);
-	await expect(page.locator('html')).not.toHaveAttribute('data-test-document');
+	await expect(page.locator('html')).toHaveAttribute('data-test-document', 'original');
 	await showControls(page);
 	await expect(page.getByText('Entry 401 of 401', { exact: true })).toBeVisible();
 });
@@ -127,24 +127,24 @@ test('keeps the same anchor during successive typography changes with zero spaci
 	await expect.poll(async () => Math.round((await anchor.boundingBox())?.y ?? -1)).toBe(68);
 });
 
-test('a restored document can navigate again without replacing its paragraphs', async ({ page }) => {
+test('a restored document can navigate again after a full-document mode change is interrupted', async ({ page }) => {
 	await page.goto('/reader/');
 	const first = page.locator('#sentence-0');
 	await expect(first).toBeVisible();
 	const original = await first.elementHandle();
-	const nextUrl = /\/reader\/\?mode=sentence&page=2$/;
-	await page.route(nextUrl, (route) => route.fulfill({ status: 204 }));
+	const modeUrl = /\/reader\/\?mode=vocabulary$/;
+	await page.route(modeUrl, (route) => route.fulfill({ status: 204 }));
 	await showControls(page);
 	await page.getByRole('button', { name: 'Page 1 of 2', exact: true }).click();
-	const response = page.waitForResponse(nextUrl);
-	await page.getByRole('link', { name: 'Next', exact: true }).click();
+	const response = page.waitForResponse(modeUrl);
+	await page.getByRole('link', { name: 'Vocabulary', exact: true }).click();
 	await response;
 	await expect(page.getByRole('button', { name: 'Go to page', exact: true })).toBeDisabled();
 	await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
 	await expect(page.getByRole('button', { name: 'Go to page', exact: true })).toBeEnabled();
 	await page.getByLabel('Page number').press('Escape');
 	expect(await first.evaluate((entry, previous) => entry === previous, original)).toBe(true);
-	await page.unroute(nextUrl);
+	await page.unroute(modeUrl);
 	await page.getByRole('link', { name: 'Next', exact: true }).click();
 	await expect(page.locator('#sentence-24')).toBeVisible();
 });
