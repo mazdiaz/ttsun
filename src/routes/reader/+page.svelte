@@ -597,7 +597,7 @@
 				(focused instanceof Element && focused.closest(interactive))) return;
 			// Never capture arrows from form controls, popups, extension UI or selected text.
 			if (target !== document.body && target !== document.documentElement &&
-				!textRegion.contains(target) && target !== controlsButton) return;
+				!textRegion.contains(target) && target !== controlsButton && target !== bookmarksButton && target !== searchButton) return;
 			if (target.closest(interactive)) return;
 			if (document.querySelector('dialog[open]') || document.getSelection()?.toString()) return;
 			const forward = verticalReading() ? event.key === 'ArrowLeft' : event.key === 'ArrowRight';
