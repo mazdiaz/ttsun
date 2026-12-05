@@ -16,13 +16,13 @@
 	let focusMode = $state(false);
 	let panel = $state<'settings' | 'search' | undefined>(undefined);
 	let panelOpener: HTMLButtonElement | undefined;
-	let searchInput: HTMLInputElement;
-	let settingsPanel: HTMLElement;
-		let controlsButton: HTMLButtonElement;
+	let searchInput = $state<HTMLInputElement | undefined>(undefined);
+	let settingsPanel = $state<HTMLElement | undefined>(undefined);
+	let controlsButton = $state<HTMLButtonElement | undefined>(undefined);
 	let jumpOpen = $state(false);
 	let targetPage = $state<number>();
-	let pageInput: HTMLInputElement;
-	let jumpButton: HTMLButtonElement;
+	let pageInput = $state<HTMLInputElement | undefined>(undefined);
+	let jumpButton = $state<HTMLButtonElement | undefined>(undefined);
 	let list = $state.raw<number[]>([]);
 	let matches = $state.raw<number[] | undefined>(undefined);
 	let bookmarks = $state.raw<Set<number>>(new Set());
@@ -54,7 +54,7 @@
 	let timer: number | undefined;
 	let generation = 0;
 	let active = true;
-	let region: HTMLElement;
+	let region = $state<HTMLElement | undefined>(undefined);
 	let columns = $derived(collection ? studyColumns(collection.headers) : undefined);
 	let filtered = $derived(matches !== undefined || onlySaved || order !== 'original' || minimum > 0);
 
@@ -165,7 +165,7 @@
 		}
 	}
 	function capture() {
-		if (!ready || busy || !cards.length) return;
+		if (!ready || busy || !cards.length || !region) return;
 		const items = region.querySelectorAll<HTMLElement>('[data-study-index]');
 		const first = Array.from(items).find(item=>item.getBoundingClientRect().bottom > 68);
 		if (!first) return;
@@ -413,7 +413,7 @@
 						</div>
 						{#if showReading && entry.reading}<p class="reading" lang="ja">{entry.reading}</p>{/if}
 						<h2 class="word" lang="ja">{entry.word}</h2>
-						{#if showOccurrences && entry.occurrences !== undefined}<p class="occurrences muted">Occurs {entry.occurrences.toLocaleString()} {entry.occurrences === 1 ? 'time' : 'times'} in this title</p>{/if}
+						{#if showOccurrences && entry.occurrences !== undefined}<p class="occurrences muted" title="Occurrences in this title"><strong>{entry.occurrences.toLocaleString()}</strong> {entry.occurrences === 1 ? 'occurrence' : 'occurrences'}</p>{/if}
 						{#if showMeaning && entry.meaning}
 							{@const preview = meaningPreview(entry.meaning)}
 							{@const expanded = expandedMeanings.has(entry.index)}
@@ -475,7 +475,8 @@
 	.order-settings select { width:100%; min-width:0; }
 	.order-settings label { font-weight:500; font-size:13px; }
 	.study-order-summary { font-size:13px; margin:0 0 12px; }
-	.occurrences { margin:4px 0 8px; font-size:13px; font-variant-numeric:tabular-nums; }
+	.occurrences { margin:4px 0 8px; font-size:12px; font-variant-numeric:tabular-nums; }
+	.occurrences strong { color:var(--link); font-size:16px; font-weight:600; }
 	.search { display:grid; gap:8px; }
 	.search input { min-width:0; width:100%; box-sizing:border-box; }
 	.search-actions { display:flex; flex-wrap:wrap; gap:8px; }

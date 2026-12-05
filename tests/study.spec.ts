@@ -176,11 +176,12 @@ test('study occurrence counts sort and filter without losing original positions 
 	const articles=page.getByRole('article');
 	const numbers=()=>articles.locator('.entry-number');
 	await expect(numbers()).toHaveText(['#1','#2','#3','#4','#5','#6','#7']);
-	await expect(articles.nth(0).locator('.occurrences')).toHaveText('Occurs 1 time in this title');
-	await expect(articles.nth(1).locator('.occurrences')).toHaveText('Occurs 38 times in this title');
+	await expect(articles.nth(0).locator('.occurrences')).toHaveText('1 occurrence');
+	await expect(articles.nth(1).locator('.occurrences')).toHaveText('38 occurrences');
+	await expect(articles.nth(1).locator('.occurrences strong')).toHaveText('38');
 	await expect(articles.nth(4).locator('.occurrences')).toHaveCount(0);
 	await expect(articles.nth(5).locator('.occurrences')).toHaveCount(0);
-	await expect(articles.nth(6).locator('.occurrences')).toHaveText('Occurs 0 times in this title');
+	await expect(articles.nth(6).locator('.occurrences')).toHaveText('0 occurrences');
 	await page.getByRole('button',{name:'Bookmark entry 2',exact:true}).click();
 	await expect(page.getByRole('button',{name:'Remove bookmark for entry 2',exact:true})).toBeEnabled();
 	const settings=page.getByRole('button',{name:'Quick settings',exact:true});
@@ -240,5 +241,5 @@ test('study occurrence counts sort and filter without losing original positions 
 	await settings.click();
 	await page.getByLabel('Occurrences',{exact:true}).check();
 	await close.click();
-	await expect(articles.nth(1).locator('.occurrences')).toHaveText('Occurs 38 times in this title');
+	await expect(articles.nth(1).locator('.occurrences')).toHaveText('38 occurrences');
 });
