@@ -35,6 +35,7 @@
 | ID | Decision | Rationale |
 |---|---|---|
 | D21 | Quiet Editorial as the working visual direction | Owner agreed to explore a warm, modern reader-first refinement of D11, not a dashboard redesign. Preserve D04, D05, D12–D16 and the functioning mining workflow. Individual tokens and screen layouts remain proposals until reviewed. |
+| D22 | Approve the Quiet Editorial bookshelf direction | Owner approved the bookshelf concept on 2026-12-05. Retain flat grid/list, generated and optional custom covers, import, search/sort, accessible management, local storage and reading-position indicators. Exact implementation sizing and tokens remain adjustable. |
 
 ## Proposed working implementation choices
 Local-only v1, CSV first, first-occurrence sentence deduplication, missing sentence omission, preserve original rows, independent positions and batch sizes, full-page navigation, plain HTML, auto-save, compact 8px spacing, Gothic 22px, system theme, width 900px, 200 sentences/500 words, IndexedDB + localStorage, grid/list library, no custom dictionaries/known-word tracking/cards. Accepted as working direction where not explicitly rejected; not all defaults were individually approved.
