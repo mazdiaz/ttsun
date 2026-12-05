@@ -364,7 +364,7 @@
 				<h2 class="section-heading">Study settings</h2>
 				<fieldset>
 					<legend>Show fields</legend>
-					<label><input type="checkbox" bind:checked={showReading} onchange={visibility} disabled={columns?.reading === -1}/> Reading</label>
+					<label><input type="checkbox" bind:checked={showReading} onchange={visibility} disabled={columns?.reading === -1}/> Reading fallback</label>
 					<label><input type="checkbox" bind:checked={showMeaning} onchange={visibility} disabled={columns?.meaning === -1}/> Meaning</label>
 					<label><input type="checkbox" bind:checked={showSentence} onchange={visibility} disabled={columns?.sentence === -1}/> Sentence</label>
 					<label><input type="checkbox" bind:checked={showOccurrences} onchange={visibility} disabled={columns?.occurrences === -1}/> Occurrences</label>
@@ -417,6 +417,8 @@
 			{#if !busy && !cards.length && !error}<p role="status">No matching entries.</p>{/if}
 			<div class="study-list" aria-label="Study entries" aria-busy={busy}>
 				{#each cards as entry (entry.index)}
+					{@const ruby = rubyParts(entry.word,entry.furigana,entry.reading)}
+					{@const hasRuby = ruby.some(part=>!!part.reading)}
 					<article id={'study-entry-'+entry.index} data-study-index={entry.index} aria-label={'Study entry '+(entry.index+1)}>
 						<div class="card-top">
 							<small class="entry-number">#{entry.index+1}</small>
@@ -424,8 +426,8 @@
 						</div>
 						<div class="pronunciation-header">
 							<div class="word-block">
-								{#if showReading && entry.reading}<p class="reading" lang="ja">{entry.reading}</p>{/if}
-						<h2 class="word" lang="ja" aria-label={entry.word}>{#if showFurigana}{#each rubyParts(entry.word,entry.furigana,entry.reading) as part}{#if part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}{:else}{entry.word}{/if}</h2>
+								{#if showReading && !hasRuby && entry.reading && entry.reading !== entry.word}<p class="reading" lang="ja">{entry.reading}</p>{/if}
+						<h2 class="word" lang="ja" aria-label={entry.word}>{#if showFurigana}{#each ruby as part}{#if part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}{:else}{entry.word}{/if}</h2>
 							</div>
 							{#if showPitch && entry.pitchPositions && entry.reading && pitchPatterns(entry.reading,entry.pitchPositions).positions.length}
 								<div class="pitch-block"><PitchGraph reading={entry.reading} positions={entry.pitchPositions}/></div>

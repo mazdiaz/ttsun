@@ -64,7 +64,7 @@ test('study works for a word-only collection and never invents fields', async ({
 	await expect(page.getByRole('article',{name:'Study entry 1',exact:true})).toContainText('月');
 	await page.getByRole('button',{name:'Quick settings',exact:true}).click();
 	await expect(page.getByLabel('Meaning',{exact:true})).toBeDisabled();
-	await expect(page.getByLabel('Reading',{exact:true})).toBeDisabled();
+	await expect(page.getByLabel('Reading fallback',{exact:true})).toBeDisabled();
 	await expect(page.getByLabel('Sentence',{exact:true})).toBeDisabled();
 	await expect(page.getByLabel('Occurrences',{exact:true})).toBeDisabled();
 	await expect(page.getByLabel('Furigana',{exact:true})).toBeDisabled();
@@ -267,6 +267,8 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	await page.getByRole('link',{name:'Study',exact:true}).click();
 	const entry=(i:number)=>page.getByRole('article',{name:'Study entry '+i,exact:true});
 	await expect(entry(1).locator('.word ruby rt')).toHaveText('た');
+	await expect(entry(1).locator('.reading')).toHaveCount(0);
+	await expect(entry(2).locator('.reading')).toHaveCount(0);
 	await expect(entry(1).locator('.frequency')).toHaveText('150 frequency rank');
 	await expect(entry(1).locator('.occurrences')).toHaveText('38 occurrences');
 	await expect(entry(1).locator('.pitch-graph')).toHaveAttribute('data-position','2');
@@ -284,13 +286,19 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	await expect(entry(6).locator('.frequency')).toHaveCount(0);
 	await expect(entry(7).locator('.word ruby')).toHaveCount(0);
 	await expect(entry(7).locator('.word')).toHaveText('月');
+	await expect(entry(7).locator('.reading')).toHaveText('つき');
 	await expect(entry(7).locator('.pitch-graph')).toHaveCount(0);
 	await expect(entry(7).locator('.frequency')).toHaveCount(0);
 	await expect(entry(8).locator('.pitch-graph')).toHaveCount(2);
 	await expect(entry(8).locator('.frequency')).toHaveCount(0);
 	const settings=page.getByRole('button',{name:'Quick settings',exact:true});
 	await settings.click();
+	await page.getByLabel('Reading fallback',{exact:true}).uncheck();
+	await expect(entry(7).locator('.reading')).toHaveCount(0);
+	await page.getByLabel('Reading fallback',{exact:true}).check();
+	await expect(entry(7).locator('.reading')).toHaveText('つき');
 	await page.getByLabel('Furigana',{exact:true}).uncheck();
+	await expect(entry(1).locator('.reading')).toHaveCount(0);
 	await page.getByRole('checkbox',{name:'Pitch accent',exact:true}).uncheck();
 	await page.getByLabel('Frequency rank',{exact:true}).uncheck();
 	await expect(entry(1).locator('.word')).toHaveText('食べる');
