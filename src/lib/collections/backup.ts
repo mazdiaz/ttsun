@@ -32,6 +32,7 @@ function requireValid(condition: unknown, message = 'Invalid Ttsun backup.'): as
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const string = (v: unknown): v is string => typeof v === 'string';
 const integer = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const timestamp = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const mode = (v: unknown): v is Mode => v === 'sentence' || v === 'vocabulary';
 const choice = (values: readonly unknown[], value: unknown) => values.includes(value);
 function encode(bytes: Uint8Array) {
@@ -93,8 +94,8 @@ export async function readBackup(file: File): Promise<Backup> {
 			object(c.counts) && integer(c.counts.sentence) && integer(c.counts.vocabulary) &&
 			c.counts.sentence <= c.rowCount && c.counts.vocabulary > 0 && c.counts.vocabulary <= c.rowCount &&
 			mode(c.lastMode) && c.counts[c.lastMode] > 0 &&
-			(c.lastOpenedAt === undefined || integer(c.lastOpenedAt)) &&
-			(c.lastActivityAt === undefined || (typeof c.lastActivityAt === 'number' && Number.isFinite(c.lastActivityAt) && c.lastActivityAt >= 0)) &&
+			(c.lastOpenedAt === undefined || timestamp(c.lastOpenedAt)) &&
+			(c.lastActivityAt === undefined || timestamp(c.lastActivityAt)) &&
 			(c.coverRevision === undefined || integer(c.coverRevision)) && (c.hasCover === undefined || c.hasCover === true));
 		collections.set(c.id, c);
 	}
@@ -125,7 +126,7 @@ export async function readBackup(file: File): Promise<Backup> {
 	for (const p of data.positions) {
 		requireValid(object(p) && string(p.collectionId));
 		const c = collections.get(p.collectionId);
-		requireValid(c && mode(p.mode) && integer(p.index) && p.index < c.counts[p.mode] && typeof p.updatedAt === 'number' && Number.isFinite(p.updatedAt) && p.updatedAt >= 0);
+		requireValid(c && mode(p.mode) && integer(p.index) && p.index < c.counts[p.mode] && timestamp(p.updatedAt));
 		const key = JSON.stringify([p.collectionId, p.mode]);
 		requireValid(!positions.has(key)); positions.add(key);
 	}

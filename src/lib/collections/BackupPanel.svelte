@@ -2,7 +2,8 @@
 	import { exportBackup, readBackup, restoreBackup, type Backup } from './backup';
 	import { storageError } from './database';
 	let { onRestored }: { onRestored: () => void } = $props();
-	let pending = $state<Backup>();
+	// Validated backup records must remain plain objects for IndexedDB structured cloning.
+	let pending = $state.raw<Backup | undefined>(undefined);
 	let busy = $state(false);
 	let restorePreferences = $state(false);
 	let message = $state('');
@@ -39,7 +40,11 @@
 			onRestored();
 			message = `Restored ${result.restored} collection(s). Skipped ${result.skipped} existing collection(s).`;
 			if (!result.preferencesSaved) { error = true; message += ' Some preferences could not be saved.'; }
-		} catch (cause) { error = true; message = storageError(cause, 'Could not restore backup. No collections were changed.'); }
+		} catch (cause) {
+			error = true;
+			console.warn('Ttsun backup restore failed:', cause instanceof Error ? cause.name : 'UnknownError');
+			message = storageError(cause, 'Could not restore backup. No collections were changed.');
+		}
 		finally { busy = false; }
 	}
 </script>

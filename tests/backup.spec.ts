@@ -3,8 +3,25 @@ import { readFile } from 'node:fs/promises';
 
 test('backup exports library and preferences and restores without overwriting existing collections', async ({ page, browser }) => {
 	await page.goto('/');
+	await expect(page.getByLabel('Jiten CSV file')).toBeEnabled();
 	await page.getByLabel('Jiten CSV file').setInputFiles({name:'Backup sample.csv',mimeType:'text/csv',buffer:Buffer.from('Word,ExampleSentence\n朝,朝を見た。\n夜,夜を見た。\n')});
 	await expect(page.getByRole('link', {name:'Backup sample',exact:true})).toBeVisible();
+	// A real reader records high-resolution, potentially fractional timestamps.
+	await page.getByRole('link', {name:'Backup sample',exact:true}).click();
+	await expect(page.locator('#sentence-0')).toBeVisible();
+	await expect.poll(() => page.evaluate(async () => {
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			const req = indexedDB.open('ttsun');
+			req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+		});
+		try {
+			return await new Promise<boolean>((resolve, reject) => {
+				const req = db.transaction('collections').objectStore('collections').getAll();
+				req.onsuccess = () => resolve(typeof req.result[0]?.lastOpenedAt === 'number');
+				req.onerror = () => reject(req.error);
+			});
+		} finally { db.close(); }
+	})).toBe(true);
 	await page.goto('/settings/');
 	await page.getByRole('radio',{name:'Sepia',exact:true}).press('Space');
 	await page.getByRole('button',{name:'Data & storage',exact:true}).click();
@@ -19,20 +36,24 @@ test('backup exports library and preferences and restores without overwriting ex
 	expect(data.sourceRows).toHaveLength(2);
 	expect(data.sentences).toHaveLength(2);
 	expect(data.reader.appearance.theme).toBe('sepia');
+	expect(typeof data.collections[0].lastOpenedAt).toBe('number');
+	// Explicit fractional timestamp keeps this regression deterministic.
+	data.collections[0].lastOpenedAt = Math.floor(data.collections[0].lastOpenedAt) + 0.25;
+	const restoreBytes = Buffer.from(JSON.stringify(data));
 	const context = await browser.newContext();
 	try {
 		const other = await context.newPage();
 		await other.goto(new URL('/settings/',page.url()).href);
 		await other.getByRole('button',{name:'Data & storage',exact:true}).click();
 		const input = other.getByLabel('Restore backup file');
-		await input.setInputFiles({name:'backup.json',mimeType:'application/json',buffer:bytes});
+		await input.setInputFiles({name:'backup.json',mimeType:'application/json',buffer:restoreBytes});
 		await other.getByLabel('Restore appearance, mining and library preferences too').check();
 		await other.getByRole('button',{name:'Restore collections',exact:true}).click();
-		await expect(other.getByText('Restored 1 collection(s). Skipped 0 existing collection(s).')).toBeVisible();
+		await expect(other.locator('.backup [role="status"], .backup [role="alert"]')).toHaveText('Restored 1 collection(s). Skipped 0 existing collection(s).');
 		await expect(other.locator('html')).toHaveAttribute('data-theme','sepia');
-		await input.setInputFiles({name:'backup.json',mimeType:'application/json',buffer:bytes});
+		await input.setInputFiles({name:'backup.json',mimeType:'application/json',buffer:restoreBytes});
 		await other.getByRole('button',{name:'Restore collections',exact:true}).click();
-		await expect(other.getByText('Restored 0 collection(s). Skipped 1 existing collection(s).')).toBeVisible();
+		await expect(other.locator('.backup [role="status"], .backup [role="alert"]')).toHaveText('Restored 0 collection(s). Skipped 1 existing collection(s).');
 		await input.setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{"format":"ttsun-backup","version":999}')});
 		await expect(other.getByRole('alert')).toContainText('Unsupported Ttsun backup format or version.');
 		await other.getByRole('link',{name:'Library',exact:true}).click();
