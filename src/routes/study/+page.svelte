@@ -285,7 +285,7 @@
 	.word { margin:0 0 8px; font:var(--reader-font-weight) max(24px,var(--reader-font-size))/1.4 var(--reader-font); }
 	.meaning { color:var(--text); font-size:15px; line-height:1.6; white-space:pre-wrap; margin:8px 0 0; }
 	.example { border-top:1px solid var(--border); margin:14px 0 0; padding-top:12px; font:var(--reader-font-weight) var(--reader-font-size)/var(--reader-line-height) var(--reader-font); white-space:pre-wrap; }
-	mark { color:var(--text); background:var(--search-match-background); text-decoration:underline; text-decoration-color:var(--search-match-underline); }
+	mark { color:var(--text); background:var(--search-match-background); }
 	.study-footer { position:fixed; z-index:1; inset:auto 0 0; background:var(--surface); border-top:1px solid var(--border); padding:8px 16px max(8px,env(safe-area-inset-bottom)); }
 	.pager { display:flex; align-items:center; justify-content:space-between; max-width:700px; margin:auto; }
 	.pager button { min-width:48px; min-height:44px; }

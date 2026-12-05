@@ -233,8 +233,6 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 .reader-text[data-entry-numbers] > p[data-search-target='true']::before { color: var(--search-match-underline); font-weight: 700; }
 ::highlight(ttsun-search-match) {
 	background-color: var(--search-match-background);
-	text-decoration: underline;
-	text-decoration-color: var(--search-match-underline);
 }
 
 /* Vertical reader numbers occupy the top gutter, not a Japanese text node.

@@ -20,6 +20,7 @@ test('study uses original vocabulary rows and CSV context, supports search, fiel
 	await expect(first).toContainText('かんそく');
 	await expect(first).toContainText('observation');
 	await expect(first.locator('mark')).toHaveText('観測');
+	await expect(first.locator('mark')).toHaveCSS('text-decoration-line','none');
 	await expect(second).toContainText('measurement');
 	await expect(second).toContainText('カンソク');
 	await expect(page.getByRole('article',{name:'Study entry 3',exact:true}).locator('.example')).toHaveCount(0);

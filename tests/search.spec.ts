@@ -20,6 +20,7 @@ test('collection search finds entries across batches and jumps in place or acros
 	await expect(dialog.getByRole('status')).toHaveText('2 matches');
 	const result = dialog.getByRole('button',{name:'Open sentence entry 402: 星401を見た。',exact:true});
 	await expect(result.locator('.match')).toHaveAttribute('data-preview','星401');
+	await expect(result.locator('.match')).toHaveCSS('text-decoration-line','none');
 	expect(await page.locator('#sentence-0').evaluate((node,old)=>node===old,original)).toBe(true);
 	await dialog.getByRole('button',{name:'Open sentence entry 402: 星401を見た。',exact:true}).click();
 	await expect(dialog).toBeHidden();
