@@ -621,12 +621,12 @@
 	<p class={ready ? 'position-error' : 'reader-message'} role="status">{storageNotice}</p>
 {/if}
 
-{#if pageNavigationError}
-	<p class="position-error" role="alert">{pageNavigationError} <button type="button" onclick={() => window.location.reload()}>Refresh</button></p>
-{/if}
-
 {#if positionError && !storageNotice}
-	<p class="position-error" role="alert">The reading position could not be saved. Try again or return to Ttsun.</p>
+	<p class="position-error" role="alert">The reading position could not be saved. Try again or return to Ttsun.
+		{#if pageNavigationError}<button type="button" onclick={refreshPage}>Refresh</button>{/if}
+	</p>
+{:else if pageNavigationError}
+	<p class="position-error" role="alert">{pageNavigationError} <button type="button" onclick={refreshPage}>Refresh</button></p>
 {/if}
 
 <main class="reader-text" data-reader-text data-resumable lang="ja" bind:this={textRegion}></main>
