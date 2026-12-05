@@ -4,13 +4,25 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import { openCollections, storageError, BLOCKED_STORAGE, CLOSED_STORAGE, type Collection, type CollectionsDatabase } from '$lib/collections/database';
 	import { openReaderSource, type ReaderSource } from '$lib/collections/reader-source';
-	import { readStudyEntries, searchStudy, saveStudyPosition, sentenceParts, studyColumns, STUDY_PAGE_SIZE, type StudyEntry } from '$lib/collections/study';
+	import { readStudyEntries, searchStudy, saveStudyPosition, sentenceParts, meaningPreview, studyColumns, STUDY_PAGE_SIZE, type StudyEntry } from '$lib/collections/study';
 
 	const VISIBILITY_KEY = 'ttsun:study-visibility-v1';
 	let collection = $state.raw<Collection | undefined>(undefined);
 	let database: CollectionsDatabase | undefined;
 	let source: ReaderSource | undefined;
 	let cards = $state.raw<StudyEntry[]>([]);
+	let expandedMeanings = $state.raw<Set<number>>(new Set());
+	let controlsOpen = $state(true);
+	let focusMode = $state(false);
+	let panel = $state<'settings' | 'search' | undefined>(undefined);
+	let panelOpener: HTMLButtonElement | undefined;
+	let searchInput: HTMLInputElement;
+	let settingsPanel: HTMLElement;
+		let controlsButton: HTMLButtonElement;
+	let jumpOpen = $state(false);
+	let targetPage = $state<number>();
+	let pageInput: HTMLInputElement;
+	let jumpButton: HTMLButtonElement;
 	let list = $state.raw<number[]>([]);
 	let matches = $state.raw<number[] | undefined>(undefined);
 	let bookmarks = $state.raw<Set<number>>(new Set());
@@ -38,6 +50,65 @@
 	let columns = $derived(collection ? studyColumns(collection.headers) : undefined);
 	let filtered = $derived(matches !== undefined || onlySaved);
 
+	function toggleMeaning(index: number) {
+		const next = new Set(expandedMeanings);
+		if (next.has(index)) next.delete(index); else next.add(index);
+		expandedMeanings = next;
+	}
+	async function openPanel(kind: 'settings' | 'search', opener: HTMLButtonElement) {
+		jumpOpen = false;
+		if (panel === kind) { closePanel(); return; }
+		panelOpener = opener;
+		panel = kind;
+		await tick();
+		if (kind === 'search') searchInput?.focus({preventScroll:true});
+		else settingsPanel?.querySelector<HTMLElement>('input:not(:disabled), button')?.focus({preventScroll:true});
+	}
+	function closePanel() {
+		panel = undefined;
+		void tick().then(()=>panelOpener?.focus({preventScroll:true}));
+	}
+	function toggleControls() {
+		if (focusMode) { focusMode = false; controlsOpen = true; }
+		else controlsOpen = !controlsOpen;
+		if (!controlsOpen) { panel = undefined; jumpOpen = false; }
+	}
+	function enterFocus() {
+		panel = undefined; jumpOpen = false; controlsOpen = false; focusMode = true;
+		void tick().then(()=>controlsButton?.focus({preventScroll:true}));
+	}
+	async function toggleJump() {
+		panel = undefined; jumpOpen = !jumpOpen;
+		if (jumpOpen) {
+			targetPage = page;
+			await tick(); pageInput?.focus({preventScroll:true}); pageInput?.select();
+		} else jumpButton?.focus({preventScroll:true});
+	}
+	function keyboard(event: KeyboardEvent) {
+		if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		if (event.key === 'Escape') {
+			if (panel) { event.preventDefault(); closePanel(); }
+			else if (jumpOpen) { event.preventDefault(); void toggleJump(); }
+			else if (focusMode) { event.preventDefault(); toggleControls(); }
+			return;
+		}
+		if (panel || jumpOpen || busy || savingBookmark || !ready || document.querySelector('dialog[open]') || document.getSelection()?.toString()) return;
+		const target = event.target;
+		if (!(target instanceof Element) || target.closest('input, textarea, select, button, a, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="menu"]')) return;
+		if (target !== document.body && target !== document.documentElement && !region?.contains(target)) return;
+		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+		const next = page + (event.key === 'ArrowRight' ? 1 : -1);
+		if (next < 1 || next > pageCount) return;
+		event.preventDefault(); void go(next);
+	}
+	async function refresh() {
+		if (!database || !collection || busy || savingBookmark) return;
+		capture();
+		try {
+			if (!filtered) await saveStudyPosition(database,collection.id,normalIndex,performance.timeOrigin+performance.now());
+			window.location.reload();
+		} catch { notice = 'Study progress could not be saved. Try again.'; }
+	}
 	function visibility() {
 		try { localStorage.setItem(VISIBILITY_KEY,JSON.stringify({reading:showReading,meaning:showMeaning,sentence:showSentence})); }
 		catch { notice = 'Field visibility could not be saved.'; }
@@ -57,7 +128,7 @@
 	function capture() {
 		if (!ready || busy || !cards.length) return;
 		const items = region.querySelectorAll<HTMLElement>('[data-study-index]');
-		const first = Array.from(items).find(item=>item.getBoundingClientRect().bottom > 16);
+		const first = Array.from(items).find(item=>item.getBoundingClientRect().bottom > 68);
 		if (!first) return;
 		visibleIndex = Number(first.dataset.studyIndex);
 		if (!filtered && normalIndex !== visibleIndex) {
@@ -92,6 +163,7 @@
 			const batch = await readStudyEntries(database,collection,indices);
 			if (!active || generation !== job) return;
 			cards = batch; page = nextPage;
+			expandedMeanings = new Set();
 			await tick();
 			if (!active || generation !== job) return;
 			const next = resume !== undefined && indices.includes(resume) ? resume : indices[0];
@@ -108,7 +180,7 @@
 	}
 	async function go(target: number) {
 		if (busy || savingBookmark) return;
-		leave(); await loadPage(target);
+		leave(); jumpOpen = false; await loadPage(target);
 	}
 	async function search() {
 		if (busy || savingBookmark || !database || !collection || !query.trim()) return;
@@ -122,6 +194,7 @@
 			matches = found; submittedQuery = q;
 			rebuildList();
 			await loadPage(1);
+			if (!error) closePanel();
 		} catch (cause) { if (active && job === generation) error = storageError(cause,'Could not search this collection.'); }
 		finally { if (active && job === generation) busy = false; }
 	}
@@ -130,6 +203,7 @@
 		query = ''; submittedQuery = ''; matches = undefined;
 		rebuildList();
 		await loadPage(onlySaved ? 1 : Math.floor(normalIndex/STUDY_PAGE_SIZE)+1,onlySaved ? undefined : normalIndex);
+		closePanel();
 	}
 	async function filterSaved(checked: boolean) {
 		if (busy || savingBookmark) return;
@@ -176,11 +250,13 @@
 		}
 		void init();
 		window.addEventListener('scroll',onScroll,{passive:true});
+		window.addEventListener('keydown',keyboard);
 		window.addEventListener('pagehide',leave);
 		document.addEventListener('visibilitychange',visibilityChange);
 		return ()=>{
 			leave(); active=false; generation++;
 			window.removeEventListener('scroll',onScroll);
+			window.removeEventListener('keydown',keyboard);
 			window.removeEventListener('pagehide',leave);
 			document.removeEventListener('visibilitychange',visibilityChange);
 			window.clearTimeout(timer);
@@ -191,39 +267,80 @@
 
 <svelte:head><title>{collection ? collection.title + ' · Study · Ttsun' : 'Study · Ttsun'}</title></svelte:head>
 
-<div class="study-shell">
-	<header class="study-header">
-		<a class="control quiet" href="{base}/" aria-label="Library" data-sveltekit-reload onclick={leave}><Icon name="back" size={18}/> Library</a>
-		<span class="wordmark">Ttsun</span>
-		<a class="control icon-button quiet" href="{base}/settings/" aria-label="Settings" title="Settings" data-sveltekit-reload onclick={leave}><Icon name="settings"/></a>
-	</header>
+<div class="study-shell" class:focusMode>
+	<div class="study-controls-shell" class:expanded={controlsOpen && !!collection}>
+		<header class="study-actions" data-reader-controls>
+			<a hidden={focusMode} class="control study-home" href="{base}/" aria-label="Library" title="Back to library" data-sveltekit-reload onclick={leave}><Icon name="back" size={17}/> <span>Library</span></a>
+			{#if collection}
+				<h1 hidden={!controlsOpen} dir="auto" title={collection.title}>{collection.title}</h1>
+				<div class="header-actions" hidden={!controlsOpen}>
+					<button type="button" class="icon-button" aria-label="Search collection" title="Search collection" aria-expanded={panel === 'search'} aria-controls="study-search-panel" disabled={!ready || busy || savingBookmark} onclick={event=>openPanel('search',event.currentTarget)}><Icon name="search"/></button>
+					<button type="button" class="icon-button" aria-label="Bookmarked only" title="Show bookmarked entries only" aria-pressed={onlySaved} disabled={!ready || busy || savingBookmark} onclick={()=>{panel=undefined;jumpOpen=false;void filterSaved(!onlySaved);}}><Icon name="bookmark"/></button>
+					<button type="button" class="icon-button" aria-label="Quick settings" title="Quick settings" aria-expanded={panel === 'settings'} aria-controls="study-settings" onclick={event=>openPanel('settings',event.currentTarget)}><Icon name="settings"/></button>
+					<button type="button" class="icon-button" aria-label="Enter focus mode" title="Enter focus mode" onclick={enterFocus}><Icon name="focus"/></button>
+				</div>
+				<button type="button" class="icon-button" bind:this={controlsButton} aria-controls="study-controls" aria-expanded={controlsOpen} aria-label={focusMode ? 'Exit focus mode' : controlsOpen ? 'Hide reader controls' : 'Show reader controls'} title={focusMode ? 'Exit focus mode' : controlsOpen ? 'Hide reader controls' : 'Show reader controls'} onclick={toggleControls}><Icon name={focusMode ? 'focus' : controlsOpen ? 'close' : 'controls'}/></button>
+			{/if}
+		</header>
+		{#if collection}
+			<footer id="study-controls" aria-label="Reader controls" hidden={!controlsOpen} data-reader-controls>
+				<nav class="modes" aria-label="Reader mode">
+					{#if collection.counts.sentence}
+						<a aria-label="Sentences" data-label="Sentences" href="{base}/reader/?{new URLSearchParams({id:collection.id,mode:'sentence'})}" data-sveltekit-reload onclick={leave}></a>
+					{:else}<span role="link" aria-disabled="true" aria-label="Sentences unavailable" data-label="Sentences unavailable"></span>{/if}
+					<a aria-label="Vocabulary" data-label="Vocabulary" href="{base}/reader/?{new URLSearchParams({id:collection.id,mode:'vocabulary'})}" data-sveltekit-reload onclick={leave}></a>
+					<a aria-label="Study" data-label="Study" href="{base}/study/?{new URLSearchParams({id:collection.id})}" aria-current="page" onclick={event=>event.preventDefault()}></a>
+				</nav>
+				<nav class="pager" aria-label="Study navigation">
+					<button type="button" class="icon-button" aria-label="Previous study page" title="Previous page" disabled={busy || savingBookmark || page===1} onclick={()=>go(page-1)}><Icon name="previous" size={17}/></button>
+					<button type="button" bind:this={jumpButton} aria-expanded={jumpOpen} aria-controls="study-jump" disabled={busy || pageCount===1} onclick={toggleJump}>Page {page} of {pageCount}<Icon name="chevron" size={14}/></button>
+					<button type="button" class="icon-button" aria-label="Next study page" title="Next page" disabled={busy || savingBookmark || page>=pageCount} onclick={()=>go(page+1)}><Icon name="next" size={17}/></button>
+					<button type="button" class="icon-button" aria-label="Refresh page" title="Refresh page for fresh Migaku analysis" disabled={busy || savingBookmark} onclick={refresh}><Icon name="refresh" size={17}/></button>
+				</nav>
+				<div class="page-readout muted">
+					<span>{filtered ? list.length+' matching entries' : (visibleIndex+1)+' of '+collection.counts.vocabulary}</span>
+					{#if !filtered}<progress value={visibleIndex+1} max={collection.counts.vocabulary} aria-label="Study position"></progress>{/if}
+				</div>
+				<form id="study-jump" class="notice page-jump" aria-label="Jump to page" hidden={!jumpOpen} onsubmit={event=>{
+					event.preventDefault();
+					if (targetPage && Number.isInteger(targetPage) && targetPage>=1 && targetPage<=pageCount) void go(targetPage);
+				}}>
+					<label for="study-page-number">Page number</label>
+					<div><input id="study-page-number" type="number" min="1" max={pageCount} bind:this={pageInput} bind:value={targetPage} required/><button type="submit" class="primary">Go to page</button><button type="button" onclick={toggleJump}>Cancel</button></div>
+				</form>
+			</footer>
+		{/if}
+	</div>
 	{#if collection}
-		<main class="study-main" bind:this={region}>
-			<h1 class="heading" dir="auto">{collection.title}</h1>
-			<p class="muted intro">Study the vocabulary from your collection, with its original CSV context.</p>
-			<nav class="modes" aria-label="Reader mode">
-				{#if collection.counts.sentence}
-					<a href="{base}/reader/?{new URLSearchParams({id:collection.id,mode:'sentence'})}" data-sveltekit-reload onclick={leave}>Sentences</a>
-				{:else}<span aria-disabled="true">Sentences</span>{/if}
-				<a href="{base}/reader/?{new URLSearchParams({id:collection.id,mode:'vocabulary'})}" data-sveltekit-reload onclick={leave}>Vocabulary</a>
-				<a href="{base}/study/?{new URLSearchParams({id:collection.id})}" aria-current="page" onclick={event=>event.preventDefault()}>Study</a>
-			</nav>
-			<div class="study-options">
+		<aside id="study-settings" class="study-panel" aria-label="Quick settings" bind:this={settingsPanel} hidden={panel!=='settings'}>
+			<div class="panel-body">
+				<h2 class="section-heading">Study settings</h2>
 				<fieldset>
 					<legend>Show fields</legend>
 					<label><input type="checkbox" bind:checked={showReading} onchange={visibility} disabled={columns?.reading === -1}/> Reading</label>
 					<label><input type="checkbox" bind:checked={showMeaning} onchange={visibility} disabled={columns?.meaning === -1}/> Meaning</label>
 					<label><input type="checkbox" bind:checked={showSentence} onchange={visibility} disabled={columns?.sentence === -1}/> Sentence</label>
 				</fieldset>
-				<form class="search" onsubmit={event=>{event.preventDefault();void search();}}>
-					<label class="visually-hidden" for="study-search">Search study vocabulary</label>
-					<input id="study-search" type="search" bind:value={query} placeholder="Word, reading, meaning or sentence…" maxlength="256" disabled={busy}/>
-					<button type="submit" disabled={busy || savingBookmark || !query.trim()}><Icon name="search" size={16}/> Search</button>
-					{#if matches !== undefined}<button type="button" disabled={busy || savingBookmark} onclick={clearSearch}>Clear search</button>{/if}
-				</form>
-				<label class="saved-filter"><input type="checkbox" checked={onlySaved} disabled={busy || savingBookmark} onchange={event=>filterSaved(event.currentTarget.checked)}/> Bookmarked only</label>
 				{#if columns?.meaning === -1}<p class="muted missing">This CSV has no recognized meaning column.</p>{/if}
+				<a class="control quiet" href="{base}/settings/" data-sveltekit-reload onclick={leave}>Appearance settings</a>
 			</div>
+			<div class="panel-footer"><small>Field visibility saves automatically</small><button type="button" class="icon-button" aria-label="Close quick settings" onclick={closePanel}><Icon name="close"/></button></div>
+		</aside>
+		<aside id="study-search-panel" class="study-panel" aria-label="Search collection" hidden={panel!=='search'}>
+			<div class="panel-body">
+				<h2 class="section-heading">Search collection</h2>
+				<form class="search" onsubmit={event=>{event.preventDefault();void search();}}>
+					<label for="study-search">Search study vocabulary</label>
+					<input id="study-search" type="search" bind:this={searchInput} bind:value={query} placeholder="Word, reading, meaning or sentence…" maxlength="256" disabled={busy}/>
+					<div class="search-actions"><button type="submit" class="primary" disabled={busy || savingBookmark || !query.trim()}><Icon name="search" size={16}/> Search</button>
+					{#if matches !== undefined}<button type="button" disabled={busy || savingBookmark} onclick={clearSearch}>Clear search</button>{/if}</div>
+				</form>
+				{#if busy}<p role="status">Searching…</p>{/if}
+				{#if error}<p role="alert">{error}</p>{/if}
+			</div>
+			<div class="panel-footer"><small>Search all CSV fields</small><button type="button" class="icon-button" aria-label="Close search" onclick={closePanel}><Icon name="close"/></button></div>
+		</aside>
+		<main class="study-main" bind:this={region}>
 			{#if submittedQuery}<p class="muted">Search: {submittedQuery}</p>{/if}
 			{#if busy}<p role="status">Loading study entries…</p>{/if}
 			{#if error}<p role="alert">{error}</p>{/if}
@@ -233,61 +350,99 @@
 				{#each cards as entry (entry.index)}
 					<article id={'study-entry-'+entry.index} data-study-index={entry.index} aria-label={'Study entry '+(entry.index+1)}>
 						<div class="card-top">
-							<small>Entry {entry.index+1}</small>
+							<small class="entry-number">{entry.index+1}</small>
 							<button type="button" class="icon-button bookmark" aria-label={(bookmarks.has(entry.index)?'Remove bookmark for entry ':'Bookmark entry ')+(entry.index+1)} aria-pressed={bookmarks.has(entry.index)} title={bookmarks.has(entry.index)?'Remove bookmark':'Bookmark'} disabled={savingBookmark || busy} onclick={()=>toggleBookmark(entry.index)}><Icon name="bookmark" size={20}/></button>
 						</div>
 						{#if showReading && entry.reading}<p class="reading" lang="ja">{entry.reading}</p>{/if}
 						<h2 class="word" lang="ja">{entry.word}</h2>
-						{#if showMeaning && entry.meaning}<p class="meaning">{entry.meaning}</p>{/if}
+						{#if showMeaning && entry.meaning}
+							{@const preview = meaningPreview(entry.meaning)}
+							{@const expanded = expandedMeanings.has(entry.index)}
+							<p class="meaning" id={'study-meaning-'+entry.index}>{expanded ? entry.meaning : preview.text}{#if preview.expandable && !expanded}…{/if}</p>
+							{#if preview.expandable}
+								<button type="button" class="meaning-toggle quiet" aria-expanded={expanded} aria-controls={'study-meaning-'+entry.index} onclick={()=>toggleMeaning(entry.index)}>{expanded ? 'Show less' : 'Show all meanings'} <Icon name="chevron" size={14}/></button>
+							{/if}
+						{/if}
 						{#if showSentence && entry.sentence}<p class="example" lang="ja">{#each sentenceParts(entry.sentence,entry.word) as part}{#if part.marked}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</p>{/if}
 					</article>
 				{/each}
 			</div>
 		</main>
-		<footer class="study-footer" aria-label="Study navigation">
-			<div class="pager">
-				<button class="icon-button" aria-label="Previous study page" disabled={busy || savingBookmark || page===1} onclick={()=>go(page-1)}><Icon name="previous"/></button>
-				<div class="page-readout"><strong>Page {page} of {pageCount}</strong><small>{filtered ? list.length+' matching entries' : 'Entry '+(visibleIndex+1)+' of '+collection.counts.vocabulary}</small></div>
-				<button class="icon-button" aria-label="Next study page" disabled={busy || savingBookmark || page>=pageCount} onclick={()=>go(page+1)}><Icon name="next"/></button>
-			</div>
-		</footer>
+
 	{:else}
 		<main class="study-main">{#if error}<p role="alert">{error}</p>{:else}<p role="status">Opening collection…</p>{/if}{#if notice}<p role="status">{notice}</p>{/if}</main>
 	{/if}
 </div>
 
 <style>
-	.study-shell { writing-mode: horizontal-tb; }
-	.study-header { display:flex; align-items:center; justify-content:space-between; gap:8px; max-width:760px; margin:auto; padding:16px; }
-	.wordmark { font:500 1.35rem/1.2 var(--serif); }
-	.study-main { box-sizing:border-box; max-width:760px; margin:auto; padding:12px clamp(12px,4vw,24px) max(100px,calc(100dvh - 100px)); }
-	h1 { margin:0 0 8px; overflow-wrap:anywhere; }
-	.intro { margin:0 0 20px; font-size:14px; line-height:1.5; }
-	.modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; background:var(--track); padding:3px; border-radius:8px; }
-	.modes :is(a,span) { box-sizing:border-box; display:grid; place-items:center; min-height:44px; border-radius:6px; text-decoration:none; color:var(--link); font-size:13px; }
+	.study-shell { writing-mode:horizontal-tb; --top-clearance:56px; --bottom-space:calc(136px + env(safe-area-inset-bottom)); }
+	.study-main { box-sizing:border-box; max-width:min(100%,var(--reader-width)); margin:auto; padding:calc(var(--top-clearance) + 12px) clamp(12px,4vw,24px) max(var(--bottom-space),calc(100dvh - 68px - 120px)); }
+	.study-controls-shell { position:fixed; z-index:1; inset:auto 0 0; pointer-events:none; font-size:14px; }
+	.study-controls-shell :is(button,a) { transition:none; }
+	.study-actions { display:flex; align-items:center; gap:8px; justify-content:space-between; padding:12px 24px max(16px,env(safe-area-inset-bottom)); }
+	.study-actions > :is(a,button,.header-actions) { pointer-events:auto; }
+	.study-actions > button:last-child { margin-inline-start:auto; }
+	.study-actions :is(a,button) { min-width:44px; min-height:44px; color:var(--link); border-radius:8px; }
+	.study-home { min-width:112px !important; flex:none; font-size:13px; }
+	.header-actions { display:flex; gap:8px; margin-inline-start:auto; }
+	.header-actions button[aria-pressed=true] { color:var(--link); background:var(--selected); }
+	.expanded .study-actions { position:relative; min-height:56px; box-sizing:border-box; padding:6px 24px; border-top:1px solid var(--border); background:var(--surface); pointer-events:auto; justify-content:start; }
+	.expanded .study-actions > button:last-child { margin-inline-start:0; }
+	.study-actions h1 { position:absolute; left:50%; transform:translateX(-50%); width:min(56%,calc(100% - 520px)); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center; font:500 1.125rem/1.25 var(--serif); margin:0; }
+	footer { position:relative; pointer-events:auto; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; box-sizing:border-box; min-height:64px; padding:10px 16px max(10px,env(safe-area-inset-bottom)); border-top:1px solid var(--border); background:var(--surface); }
+	.modes { display:flex; gap:3px; background:var(--track); padding:3px; border-radius:8px; width:min(312px,100%); box-sizing:border-box; }
+	.modes > :is(a,span) { box-sizing:border-box; display:flex; flex:1 1 0; align-items:center; justify-content:center; min-width:0; min-height:34px; padding:5px 4px; border-radius:6px; text-decoration:none; white-space:nowrap; color:var(--link); font:500 13px/1.2 system-ui,sans-serif; }
+	.modes > :is(a,span)::before { content:attr(data-label); pointer-events:none; }
 	.modes a[aria-current] { background:var(--link); color:var(--on-accent); }
-	.modes span { opacity:.55; }
-	.study-options { display:grid; gap:12px; padding:16px 0 20px; }
-	fieldset { display:flex; flex-wrap:wrap; gap:8px 16px; border:0; padding:0; margin:0; min-width:0; }
+	.modes span { opacity:.55; white-space:normal; font-size:11px; }
+	.pager { display:flex; align-items:center; justify-content:center; gap:6px; }
+	.pager button { min-height:40px; white-space:nowrap; }
+	.pager button.icon-button { min-width:36px; }
+	.page-readout { display:grid; justify-self:end; gap:8px; margin:0; width:min(198px,100%); font-size:12px; font-variant-numeric:tabular-nums; }
+	.page-readout progress { width:100%; height:4px; }
+	.page-jump { position:absolute; bottom:calc(100% + 64px); left:50%; transform:translateX(-50%); width:min(300px,calc(100vw - 32px)); box-sizing:border-box; display:grid; gap:8px; }
+	.page-jump div { display:flex; flex-wrap:wrap; gap:6px; }
+	.page-jump input { width:5rem; }
+	.study-panel { position:fixed; z-index:3; top:var(--top-clearance); bottom:var(--bottom-space); right:0; width:min(360px,100%); display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--border); box-sizing:border-box; box-shadow:0 4px 24px rgba(0,0,0,.08); }
+	.panel-body { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:16px; padding:20px; }
+	.panel-body h2 { margin:0; }
+	.panel-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 16px; border-top:1px solid var(--border); }
+	.panel-footer button { min-width:44px; min-height:44px; }
+	fieldset { display:grid; gap:8px; border:0; padding:0; margin:0; min-width:0; }
 	legend { font-weight:600; font-size:13px; margin-bottom:6px; }
-	fieldset label,.saved-filter { display:flex; align-items:center; gap:5px; font-size:14px; min-height:36px; }
+	fieldset label { display:flex; align-items:center; gap:8px; font-size:14px; min-height:36px; }
 	input[type=checkbox] { width:18px; height:18px; }
-	.search { display:flex; flex-wrap:wrap; gap:8px; }
-	.search input { flex:1; min-width:140px; }
-	.search button { white-space:nowrap; }
+	.search { display:grid; gap:8px; }
+	.search input { min-width:0; width:100%; box-sizing:border-box; }
+	.search-actions { display:flex; flex-wrap:wrap; gap:8px; }
 	.missing { font-size:13px; margin:0; }
 	.study-list { display:grid; gap:12px; }
-	article { box-sizing:border-box; min-width:0; border:1px solid var(--border); border-radius:12px; background:var(--surface); padding:16px; scroll-margin-top:16px; overflow-wrap:anywhere; }
+	article { box-sizing:border-box; min-width:0; border:1px solid var(--border); border-radius:12px; background:var(--surface); padding:16px; scroll-margin-top:68px; overflow-wrap:anywhere; }
 	.card-top { display:flex; align-items:center; justify-content:space-between; }
+	.entry-number { color:var(--muted); font-variant-numeric:tabular-nums; }
+	.focusMode .card-top { visibility:hidden; }
 	.bookmark { min-width:44px; min-height:44px; border-color:transparent; }
 	.bookmark[aria-pressed=true] { color:var(--link); background:var(--selected); }
 	.reading { font:400 14px/1.6 var(--reader-font); color:var(--muted); margin:0; }
 	.word { margin:0 0 8px; font:var(--reader-font-weight) max(24px,var(--reader-font-size))/1.4 var(--reader-font); }
 	.meaning { color:var(--text); font-size:15px; line-height:1.6; white-space:pre-wrap; margin:8px 0 0; }
+	.meaning-toggle { display:flex; justify-content:start; gap:4px; min-height:36px; margin:3px 0 0; padding:4px 0; color:var(--link); font-size:13px; }
+	.meaning-toggle[aria-expanded=true] :global(svg) { transform:rotate(180deg); }
 	.example { border-top:1px solid var(--border); margin:14px 0 0; padding-top:12px; font:var(--reader-font-weight) var(--reader-font-size)/var(--reader-line-height) var(--reader-font); white-space:pre-wrap; }
 	mark { color:var(--text); background:var(--search-match-background); }
-	.study-footer { position:fixed; z-index:1; inset:auto 0 0; background:var(--surface); border-top:1px solid var(--border); padding:8px 16px max(8px,env(safe-area-inset-bottom)); }
-	.pager { display:flex; align-items:center; justify-content:space-between; max-width:700px; margin:auto; }
-	.pager button { min-width:48px; min-height:44px; }
-	.page-readout { display:grid; text-align:center; gap:3px; font-size:14px; font-variant-numeric:tabular-nums; }
+	@media (max-width:62rem) {
+		.study-shell { --bottom-space:calc(225px + env(safe-area-inset-bottom)); }
+		footer { display:flex; flex-wrap:wrap; justify-content:space-between; }
+		.page-readout { order:1; width:100%; }
+	}
+	@media (max-width:52rem) {
+		.expanded .study-actions { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px; padding-inline:10px; }
+		.expanded .study-actions h1 { position:static; transform:none; width:100%; grid-column:1/-1; grid-row:1; font-size:1rem; }
+		.expanded .study-home { grid-row:2; min-width:44px !important; }
+		.expanded .study-home span { display:none; }
+		.header-actions { gap:4px; }
+		.modes { width:min(312px,100%); }
+		.study-panel { width:min(100%,360px); }
+	}
+	@media (pointer:coarse) { .modes > :is(a,span), .meaning-toggle, .pager button { min-height:44px; } }
 </style>

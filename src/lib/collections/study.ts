@@ -96,3 +96,27 @@ export function saveStudyPosition(db: CollectionsDatabase, id: string, index: nu
 		}
 	});
 }
+
+
+/** Show at most three clearly separated senses. Commas often separate
+ * synonyms inside one gloss, so do not interpret them as sense boundaries.
+ * Long unstructured glosses also get a bounded preview. */
+export function meaningPreview(meaning: string) {
+	const text = meaning.trim();
+	const numbered = [...text.matchAll(/(?:^|\s)(?:\d{1,3}[.)]|\(\d{1,3}\))\s+/g)];
+	let cut = text.length;
+	if (numbered.length >= 2 && numbered[0].index === 0) {
+		if (numbered.length > 3) cut = numbered[3].index!;
+	} else {
+		const breaks = [...text.matchAll(/(?:\r\n|\r|\n|;)\s*/g)].filter(hit => hit.index! + hit[0].length < text.length);
+		if (breaks.length >= 3) cut = breaks[2].index!;
+	}
+	let preview = text.slice(0,cut).trimEnd();
+	const chars = Array.from(preview);
+	if (chars.length > 180) {
+		preview = chars.slice(0,180).join('');
+		const boundary = preview.lastIndexOf(' ');
+		if (boundary >= 130) preview = preview.slice(0,boundary);
+	}
+	return { text: preview, expandable: preview.length < text.length };
+}
