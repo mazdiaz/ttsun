@@ -10,7 +10,7 @@
 | 6 Development | Implemented through Phase 6.8 and verified locally |
 | 7 Real Migaku compatibility testing | Project owner confirmed Full Power on the updated reader in Brave |
 | 8 Deployment | Cloudflare HTTPS preview is live. The owner confirmed hosted Migaku Full Power in Brave. Disposable card saving, live Chrome verification and production approval are pending. |
-| 9 UI/UX refinement | Quiet Editorial working direction approved (D21); bookshelf direction approved (D22); reader working direction recorded (D23); quick settings direction recorded (D24); global settings concept under review; no redesign implementation yet. Phase 8 release gates remain in effect. |
+| 9 UI/UX refinement | Quiet Editorial working direction approved (D21); bookshelf direction approved (D22); reader working direction recorded (D23); quick settings direction recorded (D24); global settings direction recorded (D25); responsive and interaction polish under review; no redesign implementation yet. Phase 8 release gates remain in effect. |
 
 ## Development sequence (proposed)
 1. Early technical proof of concept: local import + plain HTML reader + real Migaku parsing and navigation. Use findings to refine architecture before heavy UI development.
