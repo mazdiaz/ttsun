@@ -4,7 +4,7 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import { openCollections, storageError, BLOCKED_STORAGE, CLOSED_STORAGE, type Collection, type CollectionsDatabase } from '$lib/collections/database';
 	import { openReaderSource, type ReaderSource } from '$lib/collections/reader-source';
-	import { readStudyEntries, searchStudy, saveStudyPosition, sentenceParts, meaningPreview, studyColumns, STUDY_PAGE_SIZE, type StudyEntry } from '$lib/collections/study';
+	import { readStudyEntries, searchStudy, saveStudyPosition, sentenceParts, meaningPreview, studyColumns, STUDY_PAGE_SIZE, readOccurrenceCounts, orderStudyIndices, shuffledRanks, STUDY_ORDERS, MINIMUM_OCCURRENCES, type StudyOrder, type StudyEntry } from '$lib/collections/study';
 
 	const VISIBILITY_KEY = 'ttsun:study-visibility-v1';
 	let collection = $state.raw<Collection | undefined>(undefined);
@@ -39,6 +39,14 @@
 	let showReading = $state(true);
 	let showMeaning = $state(true);
 	let showSentence = $state(true);
+	let showOccurrences = $state(true);
+	let order = $state<StudyOrder>('original');
+	let minimum = $state(0);
+	let draftOrder = $state<StudyOrder>('original');
+	let draftMinimum = $state(0);
+	let counts: Map<number, number> | undefined;
+	let ranks: Uint32Array | undefined;
+	let indexing = $state(false);
 	let visibleIndex = $state(0);
 	let normalIndex = 0;
 	let savedIndex = -1;
@@ -48,7 +56,7 @@
 	let active = true;
 	let region: HTMLElement;
 	let columns = $derived(collection ? studyColumns(collection.headers) : undefined);
-	let filtered = $derived(matches !== undefined || onlySaved);
+	let filtered = $derived(matches !== undefined || onlySaved || order !== 'original' || minimum > 0);
 
 	function toggleMeaning(index: number) {
 		const next = new Set(expandedMeanings);
@@ -60,6 +68,7 @@
 		if (panel === kind) { closePanel(); return; }
 		panelOpener = opener;
 		panel = kind;
+		if (kind === 'settings') { draftOrder = order; draftMinimum = minimum; }
 		await tick();
 		if (kind === 'search') searchInput?.focus({preventScroll:true});
 		else settingsPanel?.querySelector<HTMLElement>('input:not(:disabled), button')?.focus({preventScroll:true});
@@ -110,7 +119,7 @@
 		} catch { notice = 'Study progress could not be saved. Try again.'; }
 	}
 	function visibility() {
-		try { localStorage.setItem(VISIBILITY_KEY,JSON.stringify({reading:showReading,meaning:showMeaning,sentence:showSentence})); }
+		try { localStorage.setItem(VISIBILITY_KEY,JSON.stringify({reading:showReading,meaning:showMeaning,sentence:showSentence,occurrences:showOccurrences})); }
 		catch { notice = 'Field visibility could not be saved.'; }
 	}
 	function readVisibility() {
@@ -119,11 +128,41 @@
 			showReading = saved?.reading !== false;
 			showMeaning = saved?.meaning !== false;
 			showSentence = saved?.sentence !== false;
+			showOccurrences = saved?.occurrences !== false;
 		} catch { /* Keep defaults. */ }
 	}
 	function rebuildList() {
 		const all = matches ?? Array.from({length:collection?.counts.vocabulary ?? 0},(_,i)=>i);
-		list = onlySaved ? all.filter(index=>bookmarks.has(index)) : all;
+		const selected = onlySaved ? all.filter(index=>bookmarks.has(index)) : all;
+		list = orderStudyIndices(selected,order,minimum,counts,ranks);
+	}
+	async function applyOrder() {
+		if (!ready || busy || savingBookmark || !database || !collection) return;
+		const nextOrder = draftOrder, nextMinimum = draftMinimum;
+		if (nextOrder === order && nextMinimum === minimum) return;
+		if (columns?.occurrences === -1 && (nextOrder === 'most' || nextOrder === 'least' || nextMinimum > 0)) return;
+		leave();
+		const job = ++generation;
+		busy = true; error = '';
+		try {
+			if (!counts && (nextOrder === 'most' || nextOrder === 'least' || nextMinimum > 0)) {
+				indexing = true;
+				const found = await readOccurrenceCounts(database,collection,()=>!active || generation !== job);
+				if (!found || !active || generation !== job) return;
+				counts = found;
+			}
+			if (nextOrder === 'shuffle' && !ranks) ranks = shuffledRanks(collection.counts.vocabulary);
+			order = nextOrder; minimum = nextMinimum;
+			rebuildList();
+			indexing = false;
+			await loadPage(filtered ? 1 : Math.floor(normalIndex/STUDY_PAGE_SIZE)+1,filtered ? undefined : normalIndex);
+			if (!error) closePanel();
+		} catch (cause) {
+			if (active && generation === job) error = storageError(cause,'Could not load word occurrences. Try again.');
+		} finally {
+			if (active) indexing = false;
+			if (active && generation === job) busy = false;
+		}
 	}
 	function capture() {
 		if (!ready || busy || !cards.length) return;
@@ -202,7 +241,7 @@
 		if (busy || savingBookmark) return;
 		query = ''; submittedQuery = ''; matches = undefined;
 		rebuildList();
-		await loadPage(onlySaved ? 1 : Math.floor(normalIndex/STUDY_PAGE_SIZE)+1,onlySaved ? undefined : normalIndex);
+		await loadPage(filtered ? 1 : Math.floor(normalIndex/STUDY_PAGE_SIZE)+1,filtered ? undefined : normalIndex);
 		closePanel();
 	}
 	async function filterSaved(checked: boolean) {
@@ -298,7 +337,7 @@
 					<button type="button" class="icon-button" aria-label="Refresh page" title="Refresh page for fresh Migaku analysis" disabled={busy || savingBookmark} onclick={refresh}><Icon name="refresh" size={17}/></button>
 				</nav>
 				<div class="page-readout muted">
-					<span>{filtered ? list.length+' matching entries' : (visibleIndex+1)+' of '+collection.counts.vocabulary}</span>
+					<span>{filtered ? (list.length ? (list.indexOf(visibleIndex)+1)+' of '+list.length : '0 matching entries') : (visibleIndex+1)+' of '+collection.counts.vocabulary}</span>
 					{#if !filtered}<progress value={visibleIndex+1} max={collection.counts.vocabulary} aria-label="Study position"></progress>{/if}
 				</div>
 				<form id="study-jump" class="notice page-jump" aria-label="Jump to page" hidden={!jumpOpen} onsubmit={event=>{
@@ -320,7 +359,25 @@
 					<label><input type="checkbox" bind:checked={showReading} onchange={visibility} disabled={columns?.reading === -1}/> Reading</label>
 					<label><input type="checkbox" bind:checked={showMeaning} onchange={visibility} disabled={columns?.meaning === -1}/> Meaning</label>
 					<label><input type="checkbox" bind:checked={showSentence} onchange={visibility} disabled={columns?.sentence === -1}/> Sentence</label>
+					<label><input type="checkbox" bind:checked={showOccurrences} onchange={visibility} disabled={columns?.occurrences === -1}/> Occurrences</label>
 				</fieldset>
+				<form class="order-settings" onsubmit={event=>{event.preventDefault();void applyOrder();}}>
+					<label for="study-order">Study order</label>
+					<select id="study-order" bind:value={draftOrder} disabled={busy || savingBookmark}>
+						{#each STUDY_ORDERS as option}
+							<option value={option.value} disabled={columns?.occurrences === -1 && (option.value === 'most' || option.value === 'least')}>{option.label}</option>
+						{/each}
+					</select>
+					<label for="minimum-occurrences">Minimum occurrences</label>
+					<select id="minimum-occurrences" bind:value={draftMinimum} disabled={busy || savingBookmark || columns?.occurrences === -1}>
+						{#each MINIMUM_OCCURRENCES as count}<option value={count}>{count === 0 ? 'All words' : count+' or more'}</option>{/each}
+					</select>
+					{#if columns?.occurrences === -1}<p class="muted missing">This CSV has no occurrence count column.</p>{/if}
+					<button type="submit" class="primary" disabled={busy || savingBookmark || (order === draftOrder && minimum === draftMinimum)}>Apply study order</button>
+					<p class="muted missing">Sorting and filters last for this Study visit. Your original reading position is preserved.</p>
+					{#if indexing}<p role="status">Reading word occurrences…</p>{/if}
+					{#if error}<p role="alert">{error}</p>{/if}
+				</form>
 				{#if columns?.meaning === -1}<p class="muted missing">This CSV has no recognized meaning column.</p>{/if}
 				<a class="control quiet" href="{base}/settings/" data-sveltekit-reload onclick={leave}>Appearance settings</a>
 			</div>
@@ -342,8 +399,9 @@
 		</aside>
 		<main class="study-main" bind:this={region}>
 			{#if submittedQuery}<p class="muted">Search: {submittedQuery}</p>{/if}
+			{#if order !== 'original' || minimum > 0}<p class="study-order-summary muted">{STUDY_ORDERS.find(option=>option.value===order)?.label}{minimum > 0 ? ' · '+minimum+' or more occurrences' : ''}</p>{/if}
 			{#if busy}<p role="status">Loading study entries…</p>{/if}
-			{#if error}<p role="alert">{error}</p>{/if}
+			{#if error && !panel}<p role="alert">{error}</p>{/if}
 			{#if notice}<p role="status" class="notice">{notice}</p>{/if}
 			{#if !busy && !cards.length && !error}<p role="status">No matching entries.</p>{/if}
 			<div class="study-list" aria-label="Study entries" aria-busy={busy}>
@@ -355,6 +413,7 @@
 						</div>
 						{#if showReading && entry.reading}<p class="reading" lang="ja">{entry.reading}</p>{/if}
 						<h2 class="word" lang="ja">{entry.word}</h2>
+						{#if showOccurrences && entry.occurrences !== undefined}<p class="occurrences muted">Occurs {entry.occurrences.toLocaleString()} {entry.occurrences === 1 ? 'time' : 'times'} in this title</p>{/if}
 						{#if showMeaning && entry.meaning}
 							{@const preview = meaningPreview(entry.meaning)}
 							{@const expanded = expandedMeanings.has(entry.index)}
@@ -412,6 +471,11 @@
 	legend { font-weight:600; font-size:13px; margin-bottom:6px; }
 	fieldset label { display:flex; align-items:center; gap:8px; font-size:14px; min-height:36px; }
 	input[type=checkbox] { width:18px; height:18px; }
+	.order-settings { display:grid; gap:8px; border-top:1px solid var(--border); padding-top:16px; }
+	.order-settings select { width:100%; min-width:0; }
+	.order-settings label { font-weight:500; font-size:13px; }
+	.study-order-summary { font-size:13px; margin:0 0 12px; }
+	.occurrences { margin:4px 0 8px; font-size:13px; font-variant-numeric:tabular-nums; }
 	.search { display:grid; gap:8px; }
 	.search input { min-width:0; width:100%; box-sizing:border-box; }
 	.search-actions { display:flex; flex-wrap:wrap; gap:8px; }
