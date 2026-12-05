@@ -31,6 +31,15 @@
 		input.focus();
 		input.select();
 	}
+	// Chromium's search input consumes Escape to clear its value instead of
+	// issuing the dialog's native cancel event. Close on the first Escape,
+	// except when Japanese IME composition or a committed jump is active.
+	function handleSearchKey(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (!jumping) dialog.close();
+	}
 	function closed() {
 		generation++;
 		busy = false;
@@ -78,7 +87,7 @@
 	<form onsubmit={event => { event.preventDefault(); void submit(); }}>
 		<label for="collection-query">Find a word or sentence</label>
 		<div class="query-row">
-			<input id="collection-query" bind:this={input} type="search" bind:value={query} oninput={invalidate} maxlength="256" placeholder="Search Japanese text…" disabled={jumping} />
+			<input id="collection-query" bind:this={input} type="search" bind:value={query} oninput={invalidate} onkeydown={handleSearchKey} maxlength="256" placeholder="Search Japanese text…" disabled={jumping} />
 			<button type="submit" class="primary" disabled={!query.trim() || busy || jumping}>Search</button>
 		</div>
 		<label for="search-scope">Search in</label>

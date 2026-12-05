@@ -41,7 +41,7 @@ test('collection search finds entries across batches and jumps in place or acros
 	await expect.poll(async()=>Math.round((await page.locator('#vocabulary-401').boundingBox())?.y??-1)).toBe(68);
 });
 
-test('search handles empty results, bounded results and Escape without changing reading position', async ({page}) => {
+test('search handles empty results and Escape without changing reading position', async ({page}) => {
 	await page.goto('/reader/?mode=sentence&page=1');
 	await expect(page.locator('#sentence-0')).toBeVisible();
 	const opener = page.getByRole('button',{name:'Search collection',exact:true});
@@ -53,6 +53,12 @@ test('search handles empty results, bounded results and Escape without changing 
 	await expect(dialog.getByRole('status')).toHaveText('No matches found.');
 	await query.press('ArrowRight');
 	await expect(page).toHaveURL(/page=1/);
+	await query.press('Escape');
+	await expect(dialog).toBeHidden();
+	await expect(opener).toBeFocused();
+	await opener.click();
+	await expect(query).toHaveValue('unmatchable-example-987654');
+	await query.fill('');
 	await query.press('Escape');
 	await expect(dialog).toBeHidden();
 	await expect(opener).toBeFocused();
