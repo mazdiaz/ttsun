@@ -1,4 +1,4 @@
-import { finishTransaction, openCollections, type OpenCallbacks } from './database';
+import { finishTransaction, openCollections, MAX_BOOKMARKS, type Bookmark, type OpenCallbacks } from './database';
 import { openPrototypeDatabase, readBatch as readPrototypeBatch } from '$lib/prototype/database';
 import { BATCH_SIZE, PAGE_COUNT, type Mode } from '$lib/prototype/fixtures';
 
@@ -10,6 +10,9 @@ export interface ReaderSource {
 	readPosition(mode: Mode): Promise<number | undefined>;
 	savePosition(mode: Mode, index: number, activityAt: number): Promise<unknown>;
 	markOpened?(openedAt: number, selectedMode?: Mode): Promise<void>;
+	initialBookmarks?: Bookmark[];
+	readBookmarks?(): Promise<Bookmark[]>;
+	setBookmark?(mode: Mode, index: number, saved: boolean): Promise<Bookmark[]>;
 	close(): void;
 }
 
@@ -38,6 +41,31 @@ export async function openReaderSource(collectionId: string | null, callbacks: O
 			counts: collection.counts,
 			title: collection.title,
 			lastMode: collection.lastMode,
+			initialBookmarks: collection.bookmarks ?? [],
+			async readBookmarks() {
+				const current = await database.get('collections', collectionId);
+				if (!current) throw new Error('Collection not found');
+				return current.bookmarks ?? [];
+			},
+			setBookmark(mode, index, saved) {
+				const tx = database.transaction(['collections', 'sentences', 'vocabulary'], 'readwrite');
+				return finishTransaction(tx, async () => {
+					const store = tx.objectStore('collections');
+					const current = await store.get(collectionId);
+					if (!current || !Number.isInteger(index) || index < 0 || index >= current.counts[mode]) throw new Error('Entry not found');
+					const existing = current.bookmarks ?? [];
+					const found = existing.some(item => item.mode === mode && item.index === index);
+					if (saved === found) return existing;
+					if (saved) {
+						if (existing.length >= MAX_BOOKMARKS) throw new Error('This collection has reached the 1,000 bookmark limit.');
+						const entry = await tx.objectStore(mode === 'sentence' ? 'sentences' : 'vocabulary').get([collectionId, index]);
+						if (!entry) throw new Error('Entry not found');
+						current.bookmarks = [...existing, { mode, index, createdAt: Date.now() }];
+					} else current.bookmarks = existing.filter(item => item.mode !== mode || item.index !== index);
+					await store.put(current);
+					return current.bookmarks;
+				});
+			},
 			readBatch(mode, start, end) {
 				const range = IDBKeyRange.bound([collectionId, start], [collectionId, end], false, true);
 				return database.getAll(mode === 'sentence' ? 'sentences' : 'vocabulary', range);

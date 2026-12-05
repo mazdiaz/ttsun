@@ -1,5 +1,5 @@
 import { unwrap } from 'idb';
-import { finishTransaction, openCollections, type Collection, type CollectionsDatabase } from './database';
+import { finishTransaction, openCollections, MAX_BOOKMARKS, type Collection, type CollectionsDatabase } from './database';
 import { readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS } from './library';
 import { readReaderPreferences, saveReaderPreferences, THEMES, JAPANESE_FONTS, FONT_SIZES, FONT_WEIGHTS, LINE_HEIGHTS, ENTRY_SPACINGS, READER_WIDTHS, BATCH_OPTIONS, type ReaderPreferences } from '$lib/reader/preferences';
 import type { DerivedEntry } from '$lib/importing/csv';
@@ -97,6 +97,16 @@ export async function readBackup(file: File): Promise<Backup> {
 			(c.lastOpenedAt === undefined || timestamp(c.lastOpenedAt)) &&
 			(c.lastActivityAt === undefined || timestamp(c.lastActivityAt)) &&
 			(c.coverRevision === undefined || integer(c.coverRevision)) && (c.hasCover === undefined || c.hasCover === true));
+		if (c.bookmarks !== undefined) {
+			requireValid(Array.isArray(c.bookmarks) && c.bookmarks.length <= MAX_BOOKMARKS, 'Invalid collection bookmarks.');
+			const keys = new Set<string>();
+			for (const mark of c.bookmarks) {
+				requireValid(object(mark) && mode(mark.mode) && integer(mark.index) && mark.index < c.counts[mark.mode] && timestamp(mark.createdAt), 'Invalid bookmark entry.');
+				const key = JSON.stringify([mark.mode, mark.index]);
+				requireValid(!keys.has(key), 'Duplicate bookmark entry.');
+				keys.add(key);
+			}
+		}
 		collections.set(c.id, c);
 	}
 	const rows = new Map<string, Map<number, Row>>();
