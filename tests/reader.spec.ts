@@ -5,7 +5,7 @@ const reader = '[data-reader-text]';
 const markupSample = '紙に「<b>星</b> & 月」と書いた。';
 
 async function openControls(page: Page) {
-	await page.getByRole('button', { name: 'Show reader controls' }).click();
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
 }
 
 const batches = [
@@ -187,7 +187,7 @@ test('appearance, scroll and menu changes preserve paragraphs and inserted nodes
 	const original = await paragraph.elementHandle();
 	const injected = await paragraph.locator('[data-test-extension]').elementHandle();
 	await paragraph.click();
-	await expect(page.getByRole('button', { name: 'Show reader controls' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeVisible();
 	const anchor = page.locator('#sentence-7');
 	await anchor.evaluate((entry) => entry.scrollIntoView({ block: 'start' }));
 	await openControls(page);

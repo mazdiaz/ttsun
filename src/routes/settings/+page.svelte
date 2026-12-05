@@ -25,6 +25,7 @@
 
 	onMount(() => {
 		reader = readReaderPreferences();
+		paintReaderAppearance(reader.appearance);
 		draftBatchSizes = { ...reader.batchSizes };
 		library = readLibraryPreferences();
 		ready = true;
@@ -116,14 +117,14 @@
 						<div class="typography-controls"><AppearanceFields section="typography" value={reader.appearance} onChange={appearanceUpdates.update} onCommit={appearanceUpdates.flush} /></div>
 						<div class="preview">
 							<h3>Live preview</h3>
-							<div class="sample" lang="ja">
+							<div class="sample" lang="ja" style:width={`${reader.appearance.width / 1600 * 100}%`}>
 								<p>朝の空気は少し冷たかった。</p>
 								<p>窓を開けると、風が入ってきた。</p>
 								<p>彼女は静かに本を閉じた。</p>
 								<p>今日は何をしようか。</p>
 								<p>遠くから鳥の声が聞こえる。</p>
 							</div>
-							<small>Preview width is limited by the available space.</small>
+							<small>Scaled width preview · {reader.appearance.width} px in the reader, limited by available screen space.</small>
 						</div>
 						</div>
 					</section>
@@ -215,7 +216,8 @@
 	.typography-controls { min-width: 0; }
 	.preview { padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0; }
 	.preview h3 { margin: 0 0 24px; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-	.sample { max-width: var(--reader-width); margin: 0.6rem auto 24px; font: var(--reader-font-weight) var(--reader-font-size) / var(--reader-line-height) var(--reader-font); overflow-wrap: anywhere; }
+	.sample { max-width: 100%; min-width: 0; box-sizing: border-box; margin: 0.6rem auto 24px; font-family: var(--reader-font); font-size: var(--reader-font-size); font-weight: var(--reader-font-weight); line-height: var(--reader-line-height); overflow-wrap: anywhere; }
+	.sample p { line-height: var(--reader-line-height); }
 	.sample p { margin: 0; }
 	.sample p + p { margin-top: var(--reader-entry-spacing); }
 	.reset { justify-content: start; margin-top: 1.25rem; }

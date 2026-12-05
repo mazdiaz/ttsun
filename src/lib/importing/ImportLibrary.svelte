@@ -33,6 +33,14 @@
 	let error = $state('');
 	let notice = $state('');
 	let storageNotice = $state('');
+	let pendingFiles: File[] = [];
+	let bulkTotal = $state(0);
+	let bulkImported = 0;
+	let bulkSkipped = 0;
+	let bulkErrors = $state<string[]>([]);
+	let bulkIndex = $state(0);
+	let activeFilename = $state('');
+	let bulkWarnings: string[] = [];
 
 	function readerUrl(collection: Collection) {
 		return `${base}/reader/?${new URLSearchParams({ id: collection.id })}`;
@@ -82,10 +90,48 @@
 		duplicate = undefined;
 	}
 
+	function advanceBulk() {
+		if (!bulkTotal) return;
+		const next = pendingFiles.shift();
+		if (next && database && available) {
+			bulkIndex++;
+			start(next);
+		} else {
+			notice = `Imported ${bulkImported} of ${bulkTotal} CSV files.` +
+				(bulkSkipped ? ` ${bulkSkipped} skipped.` : '') +
+				(bulkErrors.length ? ` ${bulkErrors.length} failed.` : '') +
+				(bulkWarnings.length ? ' ' + bulkWarnings.join(' ') : '');
+			pendingFiles = [];
+			bulkTotal = bulkIndex = 0;
+			activeFilename = '';
+		}
+	}
+
+	function beginImport(files: File[]) {
+		if (!database || job || !files.length) return;
+		bulkErrors = [];
+		bulkWarnings = [];
+		bulkImported = bulkSkipped = 0;
+		bulkTotal = files.length > 1 ? files.length : 0;
+		bulkIndex = bulkTotal ? 1 : 0;
+		pendingFiles = files.slice(1);
+		start(files[0]);
+	}
+
+	function skipDuplicate() {
+		if (!job || phase !== 'duplicate' || !bulkTotal) return;
+		finish(job);
+		bulkSkipped++;
+		advanceBulk();
+	}
+
 	function fail(current: Job, message: string) {
 		if (job !== current) return;
 		finish(current);
-		error = message;
+		if (bulkTotal) {
+			bulkErrors = [...bulkErrors, `${current.filename}: ${message}`];
+			advanceBulk();
+		} else error = message;
 	}
 
 	function showDuplicate(collection: Collection) {
@@ -119,6 +165,11 @@
 			}
 			await collectionsChanged();
 			finish(current);
+			if (bulkTotal) {
+				bulkImported++;
+				if (data.unmatchedMarkers > 0) bulkWarnings.push(`${current.filename}: ${data.unmatchedMarkers} record(s) with unmatched markers.`);
+				advanceBulk();
+			}
 		} catch (cause) {
 			fail(current, storageError(cause, 'Could not save the collection to browser storage. Try the import again.'));
 		}
@@ -148,12 +199,16 @@
 	function cancel() {
 		if (!job || phase === 'saving') return;
 		finish(job);
-		notice = 'Import cancelled.';
+		pendingFiles = [];
+		notice = bulkTotal ? `Import cancelled. ${bulkImported} collection(s) already saved.` : 'Import cancelled.';
+		bulkTotal = bulkIndex = 0;
+		activeFilename = '';
 	}
 
 	function start(file: File) {
 		if (!database || job) return;
 		const connection = database;
+		activeFilename = file.name;
 		error = '';
 		notice = '';
 		let worker: Worker;
@@ -161,6 +216,8 @@
 			worker = new Worker(new URL('./import.worker.ts', import.meta.url), { type: 'module' });
 		} catch {
 			error = 'The CSV worker could not start. Reload Ttsun and retry.';
+			pendingFiles = [];
+			bulkTotal = bulkIndex = 0;
 			return;
 		}
 		const current: Job = { filename: file.name, worker, allowCopy: false };
@@ -209,11 +266,7 @@
 		dropActive = false;
 		if (!available || phase) return;
 		const files = event.dataTransfer?.files;
-		if (files?.length === 1) start(files[0]);
-		else if (files?.length) {
-			notice = '';
-			error = 'Choose one CSV at a time.';
-		}
+		if (files?.length) beginImport(Array.from(files));
 	}
 
 	onMount(() => {
@@ -232,6 +285,8 @@
 						if (!active) return;
 						database = undefined;
 						available = false;
+						pendingFiles = [];
+						bulkTotal = bulkIndex = 0;
 						if (job) finish(job);
 						storageNotice = CLOSED_STORAGE;
 					}
@@ -248,6 +303,8 @@
 		})();
 		return () => {
 			active = false;
+			pendingFiles = [];
+			bulkTotal = bulkIndex = 0;
 			if (job) finish(job);
 			database?.close();
 			database = undefined;
@@ -275,12 +332,13 @@
 				tabindex="-1"
 				type="file"
 				accept=".csv,text/csv"
+				multiple
 				bind:this={picker}
 				disabled={!available || phase !== undefined}
 				onchange={(event) => {
-					const file = event.currentTarget.files?.[0];
+					const files = Array.from(event.currentTarget.files ?? []);
 					event.currentTarget.value = '';
-					if (file) start(file);
+					beginImport(files);
 				}}
 			/>
 		</div>
@@ -293,6 +351,7 @@
 		<h2 class="heading" id="library-heading">Your library</h2>
 		{#if available}<span>{collections.length} {collections.length === 1 ? 'collection' : 'collections'}</span>{/if}
 	</div>
+	{#if bulkTotal}<p class="muted bulk-progress">File {bulkIndex} of {bulkTotal} · {activeFilename}</p>{/if}
 	{#if phase === 'duplicate'}
 		{#if duplicate}
 			<p>This file is already in the library as <strong>{duplicate.title}</strong>.</p>
@@ -301,7 +360,7 @@
 		{/if}
 		<div class="actions">
 			{#if duplicate}
-				<a href={readerUrl(duplicate)} data-sveltekit-reload onclick={openExisting}>Open existing</a>
+				{#if bulkTotal}<button type="button" onclick={skipDuplicate}>Skip duplicate</button>{:else}<a href={readerUrl(duplicate)} data-sveltekit-reload onclick={openExisting}>Open existing</a>{/if}
 				<button type="button" onclick={() => continueImport(true)}>Import independent copy</button>
 			{:else}
 				<button type="button" onclick={() => continueImport(false)}>Continue import</button>
@@ -317,6 +376,7 @@
 		<p class="notice import-feedback" role="status">{notice}</p>
 	{/if}
 	{#if error}<p class="notice" role="alert">{error}</p>{/if}
+	{#if bulkErrors.length}<div class="notice" role="alert"><strong>Files that could not be imported</strong><ul>{#each bulkErrors as message}<li>{message}</li>{/each}</ul></div>{/if}
 	{#if storageNotice}<p role="status">{storageNotice}</p>{/if}
 
 	{#if database && available}<CollectionList {database} {collections} {lastImportedId} onChange={collectionManaged} />{/if}
@@ -324,11 +384,11 @@
 		<div class="empty-library">
 			<Brand markOnly size={40} />
 			<h3 class="section-heading">Your next reading journey</h3>
-			<p>Import a Jiten vocabulary export to start building your Japanese reading library.</p>
+			<p>Import one or more Jiten vocabulary exports to start building your Japanese reading library.</p>
 			<button class="primary" type="button" aria-label="Choose a Jiten CSV" disabled={phase !== undefined} onclick={() => picker.click()}>
 				<Icon name="plus" size={18} /> Import CSV
 			</button>
-			<small>or drop your CSV file here</small>
+			<small>or drop one or more CSV files here</small>
 		</div>
 	{:else if !available && !storageNotice}
 		<p role="status">Opening the library…</p>

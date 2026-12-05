@@ -11,7 +11,7 @@ async function importReader(page: Page, rows: number) {
 }
 
 function showControls(page: Page) {
-	return page.getByRole('button', { name: 'Show reader controls', exact: true }).click();
+	return expect(page.getByRole('button', { name: 'Hide reader controls', exact: true })).toBeEnabled();
 }
 
 async function showQuickSettings(page: Page, tab: 'Appearance' | 'Mining' = 'Appearance') {

@@ -37,7 +37,8 @@
 	{#each ranges as { key, label, options, step, display } (key)}
 		<RangeField {label} value={value[key]} min={options[0]} max={options[options.length - 1]} {step}
 			display={display(value[key])} onInput={(number) => {
-				if (options.includes(number)) onChange({ [key]: number });
+				const normalized = key === 'lineHeight' ? Math.round(number * 10) / 10 : number;
+				if (options.includes(normalized)) onChange({ [key]: normalized });
 			}} {onCommit} />
 	{/each}
 	<ChoiceGroup label="Font weight" name="fontWeight" selected={value.fontWeight} options={choices[2].options} onSelect={(option) => {

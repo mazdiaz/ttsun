@@ -32,7 +32,7 @@
 	let collectionTitle = $state('');
 	let loading = $state(true);
 	let ready = $state(false);
-	let controlsOpen = $state(false);
+	let controlsOpen = $state(true);
 	let focusMode = $state(false);
 	let settingsOpen = $state(false);
 	let jumpOpen = $state(false);
@@ -148,11 +148,19 @@
 	function toggleControls() {
 		if (settingsOpen) appearanceUpdates.flush();
 		void changeChrome(() => {
-			if (focusMode) focusMode = false;
-			else controlsOpen = !controlsOpen;
+			if (focusMode) {
+				focusMode = false;
+				controlsOpen = true;
+			} else controlsOpen = !controlsOpen;
 			settingsOpen = false;
 			jumpOpen = false;
 		});
+	}
+
+	function exitFocus() {
+		if (!focusMode) return;
+		toggleControls();
+		void tick().then(() => controlsButton?.focus({ preventScroll: true }));
 	}
 
 	function enterFocus() {
@@ -252,8 +260,13 @@
 		}
 
 		function closeControlsWithEscape(event: KeyboardEvent) {
-			if (event.key !== 'Escape' || event.defaultPrevented || !(event.target instanceof Element) ||
-				!chrome.contains(event.target)) return;
+			if (event.key !== 'Escape' || event.defaultPrevented || !(event.target instanceof Element)) return;
+			if (focusMode && (event.target === document.body || event.target === document.documentElement || chrome.contains(event.target))) {
+				if (event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]')) return;
+				exitFocus();
+				return;
+			}
+			if (!chrome.contains(event.target)) return;
 			if (settingsOpen && event.target.closest('#quick-settings')) {
 				void closeSettings();
 			} else if (jumpOpen && event.target.closest('#page-jump')) {
@@ -262,6 +275,23 @@
 				toggleControls();
 				controlsButton.focus({ preventScroll: true });
 			}
+		}
+
+		function navigateWithArrows(event: KeyboardEvent) {
+			if (!ready || navigating || settingsOpen || jumpOpen || event.defaultPrevented || event.isComposing ||
+				event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+				(event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+			const target = event.composedPath()[0];
+			if (!(target instanceof Element)) return;
+			// Never capture arrows from form controls, popups, extension UI or selected text.
+			if (target !== document.body && target !== document.documentElement &&
+				!textRegion.contains(target) && target !== controlsButton) return;
+			if (target.closest('input, textarea, select, a, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="listbox"], [role="menu"]')) return;
+			if (document.querySelector('dialog[open]') || document.getSelection()?.toString()) return;
+			const destination = page + (event.key === 'ArrowRight' ? 1 : -1);
+			if (destination < 1 || destination > pageCount) return;
+			event.preventDefault();
+			void navigateTo(readerUrl(mode, destination));
 		}
 
 		async function load() {
@@ -352,6 +382,7 @@
 		window.addEventListener('scroll', onScroll, { passive: true });
 		window.addEventListener('resize', onResize);
 		window.addEventListener('keydown', closeControlsWithEscape);
+		window.addEventListener('keydown', navigateWithArrows);
 		window.addEventListener('pageshow', onPageShow);
 		window.addEventListener('pagehide', appearanceUpdates.flush);
 		document.addEventListener('visibilitychange', onVisibilityChange);
@@ -365,6 +396,7 @@
 			window.removeEventListener('scroll', onScroll);
 			window.removeEventListener('resize', onResize);
 			window.removeEventListener('keydown', closeControlsWithEscape);
+			window.removeEventListener('keydown', navigateWithArrows);
 			window.removeEventListener('pageshow', onPageShow);
 			window.removeEventListener('pagehide', appearanceUpdates.flush);
 			document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -409,15 +441,15 @@
 	<footer id="reader-controls" aria-label="Reader controls" hidden={!controlsOpen} data-reader-controls>
 		<nav class="mode-navigation" aria-label="Reader mode" data-sveltekit-reload>
 			{#if mode === 'sentence'}
-				<span class="control" aria-current="true">Sentences</span>
-				<a class="control quiet" href={readerUrl('vocabulary')} onclick={navigate}>Vocabulary</a>
+				<span class="mode-option is-current" aria-current="true">Sentences</span>
+				<a class="mode-option" href={readerUrl('vocabulary')} onclick={navigate}>Vocabulary</a>
 			{:else}
 				{#if counts.sentence > 0}
-					<a class="control quiet" href={readerUrl('sentence')} onclick={navigate}>Sentences</a>
+					<a class="mode-option" href={readerUrl('sentence')} onclick={navigate}>Sentences</a>
 				{:else}
-					<span class="muted unavailable">Sentences unavailable</span>
+					<span class="mode-option unavailable" aria-disabled="true">Sentences unavailable</span>
 				{/if}
-				<span class="control" aria-current="true">Vocabulary</span>
+				<span class="mode-option is-current" aria-current="true">Vocabulary</span>
 			{/if}
 		</nav>
 		<p class="saved-position muted" aria-label="Reading position">
@@ -426,7 +458,7 @@
 		</p>
 		<nav class="batch-navigation" aria-label="Batch navigation" data-sveltekit-reload>
 			{#if page > 1}
-				<a class="control icon-button" aria-label="Previous" title="Previous" href={readerUrl(mode, page - 1)} onclick={navigate}>
+				<a class="control icon-button" aria-label="Previous" title="Previous (←)" href={readerUrl(mode, page - 1)} onclick={navigate}>
 					<Icon name="previous" size={17} />
 				</a>
 			{/if}
@@ -438,7 +470,7 @@
 				<span>Page {page} of {pageCount}</span>
 			{/if}
 			{#if page < pageCount}
-				<a class="control icon-button" aria-label="Next" title="Next" href={readerUrl(mode, page + 1)} onclick={navigate}>
+				<a class="control icon-button" aria-label="Next" title="Next (→)" href={readerUrl(mode, page + 1)} onclick={navigate}>
 					<Icon name="next" size={17} />
 				</a>
 			{/if}
@@ -503,13 +535,15 @@
 	.reader-actions .reader-home { min-width: 112px; flex: none; font-size: 13px; }
 	.header-actions { display: flex; gap: 8px; }
 	.expanded .reader-actions {
-		display: grid; grid-template-columns: minmax(112px, 1fr) minmax(0, 2fr) auto auto;
+		position: relative; display: flex; justify-content: flex-start;
 		min-height: 56px; box-sizing: border-box; padding: 6px 24px;
 		border-block-start: 1px solid var(--border); background: var(--surface); pointer-events: auto;
 	}
-	.expanded .reader-home { justify-self: start; }
+	.expanded .reader-home { flex: none; }
+	.expanded .header-actions { margin-inline-start: auto; }
+	.expanded .reader-actions > button:last-child { margin-inline-start: 0; }
 	.reader-actions h1 {
-		min-width: 0; margin: 0; text-align: center;
+		position: absolute; inset-inline-start: 50%; transform: translateX(-50%); width: min(56%, calc(100% - 360px)); min-width: 0; margin: 0; text-align: center;
 		overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 		font: 500 1.125rem / 1.25 var(--serif);
 	}
@@ -520,11 +554,12 @@
 		padding: 10px var(--gutter) max(10px, env(safe-area-inset-bottom));
 		border-block-start: 1px solid var(--border); background: var(--surface); font-size: 0.8125rem;
 	}
-	.mode-navigation, .batch-navigation { display: flex; align-items: center; gap: 8px; }
-	.mode-navigation { justify-self: start; gap: 2px; padding: 3px; border-radius: 8px; background: var(--track); }
-	.mode-navigation .control { min-height: 34px; border: 0; flex: 1; font-weight: 500; white-space: nowrap; color: var(--link); }
-	.mode-navigation span[aria-current] { background: var(--link); color: var(--on-accent); cursor: default; }
-	.mode-navigation .unavailable { max-width: 9ch; padding-inline: 4px; }
+	.batch-navigation { display: flex; align-items: center; gap: 8px; }
+	.mode-navigation { grid-column: 1; grid-row: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-self: start; align-items: stretch; gap: 3px; box-sizing: border-box; width: min(226px, 100%); padding: 3px; border-radius: 8px; background: var(--track); }
+	.mode-navigation .mode-option { box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 34px; padding: 5px 7px; border: 0; border-radius: 6px; font: 500 13px/1.2 system-ui, sans-serif; text-align: center; white-space: nowrap; text-decoration: none; color: var(--link); background: transparent; }
+	.mode-navigation a.mode-option:hover { background: var(--hover); }
+	.mode-navigation .is-current { background: var(--link); color: var(--on-accent); cursor: default; }
+	.mode-navigation .unavailable { white-space: normal; font-size: 11px; color: var(--muted); }
 	.batch-navigation { grid-column: 2; grid-row: 1; justify-content: center; }
 	.batch-navigation :is(button, a) { min-height: 40px; white-space: nowrap; }
 	.saved-position { grid-column: 3; grid-row: 1; justify-self: end; display: grid; gap: 8px; margin: 0; width: min(198px, 100%); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -540,6 +575,7 @@
 	}
 	@media (min-width: 56rem) and (max-width: 80rem) {
 		.docked footer { display: flex; flex-wrap: wrap; justify-content: space-between; }
+		.docked .mode-navigation { flex-shrink: 0; }
 		.docked .saved-position { order: 1; width: 100%; }
 		.docked:has(.reader-controls-shell.expanded) { --reader-bottom-space: 180px; }
 	}
@@ -547,8 +583,8 @@
 		.docked .reader-controls-shell { visibility: hidden; }
 	}
 	@media (max-width: 52rem) {
-		.expanded .reader-actions { grid-template-columns: minmax(0, 1fr) auto auto; padding-inline: 16px; gap: 4px; }
-		.expanded .reader-actions h1 { grid-column: 1 / -1; grid-row: 1; text-align: start; font-size: 1rem; }
+		 .expanded .reader-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; padding-inline: 16px; gap: 4px; }
+		.expanded .reader-actions h1 { position: static; transform: none; width: 100%; grid-column: 1 / -1; grid-row: 1; text-align: center; font-size: 1rem; }
 		.expanded .reader-home { grid-row: 2; }
 		.header-actions { gap: 4px; }
 		.reader-actions { padding-inline: 16px; }
@@ -559,7 +595,8 @@
 	@media (max-width: 25rem) {
 		footer { gap: 6px; }
 		.batch-navigation { gap: 4px; }
-		.mode-navigation .control { font-size: 12px; padding-inline: 6px; min-height: 38px; }
+		.mode-navigation { width: min(226px, 100%); flex-shrink: 0; }
+		.mode-navigation .mode-option { font-size: 12px; padding-inline: 6px; min-height: 38px; }
 		.page-jump { inset-block-end: calc(100% + 88px); }
 	}
 </style>
