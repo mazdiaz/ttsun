@@ -29,6 +29,8 @@
 	--reader-font: 'Yu Gothic', Meiryo, 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif;
 	--reader-bar-height: 56px;
 	--reader-anchor-gap: 12px;
+	--search-match-background: light-dark(#f6dc8d, #715823);
+	--search-match-underline: light-dark(#986211, #f0cc78);
 	font-family: system-ui, sans-serif;
 }
 
@@ -173,6 +175,34 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 .reader-text > p {
 	margin: 0 0 var(--reader-entry-spacing);
 	scroll-margin-top: calc(var(--reader-bar-height) + var(--reader-anchor-gap));
+}
+
+/* Numbers and search target markers are paint-only chrome. They do not add
+ * text descendants or change the entry geometry between focus/chrome states. */
+.reader-text[data-entry-numbers] { padding-inline: 40px; }
+.reader-text[data-entry-numbers] > p { position: relative; }
+.reader-text[data-entry-numbers] > p::before {
+	content: attr(data-entry-number);
+	position: absolute;
+	inset-inline-end: calc(100% + 7px);
+	inset-block-start: 0.35em;
+	font: 500 10px/1.4 system-ui, sans-serif;
+	font-variant-numeric: tabular-nums;
+	color: var(--muted);
+	pointer-events: none;
+	user-select: none;
+}
+.reader-text[data-entry-numbers].focusMode > p::before { visibility: hidden; }
+.reader-text > p[data-search-target='true'] {
+	outline: 1px solid var(--search-match-underline);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+.reader-text[data-entry-numbers] > p[data-search-target='true']::before { color: var(--search-match-underline); font-weight: 700; }
+::highlight(ttsun-search-match) {
+	background-color: var(--search-match-background);
+	text-decoration: underline;
+	text-decoration-color: var(--search-match-underline);
 }
 
 /* Align Japanese text within Migaku tokens that reserve space for wider annotations. */

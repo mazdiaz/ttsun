@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onDestroy, tick } from 'svelte';
 	import Icon from '$lib/ui/Icon.svelte';
-	import { searchCollection, RESULT_LIMIT, type SearchResult, type SearchScope } from './search';
+	import { searchCollection, resultPreview, RESULT_LIMIT, type SearchResult, type SearchScope } from './search';
 	import type { ReaderSource } from '$lib/collections/reader-source';
 	import type { Mode } from '$lib/prototype/fixtures';
 	let { source, currentMode, onJump, onClose }: {
 		source: ReaderSource | undefined;
 		currentMode: Mode;
-		onJump: (result: SearchResult) => Promise<boolean>;
+		onJump: (result: SearchResult, query: string) => Promise<boolean>;
 		onClose: () => void;
 	} = $props();
 	let dialog: HTMLDialogElement;
@@ -70,7 +70,7 @@
 		if (jumping) return;
 		jumping = true; error = '';
 		try {
-			const ok = await onJump(result);
+			const ok = await onJump(result, query);
 			if (!active) return;
 			if (ok) dialog.close();
 			else error = 'Could not open this entry. Your previous reading position is unchanged.';
@@ -106,7 +106,7 @@
 				{#each results as result (result.mode + '-' + result.index)}
 					<button type="button" class="result" disabled={jumping} onclick={() => jump(result)}
 						aria-label={`Open ${result.mode === 'sentence' ? 'sentence' : 'vocabulary'} entry ${result.index + 1}: ${result.text}`}>
-						<span class="result-text" lang="ja" data-preview={result.text.length > 240 ? result.text.slice(0, 240) + '…' : result.text}></span>
+						<span class="result-text" lang="ja">{#each resultPreview(result.text, query) as part}<span class:match={part.match} data-preview={part.text}></span>{/each}</span>
 						<small>{result.mode === 'sentence' ? 'Sentence' : 'Vocabulary'} · Entry {result.index + 1}</small>
 					</button>
 				{/each}
@@ -125,7 +125,8 @@
 	.results { display: grid; gap: 6px; }
 	.result { display: grid; justify-items: start; text-align: start; gap: 6px; padding: 12px; min-width: 0; white-space: normal; }
 	.result-text { font-family: var(--reader-font); font-size: 16px; overflow-wrap: anywhere; }
-	.result-text::before { content: attr(data-preview); }
+	.result-text > span::before { content: attr(data-preview); }
+	.result-text .match { background: var(--search-match-background); text-decoration: underline; text-decoration-color: var(--search-match-underline); }
 	small { color: var(--muted); }
 	p { line-height: 1.5; }
 	@media (max-width: 25rem) { .collection-search { padding: 16px; } }

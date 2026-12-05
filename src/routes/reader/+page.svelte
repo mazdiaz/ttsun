@@ -6,6 +6,7 @@
 	import QuickSettings from '$lib/reader/QuickSettings.svelte';
 	import CollectionSearch from '$lib/reader/CollectionSearch.svelte';
 	import type { SearchResult } from '$lib/reader/search';
+	import { markSearchEntry } from '$lib/reader/search-highlight';
 	import { scheduleAppearance } from '$lib/reader/appearance-updates';
 	import { DEFAULT_READER_PREFERENCES, effectiveBatchSize, paintReaderAppearance, readReaderPreferences, saveReaderPreferences, type Appearance, type BatchSizes } from '$lib/reader/preferences';
 	import { openReaderSource, type ReaderSource } from '$lib/collections/reader-source';
@@ -23,6 +24,8 @@
 	let searchPanel: ReturnType<typeof CollectionSearch>;
 	let searchButton: HTMLButtonElement;
 	let searchOpen = $state(false);
+	let clearSearchTarget: (() => void) | undefined;
+	const SEARCH_HANDOFF = 'ttsun:search-handoff-v1';
 	let paragraphs: HTMLParagraphElement[] = [];
 	let anchor = $state(0);
 	let anchorActivityAt: number | undefined;
@@ -149,6 +152,7 @@
 			const paragraph = document.createElement('p');
 			paragraph.id = `${entryMode}-${entry.index}`;
 			paragraph.dataset.entryIndex = String(entry.index);
+			paragraph.dataset.entryNumber = String(entry.index + 1);
 			paragraph.textContent = entry.text;
 			fragment.append(paragraph);
 			return paragraph;
@@ -200,6 +204,8 @@
 				replaceState(readerUrl(mode, previousPage), {});
 				pushState(readerUrl(mode, target), {});
 			}
+			clearSearchTarget?.();
+			clearSearchTarget = undefined;
 			page = target;
 			targetPage = target;
 			jumpOpen = false;
@@ -230,11 +236,21 @@
 		await searchPanel.open();
 	}
 
-	async function jumpToSearchResult(result: SearchResult) {
+	function showSearchTarget(index: number, text: string, query: string) {
+		clearSearchTarget?.();
+		const entry = paragraphs[index - (page - 1) * batchSize];
+		clearSearchTarget = entry ? markSearchEntry(entry, text, query) : undefined;
+	}
+
+	async function jumpToSearchResult(result: SearchResult, query: string) {
 		if (!source || !ready || navigating || result.index < 0 || result.index >= counts[result.mode]) return false;
 		const size = collectionId === null ? BATCH_SIZE : effectiveBatchSize(batchPreferences[result.mode], counts[result.mode]);
 		const target = Math.floor(result.index / size) + 1;
-		if (result.mode === mode) return changePage(target, false, result.index);
+		if (result.mode === mode) {
+			const ok = await changePage(target, false, result.index);
+			if (ok) showSearchTarget(result.index, result.text, query);
+			return ok;
+		}
 		// Persist the precise destination before using the existing full-document mode switch.
 		navigating = true;
 		try {
@@ -244,6 +260,10 @@
 			saveTimer = undefined;
 			if (!(await savePosition(anchor))) return false;
 			await source.savePosition(result.mode, result.index, performance.timeOrigin + performance.now());
+			// One-shot local handoff; the query never enters the hosted URL.
+			try {
+				sessionStorage.setItem(SEARCH_HANDOFF, JSON.stringify({ collectionId, mode: result.mode, page: target, index: result.index, query }));
+			} catch { /* Navigation remains usable if session storage is unavailable. */ }
 			window.location.assign(readerUrl(result.mode, target));
 			return true;
 		} catch {
@@ -511,6 +531,18 @@
 				const first = entries[0].index;
 				const canResume = saved !== undefined && Number.isInteger(saved) && saved >= first && saved < first + entries.length;
 				restoreEntry(canResume ? saved : first);
+				try {
+					const raw = sessionStorage.getItem(SEARCH_HANDOFF);
+					sessionStorage.removeItem(SEARCH_HANDOFF);
+					if (raw) {
+						const match = JSON.parse(raw);
+						if (match.collectionId === collectionId && match.mode === mode && match.page === page &&
+							Number.isInteger(match.index) && match.index === anchor && typeof match.query === 'string' && match.query.length <= 256) {
+							const entry = entries.find(item => item.index === match.index);
+							if (entry) showSearchTarget(entry.index, entry.text, match.query);
+						}
+					}
+				} catch { /* Ignore malformed or unavailable transient state. */ }
 				performance.measure('ttsun:reader-ready', { start: 0 });
 				ready = true;
 				if (collectionId === null) {
@@ -550,6 +582,8 @@
 			active = false;
 			appearanceUpdates.flush();
 			appearanceUpdates.discard();
+			clearSearchTarget?.();
+			clearSearchTarget = undefined;
 			flushPosition();
 			source?.close();
 			source = undefined;
@@ -684,7 +718,7 @@
 	<p class="position-error" role="alert">{pageNavigationError} <button type="button" onclick={refreshPage}>Refresh</button></p>
 {/if}
 
-<main class="reader-text" data-reader-text data-resumable lang="ja" bind:this={textRegion}></main>
+<main class="reader-text" class:focusMode data-reader-text data-resumable data-entry-numbers lang="ja" bind:this={textRegion}></main>
 
 </div>
 
