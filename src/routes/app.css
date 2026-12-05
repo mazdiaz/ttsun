@@ -237,6 +237,23 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 	text-decoration-color: var(--search-match-underline);
 }
 
+/* Vertical reader numbers occupy the top gutter, not a Japanese text node.
+ * Keep labels horizontal and reserve room for five digits and a marker. */
+:root[data-reader-orientation='vertical'] .reader-text[data-resumable] > p {
+	margin: 0 0 0 var(--reader-entry-spacing);
+	min-width: 44px;
+	scroll-margin-top: 0;
+	scroll-margin-right: 24px;
+}
+:root[data-reader-orientation='vertical'] .reader-text[data-resumable] > p::before {
+	inset: -24px 0 auto auto;
+	inline-size: max-content;
+	min-inline-size: 0;
+	text-align: center;
+	font-size: 10px;
+	line-height: 16px;
+}
+
 /* Align Japanese text within Migaku tokens that reserve space for wider annotations. */
 .reader-text > p .migaku-token > :is(.migaku-ruby, .migaku-fragment) {
 	align-self: flex-start;

@@ -16,6 +16,7 @@
 				const saved = appearance && typeof appearance === 'object' && !Array.isArray(appearance)
 					? appearance : readObject('ttsun-prototype:appearance');
 				const theme = saved?.theme;
+				document.documentElement.dataset.readerOrientation = saved?.orientation === 'vertical' ? 'vertical' : 'horizontal';
 				document.documentElement.dataset.theme = ['system', 'light', 'dark', 'sepia'].includes(theme) ? theme : 'system';
 			})();
 		</script>
