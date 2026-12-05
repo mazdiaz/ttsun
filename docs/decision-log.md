@@ -30,6 +30,12 @@
 
 | D20 | MIT License for Ttsun's original code | Project owner approved on 2026-12-05. The [Phase 8 license review](license-review.md) confirmed attribution and recorded the upstream notices shipped with the build. |
 
+## UI/UX refinement (Phase 9)
+
+| ID | Decision | Rationale |
+|---|---|---|
+| D21 | Quiet Editorial as the working visual direction | Owner agreed to explore a warm, modern reader-first refinement of D11, not a dashboard redesign. Preserve D04, D05, D12–D16 and the functioning mining workflow. Individual tokens and screen layouts remain proposals until reviewed. |
+
 ## Proposed working implementation choices
 Local-only v1, CSV first, first-occurrence sentence deduplication, missing sentence omission, preserve original rows, independent positions and batch sizes, full-page navigation, plain HTML, auto-save, compact 8px spacing, Gothic 22px, system theme, width 900px, 200 sentences/500 words, IndexedDB + localStorage, grid/list library, no custom dictionaries/known-word tracking/cards. Accepted as working direction where not explicitly rejected; not all defaults were individually approved.
 
