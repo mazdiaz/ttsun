@@ -25,12 +25,13 @@
 | ID | Decision | Rationale |
 |---|---|---|
 | D17 | Cloudflare is the hosting provider | Project owner reconfirmed the previously agreed provider on 2026-12-05; retain the portable static architecture. Workers Static Assets was subsequently approved in D18. |
-| D18 | Deploy the static build on Cloudflare Workers Static Assets | Project owner approved the proposed method on 2026-12-05. Serve the existing static SvelteKit output without adding a Worker script, SSR or a backend. Canonical hostname and production promotion remain separate decisions. |
+| D18 | Deploy the static build on Cloudflare Workers Static Assets | Project owner approved the proposed method on 2026-12-05. Serve the existing static SvelteKit output without adding a Worker script, SSR or a backend. Canonical hostname strategy was subsequently approved in D19; production promotion remains separate. |
+| D19 | Use the free Cloudflare workers.dev HTTPS hostname initially | Project owner selected option A on 2026-12-05 for the personal-use release. No custom domain purchase. Confirm the exact assigned hostname during setup and keep it stable for browser-local storage; implement and test backup/restore before a future origin migration. |
 
 ## Proposed working implementation choices
 Local-only v1, CSV first, first-occurrence sentence deduplication, missing sentence omission, preserve original rows, independent positions and batch sizes, full-page navigation, plain HTML, auto-save, compact 8px spacing, Gothic 22px, system theme, width 900px, 200 sentences/500 words, IndexedDB + localStorage, grid/list library, no custom dictionaries/known-word tracking/cards. Accepted as working direction where not explicitly rejected; not all defaults were individually approved.
 
 ## Open decisions
-Supporting libraries and exact versions, Canonical HTTPS origin, license, final design tokens and branding, exact reader controls and keyboard bindings, duplicate written-form display, exact batch limits, storage migration/backup design, real Migaku parsing timing and compatibility. No implementation or performance claim is established.
+Supporting libraries and exact versions, Exact assigned workers.dev hostname, license, final design tokens and branding, exact reader controls and keyboard bindings, duplicate written-form display, exact batch limits, storage migration/backup design, real Migaku parsing timing and compatibility. No implementation or performance claim is established.
 
 Update this log for significant decisions; mark superseded decisions rather than silently rewriting rationale.
