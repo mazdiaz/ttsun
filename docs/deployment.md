@@ -1,0 +1,41 @@
+# Cloudflare deployment
+
+Ttsun serves the SvelteKit static build at the root of a Cloudflare Workers Free `workers.dev` HTTPS origin. Wrangler uses `build/` as the asset directory. Directory indexes have trailing slashes and unknown files return HTTP 404. Cloudflare's default cache policy revalidates HTML and build metadata. The `_headers` file makes SvelteKit's fingerprinted files immutable for one year. [Static asset routing](https://developers.cloudflare.com/workers/static-assets/routing/static-site-generation/) · [Static asset headers](https://developers.cloudflare.com/workers/static-assets/headers/)
+
+## Build the candidate
+
+Use Node.js 24 and the pnpm version pinned in `package.json`.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm check
+pnpm test
+pnpm test:cloudflare
+pnpm exec wrangler deploy --dry-run
+```
+
+`pnpm test` creates `build/`. The Cloudflare tests run that output through Wrangler's local asset runtime. The dry run validates packaging without Cloudflare authentication. The GitHub Actions workflow runs both suites and saves the static build artifact. Use synthetic data for all acceptance testing.
+
+## Authenticate and publish an HTTPS preview
+
+1. In **Workers & Pages**, select the intended Cloudflare account on Workers Free. If needed, set its free `workers.dev` subdomain. Keep the subdomain and the configured `ttsun` Worker name stable once chosen. [Cloudflare `workers.dev` setup](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
+2. Run `pnpm exec wrangler login` in the checkout and authorize Wrangler in your browser. Run `pnpm exec wrangler whoami` to confirm the account. If Wrangler needs an explicit account ID, set `CLOUDFLARE_ACCOUNT_ID` in the local shell. Keep OAuth credentials and tokens out of the repository and GitHub Actions. [Wrangler authentication](https://developers.cloudflare.com/workers/wrangler/commands/general/#login)
+3. With the checked build in `build/`, run `pnpm exec wrangler preview --name phase8-acceptance --ignore-base-config`. Record the returned stable Preview URL and the build commit in [development progress](development-progress.md). Preview URLs are public by default, so use the synthetic app fixtures. Repeat with the same Preview name and use its stable URL for update testing. [Cloudflare Worker Previews](https://developers.cloudflare.com/workers/previews/get-started/)
+
+The exact preview and production URLs are pending. The expected production hostname has the form `https://ttsun.<account-subdomain>.workers.dev`. The preview, localhost and production each have their own IndexedDB and localStorage. Import important collections only after confirming the actual production origin. Keep the origin unchanged across production releases.
+
+## Manual acceptance on HTTPS
+
+- [ ] In Chrome and Brave where available, record the browser version, Migaku version, HTTPS origin and build commit. Open the home and Settings pages, then open a saved collection through a direct reader URL. Verify the slash redirect preserves `id`, `mode` and `page`, and that JavaScript and CSS load on refresh.
+- [ ] Import a synthetic CSV with enough entries for several batches. Enable Japanese and **Full Power** in Migaku. In both sentence and vocabulary mode, confirm highlights, current-page known-word statistics and dictionary popups.
+- [ ] Verify Previous, Next, page jump and mode switching. Change typography and each mode's batch size. Confirm highlights and statistics match the current batch and that the reader keeps the current entry where applicable.
+- [ ] With the owner's approval, save a disposable flashcard from a synthetic entry and confirm it appears in the chosen destination. Record card-editor and actual save results separately.
+- [ ] Set a distinctive theme, per-mode batch sizes and different positions in both modes. Rebuild and upload an updated candidate to the same named preview. Open the same stable HTTPS origin in the same browser profile. Verify the collection, theme, batch sizes and each mode's position survive. Record both builds.
+- [ ] Record which checks passed, required a refresh, failed or remain untested. Keep app-only checks separate from real Migaku results.
+
+## Production approval
+
+Production requires explicit approval from the project owner for the verified candidate. After approval, run `pnpm exec wrangler deploy` from the approved checkout with the tested `build/`. Confirm the exact HTTPS URL returned by Wrangler and record it with the commit and Cloudflare version ID in [development progress](development-progress.md). Verify direct links, asset requests and Migaku on that origin with synthetic data before importing an important collection.
+
+For rollback, record the last working Cloudflare version and verify it can read the browser database schema before rolling back in Cloudflare. Rollback changes hosted files. Browser data stays in IndexedDB and localStorage. [Cloudflare rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)

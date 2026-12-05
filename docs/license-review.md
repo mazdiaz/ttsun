@@ -1,0 +1,8 @@
+# Phase 8 license review
+
+Ttsun's original code uses MIT, as approved in D20. The reviewed repository history identifies `mazdiaz` as the author of record from 2026, which is the copyright attribution in [LICENSE](../LICENSE).
+
+- Reviewed tracked source, documentation, assets and history for upstream headers and copied materials. The reader uses original CSS, system-installed fonts, generated covers, synthetic examples and local user imports. Ttsu, Jiten and Migaku appear as references or external tools. The deployable site carries no code, logos, font binaries, vocabulary exports or artwork from those projects.
+- Checked `pnpm licenses list --json`, the lockfile and upstream license files from the pinned packages. An audit-only source-map build identified Svelte, SvelteKit, `clsx` and `devalue` (MIT), and `idb` (ISC) in browser chunks. The CSV worker includes Papa Parse (MIT). The notice also covers Vite and Rolldown browser helper code under MIT.
+- [NOTICES.txt](../static/NOTICES.txt) preserves the project license and upstream copyright and permission texts alongside the distributed site. Refresh the notices when shipped dependencies change. The production build omits the audit source maps.
+- Build, test and deployment tooling stays outside `build/`. Its license inventory includes MIT, ISC, Apache-2.0 and dual-licensed packages, BSD variants, CC0-1.0, MPL-2.0 for Lightning CSS, and Apache-2.0 plus LGPL-3.0-or-later for the inspected Sharp platform package. Those tooling packages retain their upstream licenses. The release contains the generated static output and the included license notices.

@@ -2,6 +2,7 @@
   "name": "ttsun",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@11.25.0",
   "engines": {
@@ -12,7 +13,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:cloudflare": "playwright test --config playwright.cloudflare.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.61.1",
@@ -24,7 +26,8 @@
     "svelte": "5.60.0",
     "svelte-check": "4.7.9",
     "typescript": "6.0.3",
-    "vite": "8.4.1"
+    "vite": "8.4.1",
+    "wrangler": "4.171.0"
   },
   "dependencies": {
     "idb": "8.0.4",

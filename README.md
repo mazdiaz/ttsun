@@ -25,6 +25,8 @@ Phases 6.6–6.8 add reader page jumps, focus mode, configurable batches and glo
 - [Roadmap](docs/roadmap.md)
 - [Backlog](docs/backlog.md)
 - [Development progress](docs/development-progress.md)
+- [Cloudflare deployment and HTTPS acceptance](docs/deployment.md)
+- [License review](docs/license-review.md)
 
 ## Initial scope
 
@@ -47,6 +49,8 @@ Open [the development server](http://127.0.0.1:5173/). Use `pnpm check` for Svel
 
 Serve the contents of `build/` at the root of a static web origin. The host must serve directory index files and preserve the query string when redirecting `/reader` to `/reader/`. To try the output on a plain HTTP server locally, run `python -m http.server 4175 --bind 127.0.0.1 --directory build` and open [the static build](http://127.0.0.1:4175/). The different port has its own browser library.
 
-The [GitHub Actions workflow](.github/workflows/static-checks.yml) checks pull requests and pushes to `main`. A passing run saves the static output as a downloadable artifact. Production deployment requires separate approval.
+The [GitHub Actions workflow](.github/workflows/static-checks.yml) checks pull requests and pushes to `main`. After `pnpm build`, run `pnpm test:cloudflare` to verify routes, cache headers, reader links, and license notices with Wrangler's local runtime. A passing Actions run saves the static output as a downloadable artifact.
 
-Cloudflare Workers Static Assets is the approved deployment method. The free Cloudflare workers.dev hostname strategy is approved (D19); the exact assigned hostname remains open. MIT is the approved license for Ttsun's original code (D20), subject to license review and addition of the LICENSE file. Keep personal vocabulary exports, backups, credentials and copyrighted source text out of the repository. Use synthetic fixtures for tests. Ttsun is an independent companion project.
+Cloudflare Workers Static Assets is configured for a free `workers.dev` HTTPS origin. The exact URL awaits Cloudflare authentication and setup. See the [deployment guide](docs/deployment.md) for the dry run, hosted preview, and production approval steps.
+
+Ttsun's original code is released under the [MIT License](LICENSE). Upstream licenses ship in [NOTICES.txt](static/NOTICES.txt). Keep personal vocabulary exports, backups, credentials and copyrighted source text out of the repository. Use synthetic fixtures for tests.

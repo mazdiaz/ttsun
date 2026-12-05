@@ -36,6 +36,11 @@ jobs:
       - name: Build and test the static site
         run: pnpm test
 
+      - name: Verify Cloudflare asset routing and cache policy
+        run: |
+          pnpm test:cloudflare
+          pnpm exec wrangler deploy --dry-run
+
       - name: Save the verified static site
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

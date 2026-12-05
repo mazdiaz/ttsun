@@ -1,0 +1,4 @@
+allowBuilds:
+  # Wrangler resolves the platform binaries from the locked optional dependencies.
+  esbuild: false
+  workerd: false
