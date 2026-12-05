@@ -1,0 +1,77 @@
+import { finishTransaction, type Collection, type CollectionsDatabase } from './database';
+
+export interface LibraryCollection extends Collection {
+	position?: number;
+}
+
+export function readLibrary(database: CollectionsDatabase) {
+	const tx = database.transaction(['collections', 'positions']);
+	return finishTransaction(tx, async () => {
+		const records = await tx.objectStore('collections').getAll();
+		const positions = tx.objectStore('positions');
+		return Promise.all(records.map(async (collection): Promise<LibraryCollection> => ({
+			...collection,
+			position: (await positions.get([collection.id, collection.lastMode]))?.index
+		})));
+	});
+}
+
+export const SORT_OPTIONS = [
+	['imported', 'Recently imported'],
+	['opened', 'Recently opened'],
+	['title', 'Title A–Z'],
+	['words', 'Most words'],
+	['sentences', 'Most sentences']
+] as const;
+
+export type LibrarySort = (typeof SORT_OPTIONS)[number][0];
+export type LibraryView = 'grid' | 'list';
+
+interface LibraryPreferences {
+	sort: LibrarySort;
+	view: LibraryView;
+}
+
+const KEY = 'ttsun:library-view-v1';
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+export function readLibraryPreferences(): LibraryPreferences {
+	try {
+		const saved: Partial<LibraryPreferences> | null = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+		return {
+			sort: SORT_OPTIONS.find(([value]) => value === saved?.sort)?.[0] ?? 'imported',
+			view: saved?.view === 'list' ? 'list' : 'grid'
+		};
+	} catch {
+		return { sort: 'imported', view: 'grid' };
+	}
+}
+
+export function saveLibraryPreferences(preferences: LibraryPreferences) {
+	try { localStorage.setItem(KEY, JSON.stringify(preferences)); } catch { /* Keep the current view for this session. */ }
+}
+
+export function filterLibrary(collections: LibraryCollection[], search: string, sort: LibrarySort) {
+	const query = search.trim().normalize('NFKC').toLocaleLowerCase();
+	return collections.filter((collection) =>
+		collection.title.normalize('NFKC').toLocaleLowerCase().includes(query) ||
+		collection.filename.normalize('NFKC').toLocaleLowerCase().includes(query)
+	).sort((a, b) => {
+		let order = 0;
+		switch (sort) {
+			case 'opened': order = (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0); break;
+			case 'title': order = collator.compare(a.title, b.title); break;
+			case 'words': order = b.counts.vocabulary - a.counts.vocabulary; break;
+			case 'sentences': order = b.counts.sentence - a.counts.sentence; break;
+		}
+		return order || b.importedAt - a.importedAt || a.id.localeCompare(b.id);
+	});
+}
+
+export function readingProgress(collection: LibraryCollection) {
+	const { lastMode, lastOpenedAt, position } = collection;
+	const count = collection.counts[lastMode];
+	if (!count || position === undefined || (position === 0 && lastOpenedAt === undefined)) return undefined;
+	const entry = Math.min(count, position + 1);
+	return { entry, count, label: `${lastMode === 'sentence' ? 'Sentences' : 'Vocabulary'} ${entry} / ${count}` };
+}

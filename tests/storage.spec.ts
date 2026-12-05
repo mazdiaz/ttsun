@@ -297,7 +297,7 @@ test('shows a committed rename and cover even if follow-up storage reads fail', 
 	await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(80);
 	await page.getByLabel('Custom cover').setInputFiles(await pngCover(page, 120, 80));
 	await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(120);
-	await manage(page, 'Renamed');
+	await page.getByRole('button', { name: 'Close collection settings' }).click();
 	await expect(cover).toHaveCount(0);
 	await manage(page, 'Renamed');
 	await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(120);

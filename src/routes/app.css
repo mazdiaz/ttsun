@@ -106,8 +106,17 @@ button { cursor: pointer; }
 	text-align: start !important;
 }
 
-.home, .reader-message {
+.reader-message {
 	max-width: 42rem;
 	margin-inline: auto;
 	padding: 2rem 1rem;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }

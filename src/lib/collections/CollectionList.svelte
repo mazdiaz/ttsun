@@ -1,15 +1,28 @@
 <script lang="ts">
+	import { onMount, tick } from 'svelte';
 	import { base } from '$app/paths';
+	import BookCover from './BookCover.svelte';
 	import { prepareCover } from './cover-image';
 	import { storageError, type Collection, type CollectionsDatabase } from './database';
+	import { filterLibrary, readingProgress, readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS, type LibraryCollection, type LibrarySort, type LibraryView } from './library';
 	import { deleteCollection, renameCollection, setCover } from './management';
 
-	let { database, collections, onChange }: {
+	let { database, collections, lastImportedId, onChange }: {
 		database: CollectionsDatabase;
-		collections: Collection[];
+		collections: LibraryCollection[];
+		lastImportedId?: string;
 		onChange: (id: string, collection?: Collection) => void;
 	} = $props();
 
+	let search = $state('');
+	let sort = $state<LibrarySort>('imported');
+	let view = $state<LibraryView>('grid');
+	let visibleCollections = $derived(filterLibrary(collections, search, sort));
+	let dialog: HTMLDialogElement;
+	let opener: HTMLButtonElement | undefined;
+	let searchInput = $state<HTMLInputElement>();
+	let deleteButton = $state<HTMLButtonElement>();
+	let cancelDeleteButton = $state<HTMLButtonElement>();
 	let selectedId = $state<string>();
 	let selected = $derived(collections.find((collection) => collection.id === selectedId));
 	let coverId = $derived(selected?.hasCover ? selected.id : undefined);
@@ -21,6 +34,32 @@
 	let busy = $state(false);
 	let error = $state('');
 	let notice = $state('');
+
+	onMount(() => {
+		const saved = readLibraryPreferences();
+		sort = saved.sort;
+		view = saved.view;
+	});
+
+	function changeView(value: LibraryView) {
+		view = value;
+		saveLibraryPreferences({ sort, view });
+	}
+
+	function changeSort(value: string) {
+		const next = SORT_OPTIONS.find(([key]) => key === value)?.[0];
+		if (!next) return;
+		sort = next;
+		saveLibraryPreferences({ sort, view });
+	}
+
+	$effect(() => {
+		if (selectedId && !selected && dialog?.open) dialog.close();
+	});
+
+	$effect(() => {
+		if (lastImportedId) search = '';
+	});
 
 	$effect(() => {
 		const id = coverId;
@@ -47,12 +86,34 @@
 		};
 	});
 
-	function toggle(collection: Collection) {
-		selectedId = selectedId === collection.id ? undefined : collection.id;
+	function openManager(collection: Collection, button: HTMLButtonElement) {
+		selectedId = collection.id;
+		opener = button;
 		title = collection.title;
 		confirmDeletion = false;
 		error = '';
 		notice = '';
+		dialog.showModal();
+	}
+
+	function restoreFocus() {
+		selectedId = undefined;
+		if (opener?.isConnected) opener.focus();
+		else if (searchInput?.isConnected) searchInput.focus();
+		else document.getElementById('import-jiten-csv')?.focus();
+		opener = undefined;
+	}
+
+	async function showDeletion() {
+		confirmDeletion = true;
+		await tick();
+		cancelDeleteButton?.focus();
+	}
+
+	async function cancelDeletion() {
+		confirmDeletion = false;
+		await tick();
+		deleteButton?.focus();
 	}
 
 	async function manage(
@@ -97,62 +158,184 @@
 	}
 </script>
 
-<ul class="collections" data-sveltekit-reload>
-	{#each collections as collection (collection.id)}
-		<li>
-			<div class="collection-row">
-				<a href="{base}/reader/?{new URLSearchParams({ id: collection.id })}">{collection.title}</a>
-				<small>{collection.counts.sentence} sentences · {collection.counts.vocabulary} words</small>
-				<button type="button" aria-label="Manage {collection.title}" aria-expanded={selectedId === collection.id} disabled={busy} onclick={() => toggle(collection)}>Manage</button>
+{#if collections.length}
+	<div class="shelf-tools">
+		<div class="search-field">
+			<label class="visually-hidden" for="collection-search">Search collections</label>
+			<input id="collection-search" type="search" placeholder="Search collections" bind:value={search} bind:this={searchInput} />
+		</div>
+		<div class="display-tools">
+			<label class="visually-hidden" for="collection-sort">Sort collections</label>
+			<select id="collection-sort" value={sort} onchange={(event) => changeSort(event.currentTarget.value)}>
+				{#each SORT_OPTIONS as [value, label]}<option {value}>{label}</option>{/each}
+			</select>
+			<div class="view-toggle" role="group" aria-label="Library view">
+				<button type="button" aria-label="Grid view" aria-pressed={view === 'grid'} onclick={() => changeView('grid')}>Grid</button>
+				<button type="button" aria-label="List view" aria-pressed={view === 'list'} onclick={() => changeView('list')}>List</button>
 			</div>
-			{#if selectedId === collection.id}
-				<div class="manage-panel">
-					<form onsubmit={(event) => { event.preventDefault(); saveTitle(); }}>
-						<label for="collection-title">Collection title</label>
-						<div class="actions">
-							<input id="collection-title" bind:value={title} disabled={busy} required />
-							<button type="submit" disabled={busy}>Save title</button>
-						</div>
-					</form>
-					<div class="cover">
-						{#if coverUrl}<img src={coverUrl} alt="Custom cover preview" />{/if}
-						<label for="collection-cover">Custom cover</label>
-						<div class="actions">
-							<input id="collection-cover" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onchange={(event) => {
-								const file = event.currentTarget.files?.[0];
-								event.currentTarget.value = '';
-								if (file) chooseCover(file);
-							}} />
-							{#if collection.hasCover}
-								<button type="button" disabled={busy} onclick={() => manage((id) => setCover(database, id), 'Could not remove the cover.', 'Cover removed.')}>Remove cover</button>
-							{/if}
-						</div>
+		</div>
+	</div>
+
+	{#if !visibleCollections.length}<p class="empty-search" role="status">No matching collections.</p>{/if}
+	<ul class="collections" class:list-view={view === 'list'} aria-label="Collections" data-sveltekit-reload>
+		{#each visibleCollections as collection (collection.id)}
+			{@const progress = readingProgress(collection)}
+			<li>
+				<a class="book-link" href="{base}/reader/?{new URLSearchParams({ id: collection.id })}" aria-label={collection.title}>
+					<div class="cover-frame"><BookCover {database} {collection} localCover={recentCover?.id === collection.id ? recentCover : undefined} /></div>
+					<span class="book-title" dir="auto">{collection.title}</span>
+				</a>
+				<div class="book-details">
+					<div class="book-meta">
+						<small>{collection.counts.sentence} {collection.counts.sentence === 1 ? 'sentence' : 'sentences'} · {collection.counts.vocabulary} {collection.counts.vocabulary === 1 ? 'word' : 'words'}</small>
+						{#if progress}
+							<small>{progress.label}</small>
+							<progress value={progress.entry} max={progress.count} aria-label="Saved position for {collection.title}"></progress>
+						{/if}
 					</div>
-					{#if confirmDeletion}
-						<p>Permanently delete <strong>{collection.title}</strong> and its saved reading positions from this browser?</p>
-						<div class="actions">
-							<button type="button" disabled={busy} onclick={() => (confirmDeletion = false)}>Cancel deletion</button>
-							<button type="button" disabled={busy} onclick={() => manage((id) => deleteCollection(database, id), 'Could not delete the collection.')}>Permanently delete</button>
-						</div>
-					{:else}
-						<button type="button" disabled={busy} onclick={() => (confirmDeletion = true)}>Delete collection</button>
-					{/if}
-					{#if error}<p role="alert">{error}</p>{/if}
-					{#if notice}<p role="status">{notice}</p>{/if}
+					<button class="book-menu" type="button" aria-label="Manage {collection.title}" aria-haspopup="dialog" title="Manage collection" disabled={busy} onclick={(event) => openManager(collection, event.currentTarget)}>⋯</button>
 				</div>
+			</li>
+		{/each}
+	</ul>
+{/if}
+
+<dialog bind:this={dialog} aria-labelledby="manage-heading" onclose={restoreFocus} oncancel={(event) => { if (busy) event.preventDefault(); }}>
+	<div class="manage-header">
+		<h3 id="manage-heading">Manage collection</h3>
+		<button type="button" aria-label="Close collection settings" disabled={busy} onclick={() => dialog.close()}>Close</button>
+	</div>
+	{#if selected}
+		<div class="manage-panel">
+			<form onsubmit={(event) => { event.preventDefault(); saveTitle(); }}>
+				<label for="collection-title">Collection title</label>
+				<div class="actions">
+					<input id="collection-title" bind:value={title} disabled={busy} required />
+					<button type="submit" disabled={busy}>Save title</button>
+				</div>
+			</form>
+			<div class="cover">
+				{#if coverUrl}<img src={coverUrl} alt="Custom cover preview" />{/if}
+				<label for="collection-cover">Custom cover</label>
+				<div class="actions">
+					<input id="collection-cover" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onchange={(event) => {
+						const file = event.currentTarget.files?.[0];
+						event.currentTarget.value = '';
+						if (file) chooseCover(file);
+					}} />
+					{#if selected.hasCover}
+						<button type="button" disabled={busy} onclick={() => manage((id) => setCover(database, id), 'Could not remove the cover.', 'Cover removed.')}>Remove cover</button>
+					{/if}
+				</div>
+			</div>
+			{#if confirmDeletion}
+				<p>Permanently delete <strong>{selected.title}</strong> and its saved reading positions from this browser?</p>
+				<div class="actions">
+					<button type="button" bind:this={cancelDeleteButton} disabled={busy} onclick={cancelDeletion}>Cancel deletion</button>
+					<button type="button" disabled={busy} onclick={() => manage((id) => deleteCollection(database, id), 'Could not delete the collection.')}>Permanently delete</button>
+				</div>
+			{:else}
+				<button type="button" bind:this={deleteButton} disabled={busy} onclick={showDeletion}>Delete collection</button>
 			{/if}
-		</li>
-	{/each}
-</ul>
+			{#if error}<p role="alert">{error}</p>{/if}
+			{#if notice}<p role="status">{notice}</p>{/if}
+		</div>
+	{/if}
+</dialog>
 
 <style>
-	.collections { padding: 0; list-style: none; }
-	.collection-row, .actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.35rem 0.7rem; }
-	.collection-row { padding-block: 0.45rem; }
-	.collection-row a { overflow-wrap: anywhere; }
-	.manage-panel { display: grid; gap: 0.75rem; border: 1px solid var(--border); border-radius: 4px; padding: 0.75rem; }
+	.shelf-tools, .display-tools, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
+	.shelf-tools { justify-content: space-between; margin-bottom: 1.4rem; }
+	.search-field { flex: 0 1 19rem; min-width: 0; }
+	input[type='search'], .manage-panel input:not([type='file']) {
+		width: 100%;
+		box-sizing: border-box;
+		min-height: 2.2rem;
+		padding: 0.35rem 0.6rem;
+		border: 1px solid var(--library-line);
+		border-radius: 4px;
+		background: var(--library-surface);
+		color: var(--text);
+		font: inherit;
+	}
+	.view-toggle { display: inline-flex; }
+	.view-toggle button + button { margin-inline-start: -1px; }
+	.view-toggle button:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
+	.view-toggle button:last-child { border-start-start-radius: 0; border-end-start-radius: 0; }
+	.view-toggle button[aria-pressed='true'] { background: var(--library-selected); color: var(--library-selected-text); }
+	.empty-search { padding-block: 2rem; color: var(--library-muted); }
+	.collections {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(9.4rem, 100%), 1fr));
+		gap: 1.65rem clamp(0.85rem, 2.4vw, 1.7rem);
+		padding: 0;
+		margin: 0;
+		list-style: none;
+	}
+	.collections li { min-width: 0; }
+	.book-link { display: grid; gap: 0.52rem; color: var(--text); text-decoration: none; }
+	.book-link:hover .book-title { text-decoration: underline; }
+	.book-title {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+		font-size: 0.95rem;
+		font-weight: 650;
+	}
+	.book-details { display: flex; justify-content: space-between; align-items: start; gap: 0.25rem; margin-top: 0.27rem; }
+	.book-meta { display: grid; gap: 0.2rem; min-width: 0; flex: 1; color: var(--library-muted); }
+	.book-meta small { font-size: 0.74rem; overflow-wrap: anywhere; }
+	.book-meta progress { width: min(100%, 6rem); height: 0.28rem; accent-color: var(--link); }
+	.book-menu {
+		min-width: 2rem;
+		min-height: 2rem;
+		padding: 0.1rem 0.32rem;
+		border: 1px solid transparent;
+		background: transparent;
+		color: var(--library-muted);
+		font: 700 1.1rem / 1 system-ui, sans-serif;
+	}
+	.book-menu:hover { border-color: var(--library-line); background: var(--library-surface); }
+	.list-view { display: block; }
+	.list-view li {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(8rem, 0.6fr);
+		align-items: center;
+		gap: 0.5rem;
+		border-bottom: 1px solid var(--library-line);
+		padding-block: 0.65rem;
+	}
+	.list-view .book-link { display: flex; align-items: center; min-width: 0; gap: 0.7rem; }
+	.list-view .cover-frame { flex: 0 0 2.6rem; --cover-title-size: 0.36rem; }
+	.list-view .book-details { margin: 0; }
+	dialog {
+		box-sizing: border-box;
+		width: min(calc(100% - 1.5rem), 29rem);
+		max-height: 90vh;
+		padding: 1.1rem;
+		border: 1px solid var(--library-line);
+		border-radius: 6px;
+		background: var(--library-surface);
+		color: var(--text);
+	}
+	dialog::backdrop { background: #131a2280; }
+	.manage-header { display: flex; justify-content: space-between; align-items: center; gap: 0.35rem; }
+	.manage-header h3 { margin: 0; font-size: 1.08rem; }
+	.manage-panel { display: grid; gap: 0.8rem; margin-top: 1rem; }
 	.manage-panel > button { justify-self: start; }
-	.manage-panel label { display: block; }
+	.manage-panel label { display: block; margin-bottom: 0.25rem; }
 	.manage-panel input { max-width: 100%; }
+	.manage-panel input:not([type='file']) { flex: 1 1 11rem; min-width: 0; }
+	.manage-panel p { margin: 0; }
 	.cover img { display: block; width: auto; height: auto; max-width: 5rem; max-height: 7.5rem; margin-bottom: 0.35rem; }
+	@media (max-width: 30rem) {
+		.shelf-tools { align-items: stretch; }
+		.search-field { flex: 1 0 100%; }
+		.collections { grid-template-columns: repeat(auto-fill, minmax(min(8.4rem, 100%), 1fr)); }
+		.list-view li { grid-template-columns: minmax(0, 1fr); }
+		.list-view .book-details { padding-inline-start: 3.3rem; }
+	}
 </style>

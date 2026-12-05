@@ -12,7 +12,7 @@ Ttsun is a separate project, not a replacement for Jiten or Migaku. It does not 
 
 ## Project status
 
-Phase 6.4 adds local collection management and storage recovery. Choose or drop a Jiten CSV on the library page, then open the collection in Sentences or Vocabulary. Use **Manage** to rename a collection, change its custom cover, or delete it with confirmation. The library also retains the synthetic fixtures used for the Brave Migaku Full Power check. See [development progress](docs/development-progress.md) for verification results and scope.
+Phase 6.5 adds a bookshelf with generated covers and local custom covers. Choose or drop a Jiten CSV, then select a book to resume reading. Search by title or source filename, sort the library, or switch between **Grid** and **List**. Use the book’s **Manage** menu to rename it, change its cover, or delete it with confirmation. See [development progress](docs/development-progress.md) for verification results and scope.
 
 ## Documentation
 

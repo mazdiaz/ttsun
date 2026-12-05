@@ -4,6 +4,7 @@
 	import { BLOCKED_STORAGE, CLOSED_STORAGE, commitImport, findDuplicate, openCollections, storageError, type Collection, type CollectionsDatabase } from '$lib/collections/database';
 	import CollectionList from '$lib/collections/CollectionList.svelte';
 	import StorageStatus from '$lib/collections/StorageStatus.svelte';
+	import { readLibrary, type LibraryCollection } from '$lib/collections/library';
 	import type { ParsedImport } from './csv';
 	import type { ImportRequest, ImportResult } from './protocol';
 
@@ -20,7 +21,10 @@
 	let channel: BroadcastChannel | undefined;
 	let refreshSequence = 0;
 	let job: Job | undefined;
-	let collections = $state<Collection[]>([]);
+	let collections = $state<LibraryCollection[]>([]);
+	let lastImportedId = $state<string>();
+	let picker: HTMLInputElement;
+	let dropActive = $state(false);
 	let available = $state(false);
 	let phase = $state<Phase>();
 	let duplicate = $state<Collection>();
@@ -37,9 +41,9 @@
 		if (!connection) return;
 		const sequence = ++refreshSequence;
 		try {
-			const records = await connection.getAll('collections');
+			const records = await readLibrary(connection);
 			if (connection !== database || sequence !== refreshSequence) return;
-			collections = records.sort((a, b) => b.importedAt - a.importedAt);
+			collections = records;
 			if (job && phase === 'duplicate') {
 				const previousId = duplicate?.id;
 				duplicate = records.find((record) => record.id === previousId) ??
@@ -61,7 +65,9 @@
 
 	function collectionManaged(id: string, saved?: Collection) {
 		collections = saved
-			? collections.map((collection) => collection.id === id ? saved : collection)
+			? collections.map((collection) => collection.id === id
+				? { ...saved, position: saved.lastMode === collection.lastMode ? collection.position : undefined }
+				: collection)
 			: collections.filter((collection) => collection.id !== id);
 		void collectionsChanged();
 	}
@@ -103,6 +109,8 @@
 				showDuplicate(result.collection);
 				return;
 			}
+			collections = [{ ...result.collection, position: 0 }, ...collections.filter((collection) => collection.id !== result.collection.id)];
+			lastImportedId = result.collection.id;
 			notice = `Imported ${result.collection.title}.`;
 			if (data.unmatchedMarkers > 0) {
 				notice += ` Unmatched Jiten markers were kept in ${data.unmatchedMarkers} source record(s).`;
@@ -183,6 +191,29 @@
 		worker.postMessage({ type: 'check', file } satisfies ImportRequest);
 	}
 
+	function allowDrop(event: DragEvent) {
+		if (!event.dataTransfer?.types.includes('Files')) return;
+		event.preventDefault();
+		event.dataTransfer.dropEffect = available && !phase ? 'copy' : 'none';
+		if (available && !phase) dropActive = true;
+	}
+
+	function leaveDrop(event: DragEvent & { currentTarget: HTMLElement }) {
+		if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) dropActive = false;
+	}
+
+	function dropCsv(event: DragEvent) {
+		event.preventDefault();
+		dropActive = false;
+		if (!available || phase) return;
+		const files = event.dataTransfer?.files;
+		if (files?.length === 1) start(files[0]);
+		else if (files?.length) {
+			notice = '';
+			error = 'Choose one CSV at a time.';
+		}
+	}
+
 	onMount(() => {
 		let active = true;
 		try {
@@ -226,39 +257,37 @@
 	});
 </script>
 
-<section aria-labelledby="library-heading">
-	<h2 id="library-heading">Library</h2>
-	<div
-		class="import-area"
-		role="group"
-		aria-label="Import Jiten CSV"
-		ondragover={(event) => event.preventDefault()}
-		ondrop={(event) => {
-			event.preventDefault();
-			if (!available || phase) return;
-			const files = event.dataTransfer?.files;
-			if (files?.length === 1) start(files[0]);
-			else if (files?.length) {
-				notice = '';
-				error = 'Choose one CSV at a time.';
-			}
-		}}
-	>
-		<label for="jiten-csv">Jiten CSV file</label>
-		<input
-			id="jiten-csv"
-			type="file"
-			accept=".csv,text/csv"
-			disabled={!available || phase !== undefined}
-			onchange={(event) => {
-				const file = event.currentTarget.files?.[0];
-				event.currentTarget.value = '';
-				if (file) start(file);
-			}}
-		/>
-		<small>Choose or drop a CSV up to 10 MiB. Files stay on this device.</small>
-	</div>
 
+<header class="library-bar">
+	<div class="library-bar-inner">
+		<h1>Ttsun</h1>
+		<div role="group" aria-label="Import Jiten CSV" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
+			<button id="import-jiten-csv" class="import-button" type="button" disabled={!available || phase !== undefined} onclick={() => picker.click()}>
+				<span aria-hidden="true">＋</span> Import CSV
+			</button>
+			<input
+				class="visually-hidden"
+				aria-label="Jiten CSV file"
+				tabindex="-1"
+				type="file"
+				accept=".csv,text/csv"
+				bind:this={picker}
+				disabled={!available || phase !== undefined}
+				onchange={(event) => {
+					const file = event.currentTarget.files?.[0];
+					event.currentTarget.value = '';
+					if (file) start(file);
+				}}
+			/>
+		</div>
+	</div>
+</header>
+
+<section class="library" class:drop-active={dropActive} aria-labelledby="library-heading" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
+	<div class="library-heading">
+		<h2 id="library-heading">Library</h2>
+		{#if collections.length}<span>{collections.length} {collections.length === 1 ? 'collection' : 'collections'}</span>{/if}
+	</div>
 	{#if phase === 'duplicate'}
 		{#if duplicate}
 			<p>This file is already in the library as <strong>{duplicate.title}</strong>.</p>
@@ -285,22 +314,54 @@
 	{#if error}<p role="alert">{error}</p>{/if}
 	{#if storageNotice}<p role="status">{storageNotice}</p>{/if}
 
-	{#if database && collections.length}
-		<CollectionList {database} {collections} onChange={collectionManaged} />
-	{:else if available}
-		<p>No collections yet.</p>
+	{#if database && available}<CollectionList {database} {collections} {lastImportedId} onChange={collectionManaged} />{/if}
+	{#if available && !collections.length}
+		<div class="empty-library">
+			<strong>No collections yet</strong>
+			<p>Drop a Jiten CSV here or use Import CSV.</p>
+		</div>
+	{:else if !available && !storageNotice}
+		<p role="status">Opening the library…</p>
 	{/if}
-	{#if available}<StorageStatus />{/if}
+	{#if available}<div class="storage"><StorageStatus /></div>{/if}
 </section>
 
 <style>
-	.import-area {
-		display: grid;
-		gap: 0.5rem;
-		padding: 0.8rem;
-		border: 1px solid var(--border);
-		border-radius: 4px;
+	.library-bar { border-bottom: 1px solid var(--library-line); background: var(--library-surface); }
+	.library-bar-inner, .library { max-width: 72rem; margin-inline: auto; padding-inline: clamp(1rem, 5vw, 3.1rem); }
+	.library-bar-inner { min-height: 3.8rem; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+	.library-bar h1 { margin: 0; color: var(--library-accent); font: 650 1.62rem / 1 Georgia, 'Times New Roman', serif; }
+	.import-button {
+		min-height: 2.15rem;
+		padding: 0.35rem 0.8rem;
+		border-color: var(--library-accent);
+		background: var(--library-accent);
+		color: var(--library-accent-text);
+		font-weight: 600;
+		font-size: 0.88rem;
+		white-space: nowrap;
 	}
-	.import-area input { max-width: 100%; }
+	.import-button:not(:disabled):hover { filter: brightness(1.13); }
+	.import-button:disabled { opacity: 0.53; }
+	.import-button span { margin-inline-end: 0.2rem; }
+	.library { padding-block: clamp(1.5rem, 5vw, 2.6rem) 0; }
+	.library-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.45rem 0.9rem; margin: 0 0 0.95rem; }
+	.library-heading h2 { margin: 0; font: 600 clamp(1.5rem, 3vw, 1.95rem) / 1.1 Georgia, 'Times New Roman', serif; }
+	.library-heading span { font-size: 0.83rem; color: var(--library-muted); }
+	.library.drop-active { outline: 2px dashed var(--link); outline-offset: -0.55rem; }
+	.empty-library {
+		display: grid;
+		place-content: center;
+		min-height: 11rem;
+		padding: 1rem;
+		border: 1px dashed var(--library-line);
+		border-radius: 4px;
+		text-align: center;
+		color: var(--library-muted);
+	}
+	.empty-library strong { color: var(--text); font-weight: 600; }
+	.empty-library p { margin: 0.4rem 0 0; font-size: 0.9rem; }
 	.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; margin-block: 0.75rem; }
+	.storage { border-top: 1px solid var(--library-line); padding-top: 0.8rem; margin-top: 2rem; color: var(--library-muted); font-size: 0.82rem; }
+	.storage :global(summary) { cursor: pointer; }
 </style>

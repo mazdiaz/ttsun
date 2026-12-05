@@ -92,6 +92,21 @@ Reading progress uses the timestamp of the captured reading activity. A delayed 
 
 ### Limits and next step
 
-- The library continues to use a compact list. The bookshelf, generated covers, artwork display and library organization controls belong to Phase 6.5.
+- Phase 6.4 used a compact list until the bookshelf arrived in Phase 6.5.
 - Collections remain local to the current browser profile and origin. Backup/restore remains a follow-up. The version upgrade was verified in Chromium with a synthetic legacy database.
 - The cover file size limit applies to the encoded image. The browser decodes the source before downscaling it.
+
+## Phase 6.5 · Bookshelf
+
+The library defaults to a responsive cover grid and offers a compact list. Generated covers use the collection title and a stable color palette. A local custom cover appears directly on the shelf after upload. Removing it restores the generated cover. Thumbnails keep a 2:3 ratio and crop custom images for display. Custom images load as books enter the viewport.
+
+Search matches the title or source filename. Sort by import date, last opened, title, word count or sentence count. The chosen sort and view persist in local browser preferences. Cards show collection counts and the saved position in the last reading mode. Selecting a book resumes the existing reader session. The library reads collection metadata and saved positions without scanning source rows or reader batches.
+
+The **Import CSV** button and library drop area keep imports on the bookshelf. A successful import clears the search filter so the new book can appear. The **Manage** menu opens a keyboard-accessible dialog for rename, cover changes, and confirmed deletion. Browser storage information and the synthetic compatibility fixtures remain available below the library.
+
+### Verification
+
+- `pnpm check` reported zero errors and warnings. The static build and all 37 Chromium tests passed through `pnpm test`.
+- Tests cover generated and custom covers, offscreen cover loading, keyboard focus during deletion confirmation, search and saved sort/view preferences, mobile overflow, and reading position recovery. Desktop light and phone-width dark layouts were inspected in a disposable Brave session with synthetic collections.
+
+Phase 6.6 is the mining reader interface.
