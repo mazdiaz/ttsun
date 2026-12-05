@@ -361,3 +361,64 @@ test('reader chrome toggles do not reflow, scroll or replace parsed text', async
 	expect(await entry.locator('[data-test-parsed]').evaluate((node, old) => node === old, parsed)).toBe(true);
 	expect(await page.locator('#quick-settings').evaluate((node, old) => node === old, panel)).toBe(true);
 });
+
+
+test('quick-settings numeric readouts update immediately and save without refreshing', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openReader(page);
+	await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+	const panel = page.getByRole('complementary', { name: 'Quick settings' });
+	const checks = [
+		{ name: 'Font size', value: '23', display: '23 px', key: 'fontSize' },
+		{ name: 'Line height', value: '1.9', display: '1.9', key: 'lineHeight' },
+		{ name: 'Entry spacing', value: '10', display: '10 px', key: 'entrySpacing' },
+		{ name: 'Reader width', value: '1000', display: '1000 px', key: 'width' }
+	];
+	for (const item of checks) {
+		const slider = panel.getByRole('slider', { name: item.name, exact: true });
+		const readout = slider.locator('..').locator('.range-value');
+		await slider.press('ArrowRight');
+		await expect(slider).toHaveValue(item.value);
+		await expect(slider).toHaveAttribute('aria-valuetext', item.display);
+		await expect(readout).toHaveAttribute('data-value', item.display);
+		expect(await readout.evaluate(node => getComputedStyle(node, '::before').content)).toBe(JSON.stringify(item.display));
+		expect(await readout.evaluate(node => node.textContent)).toBe('');
+	}
+	// Input without a change event must also commit when closing the panel.
+	const font = panel.getByRole('slider', { name: 'Font size', exact: true });
+	await font.evaluate((input: HTMLInputElement) => {
+		input.value = '29';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	});
+	await expect(font.locator('..').locator('.range-value')).toHaveAttribute('data-value', '29 px');
+	await page.getByRole('button', { name: 'Close quick settings' }).click();
+	expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ttsun:reader-preferences-v1')!).appearance)).toMatchObject({
+		fontSize: 29, lineHeight: 1.9, entrySpacing: 10, width: 1000
+	});
+	await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+	await expect(font).toHaveValue('29');
+	await expect(font.locator('..').locator('.range-value')).toHaveAttribute('data-value', '29 px');
+	await expect(page.locator('#sentence-0')).toHaveCSS('font-size', '29px');
+});
+
+test('arrow paging is disabled while quick settings is visible even with focus outside the panel', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/reader/?mode=sentence&page=2');
+	await expect(page.locator('#sentence-24')).toBeVisible();
+	await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+	const slider = page.getByRole('slider', { name: 'Font size', exact: true });
+	await slider.press('ArrowLeft');
+	await expect(slider).toHaveValue('21');
+	await slider.press('ArrowRight');
+	await expect(slider).toHaveValue('22');
+	await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+	await page.keyboard.press('ArrowLeft');
+	await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+	await expect(page).toHaveURL(/page=2$/);
+	await expect(page.locator('#sentence-24')).toBeVisible();
+	await page.getByRole('button', { name: 'Close quick settings' }).click();
+	await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+	await page.keyboard.press('ArrowLeft');
+	await expect(page).toHaveURL(/page=1$/);
+	await expect(page.locator('#sentence-0')).toBeVisible();
+});

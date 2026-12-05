@@ -303,3 +303,30 @@ test('a failed page save keeps the existing batch and can be retried', async ({ 
 	await expect(page.locator('#sentence-24')).toBeVisible();
 	await expect(page).toHaveURL(/page=2/);
 });
+
+
+test('manual refresh reloads the current page and restores the current entry', async ({ page }) => {
+	await page.setViewportSize({ width: 1000, height: 560 });
+	await page.goto('/reader/?mode=sentence&page=1');
+	await expect(page.locator('#sentence-0')).toBeVisible();
+	await page.getByRole('link', { name: 'Next', exact: true }).click();
+	await expect(page.locator('#sentence-24')).toBeVisible();
+	const entry = page.locator('#sentence-30');
+	await entry.evaluate(node => node.scrollIntoView({ block: 'start' }));
+	await expect.poll(async () => Math.round((await entry.boundingBox())?.y ?? -1)).toBe(68);
+	await page.evaluate(() => document.documentElement.dataset.beforeRefresh = 'yes');
+	await page.getByRole('button', { name: 'Refresh page', exact: true }).click();
+	await expect(page.locator('html')).not.toHaveAttribute('data-before-refresh');
+	await expect(page).toHaveURL(/mode=sentence&page=2$/);
+	await expect.poll(async () => Math.round((await entry.boundingBox())?.y ?? -1)).toBe(68);
+	await expect(page.getByRole('button', { name: 'Page 2 of 2', exact: true })).toBeVisible();
+});
+
+test('refresh remains usable at narrow widths', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.goto('/reader/?mode=vocabulary&page=2');
+	const refresh = page.getByRole('button', { name: 'Refresh page', exact: true });
+	await expect(refresh).toBeEnabled();
+	await expect(refresh).toBeInViewport();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

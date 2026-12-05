@@ -56,13 +56,18 @@
 		return `${base}/reader/?${params}`;
 	}
 
-	const appearanceUpdates = scheduleAppearance((patch) => {
+	const appearanceUpdates = scheduleAppearance(() => {
 		captureAnchor();
 		const current = anchor;
-		appearance = { ...appearance, ...patch };
 		paintReaderAppearance(appearance);
 		restoreEntry(current);
 	}, (success) => { appearanceError = !success; });
+
+	function updateAppearance(patch: Partial<Appearance>) {
+		// Update control values immediately; only the expensive reader paint is coalesced.
+		appearance = { ...appearance, ...patch };
+		appearanceUpdates.update(patch);
+	}
 
 	function anchorLine() {
 		const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--reader-anchor-gap'));
@@ -222,9 +227,34 @@
 		void navigateTo(event.currentTarget.href, allowUnsaved);
 	}
 
+	async function refreshPage() {
+		if (!ready || navigating) return;
+		appearanceUpdates.flush();
+		navigating = true;
+		pageNavigationError = '';
+		window.clearTimeout(saveTimer);
+		saveTimer = undefined;
+		captureAnchor();
+		// Explicit refresh is a deliberate reading action. Save the currently
+		// displayed entry before reloading, even if the reader hasn't scrolled.
+		anchorActivityAt = performance.timeOrigin + performance.now();
+		if (!(await savePosition(anchor))) {
+			navigating = false;
+			return;
+		}
+		try {
+			replaceState(readerUrl(mode, page), {});
+			window.location.reload();
+		} catch (cause) {
+			pageNavigationError = storageError(cause, 'Could not refresh this page. Try again.');
+			navigating = false;
+		}
+	}
+
 	// Chrome is a fixed overlay. Showing it must not measure, reflow or scroll
 	// the native reading region, especially after an extension has annotated it.
 	function toggleControls() {
+		if (settingsOpen) appearanceUpdates.flush();
 		if (focusMode) {
 			focusMode = false;
 			controlsOpen = true;
@@ -240,6 +270,7 @@
 	}
 
 	function enterFocus() {
+		if (settingsOpen) appearanceUpdates.flush();
 		controlsOpen = settingsOpen = jumpOpen = false;
 		focusMode = true;
 		void tick().then(() => controlsButton.focus({ preventScroll: true }));
@@ -251,6 +282,7 @@
 	}
 
 	async function closeSettings() {
+		appearanceUpdates.flush();
 		settingsOpen = false;
 		await tick();
 		settingsButton?.focus({ preventScroll: true });
@@ -357,12 +389,21 @@
 			if (!ready || navigating || settingsOpen || jumpOpen || event.defaultPrevented || event.isComposing ||
 				event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
 				(event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
-			const target = event.composedPath()[0];
+			const path = event.composedPath();
+			const target = path[0];
 			if (!(target instanceof Element)) return;
+			const panel = document.getElementById('quick-settings');
+			const focused = document.activeElement;
+			// Also check actual panel visibility and focus, not just component state.
+			// This keeps paging disabled even when focus moves back to the text.
+			if (panel && (!panel.hidden || path.includes(panel) || panel.contains(focused))) return;
+			const interactive = 'input, textarea, select, a, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="tab"], [role="tablist"], [role="dialog"], [role="listbox"], [role="menu"]';
+			if (path.some(node => node instanceof Element && node.matches(interactive)) ||
+				(focused instanceof Element && focused.closest(interactive))) return;
 			// Never capture arrows from form controls, popups, extension UI or selected text.
 			if (target !== document.body && target !== document.documentElement &&
 				!textRegion.contains(target) && target !== controlsButton) return;
-			if (target.closest('input, textarea, select, a, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="listbox"], [role="menu"]')) return;
+			if (target.closest(interactive)) return;
 			if (document.querySelector('dialog[open]') || document.getSelection()?.toString()) return;
 			const destination = page + (event.key === 'ArrowRight' ? 1 : -1);
 			if (destination < 1 || destination > pageCount) return;
@@ -543,6 +584,9 @@
 					<Icon name="next" size={17} />
 				</a>
 			{/if}
+			<button class="icon-button reader-refresh" type="button" aria-label="Refresh page" title="Refresh page for fresh Migaku analysis" disabled={!ready || navigating} onclick={refreshPage}>
+				<Icon name="refresh" size={17} />
+			</button>
 		</nav>
 		<form id="page-jump" class="notice page-jump" aria-label="Jump to page" hidden={!jumpOpen} onsubmit={(event) => {
 			event.preventDefault();
@@ -562,7 +606,7 @@
 
 		<QuickSettings open={settingsOpen} {appearance} {appearanceError} draft={draftBatchSizes} committed={batchPreferences}
 			activeMode={collectionId === null ? undefined : mode} disabled={navigating} {batchNotice}
-			onAppearance={appearanceUpdates.update} onCommit={appearanceUpdates.flush}
+			onAppearance={updateAppearance} onCommit={appearanceUpdates.flush}
 			onBatchChange={(mode, size) => (draftBatchSizes[mode] = size)} onApply={applyBatchSizes} onClose={closeSettings} />
 
 {#if loadError}
@@ -577,12 +621,12 @@
 	<p class={ready ? 'position-error' : 'reader-message'} role="status">{storageNotice}</p>
 {/if}
 
-{#if pageNavigationError}
-	<p class="position-error" role="alert">{pageNavigationError} <button type="button" onclick={() => window.location.reload()}>Refresh</button></p>
-{/if}
-
 {#if positionError && !storageNotice}
-	<p class="position-error" role="alert">The reading position could not be saved. Try again or return to Ttsun.</p>
+	<p class="position-error" role="alert">The reading position could not be saved. Try again or return to Ttsun.
+		{#if pageNavigationError}<button type="button" onclick={refreshPage}>Refresh</button>{/if}
+	</p>
+{:else if pageNavigationError}
+	<p class="position-error" role="alert">{pageNavigationError} <button type="button" onclick={refreshPage}>Refresh</button></p>
 {/if}
 
 <main class="reader-text" data-reader-text data-resumable lang="ja" bind:this={textRegion}></main>
@@ -639,6 +683,8 @@
 	.batch-navigation { grid-column: 2; grid-row: 1; justify-content: center; }
 	.batch-navigation :is(button, a) { min-height: 40px; white-space: nowrap; }
 	.batch-navigation a[aria-disabled='true'] { opacity: .6; cursor: default; }
+	.reader-refresh { color: var(--link); flex-shrink: 0; }
+	@media (pointer: coarse) { .batch-navigation .reader-refresh { min-width: 44px; min-height: 44px; } }
 	.saved-position { grid-column: 3; grid-row: 1; justify-self: end; display: grid; gap: 8px; margin: 0; width: min(198px, 100%); font-size: 12px; font-variant-numeric: tabular-nums; }
 	.saved-position progress { width: 100%; height: 4px; }
 	.page-jump { position: absolute; inset: auto 50% calc(100% + 64px) auto; transform: translateX(50%); display: grid; gap: 0.45rem; width: min(300px, calc(100vw - 32px)); box-sizing: border-box; }
