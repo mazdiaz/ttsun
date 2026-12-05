@@ -7,6 +7,7 @@ export interface StudyEntry {
 	reading: string;
 	meaning: string;
 	sentence: string;
+	occurrences: number | undefined;
 }
 export const STUDY_PAGE_SIZE = 25;
 const column = (headers: string[], names: string[]) => {
@@ -22,8 +23,17 @@ export function studyColumns(headers: string[]) {
 	return {
 		reading: column(headers, ['readingkana', 'reading', 'kana']),
 		meaning: column(headers, ['definitions', 'definition', 'meanings', 'meaning', 'gloss']),
-		sentence: column(headers, ['examplesentence', 'sentence'])
+		sentence: column(headers, ['examplesentence', 'sentence']),
+		occurrences: column(headers, ['occurences', 'occurrences', 'occurrencecount', 'occurencecount', 'occurrence', 'occurence'])
 	};
+}
+
+export function occurrenceCount(value: string | undefined): number | undefined {
+	const text = value?.trim();
+	// Do not turn missing, fractional or malformed data into a zero count.
+	if (!text || !/^\d+$/.test(text)) return undefined;
+	const count = Number(text);
+	return Number.isSafeInteger(count) && count >= 0 ? count : undefined;
 }
 
 /** Resolve vocabulary entries back to their own source rows, not the deduplicated
@@ -43,7 +53,8 @@ export function readStudyEntries(db: CollectionsDatabase, collection: Collection
 				index: entry.index, word: entry.text,
 				reading: row.fields[columns.reading]?.trim() ?? '',
 				meaning: row.fields[columns.meaning]?.trim() ?? '',
-				sentence: row.fields[columns.sentence]?.trim() ?? ''
+				sentence: row.fields[columns.sentence]?.trim() ?? '',
+				occurrences: occurrenceCount(row.fields[columns.occurrences])
 			};
 		}));
 	});
@@ -131,4 +142,63 @@ export function meaningPreview(meaning: string) {
 		if (boundary >= 130) preview = preview.slice(0,boundary);
 	}
 	return { text: preview, full: text, expandable: preview.length < text.length };
+}
+
+
+export type StudyOrder = 'original' | 'most' | 'least' | 'shuffle';
+export const STUDY_ORDERS: ReadonlyArray<{value: StudyOrder; label: string}> = [
+	{value:'original',label:'Original CSV order'},
+	{value:'most',label:'Most frequent first'},
+	{value:'least',label:'Least frequent first'},
+	{value:'shuffle',label:'Shuffled'}
+];
+export const MINIMUM_OCCURRENCES = [0, 2, 5, 10] as const;
+
+/** A bounded, lazy metadata scan. Cache only numeric counts, not full CSV rows. */
+export async function readOccurrenceCounts(db: CollectionsDatabase, collection: Collection, cancelled: () => boolean) {
+	const column = studyColumns(collection.headers).occurrences;
+	const counts = new Map<number, number>();
+	if (column < 0) return counts;
+	for (let start = 0; start < collection.counts.vocabulary; start += 250) {
+		if (cancelled()) return undefined;
+		const end = Math.min(start + 250, collection.counts.vocabulary);
+		const tx = db.transaction(['vocabulary', 'sourceRows']);
+		await finishTransaction(tx, async () => {
+			const vocabulary = await tx.objectStore('vocabulary').getAll(IDBKeyRange.bound([collection.id,start],[collection.id,end],false,true));
+			const rows = tx.objectStore('sourceRows');
+			await Promise.all(vocabulary.map(async entry => {
+				const row = await rows.get([collection.id,entry.rowIndex]);
+				if (!row) throw new Error('Original CSV row is unavailable.');
+				const count = occurrenceCount(row.fields[column]);
+				if (count !== undefined) counts.set(entry.index,count);
+			}));
+		});
+		if (cancelled()) return undefined;
+	}
+	return counts;
+}
+
+/** Generate one permutation per Study visit so paging and filters don't reshuffle. */
+export function shuffledRanks(count: number) {
+	const indices = Array.from({length:count},(_,i)=>i);
+	for (let i = count - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i+1));
+		[indices[i],indices[j]] = [indices[j],indices[i]];
+	}
+	const ranks = new Uint32Array(count);
+	for (let i = 0; i < count; i++) ranks[indices[i]] = i;
+	return ranks;
+}
+
+export function orderStudyIndices(indices: number[], order: StudyOrder, minimum: number, counts?: Map<number, number>, ranks?: Uint32Array) {
+	const result = minimum > 0 ? indices.filter(index => (counts?.get(index) ?? -1) >= minimum) : [...indices];
+	if (order === 'most' || order === 'least') {
+		result.sort((a,b) => {
+			const x = counts?.get(a), y = counts?.get(b);
+			if (x === undefined) return y === undefined ? a-b : 1;
+			if (y === undefined) return -1;
+			return (order === 'most' ? y-x : x-y) || a-b;
+		});
+	} else if (order === 'shuffle' && ranks) result.sort((a,b)=>ranks[a]-ranks[b]);
+	return result;
 }
