@@ -89,7 +89,7 @@ test('offers cancel, open existing and independent copy for identical bytes', as
 	await page.getByRole('link', { name: 'Open existing' }).click();
 	await expect(page.locator('[data-reader-text] > p')).toHaveText(['夜空']);
 	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
-	await expect(page.getByText('Sentences unavailable')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Sentences unavailable' })).toBeVisible();
 	await page.getByRole('link', { name: 'Library', exact: true }).click();
 	await selectCsv(page, 'Renamed.csv', 'Word\n夜空\n');
 	await page.getByRole('button', { name: 'Import independent copy' }).click();
