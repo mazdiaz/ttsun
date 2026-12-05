@@ -21,3 +21,6 @@
 6. Test real desktop Migaku workflow and cross-browser behavior; verify responsive mobile/tablet layouts without requiring mobile extension parity; deploy only after core acceptance checks.
 
 See [development progress](development-progress.md) for implementation and verification results and the [deployment guide](deployment.md) for hosted acceptance and production approval.
+
+## Phase 10 — Feature expansion
+Owner approved the four foundational additions after using the updated preview. Implement in this proposed order: 10.1 backup/restore; 10.2 collection-wide search; 10.3 bookmarks; 10.4 vertical Japanese reading. Keep offline/local-first, fast native reader and extension compatibility. Do not add accounts, syncing or unrelated feature expansion. Test each feature independently and obtain hosted approval before deploying. The first backup candidate uses versioned JSON, a 128 MiB cap and non-destructive restore by collection ID with opt-in settings restoration. These are implementation choices subject to owner feedback. Search should reach all entries without parsing chrome; bookmarks should store stable collection/mode/index references; vertical reading requires a separate layout/anchor/Migaku validation pass.

@@ -6,6 +6,7 @@
 	import { scheduleAppearance } from '$lib/reader/appearance-updates';
 	import { base } from '$app/paths';
 	import StorageStatus from '$lib/collections/StorageStatus.svelte';
+	import BackupPanel from '$lib/collections/BackupPanel.svelte';
 	import { DEFAULT_LIBRARY_PREFERENCES, readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS } from '$lib/collections/library';
 	import AppearanceFields from '$lib/reader/AppearanceFields.svelte';
 	import BatchSizeFields from '$lib/reader/BatchSizeFields.svelte';
@@ -164,6 +165,12 @@
 					<section aria-labelledby="storage-title">
 						<h2 class="section-heading" id="storage-title">Data &amp; storage</h2>
 						<StorageStatus expanded />
+						<BackupPanel onRestored={() => {
+							reader = readReaderPreferences();
+							draftBatchSizes = { ...reader.batchSizes };
+							library = readLibraryPreferences();
+							paintReaderAppearance(reader.appearance);
+						}} />
 					</section>
 				{:else}
 					<section aria-labelledby="about-title">
