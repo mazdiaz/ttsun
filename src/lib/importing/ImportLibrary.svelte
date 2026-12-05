@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Brand from '$lib/ui/Brand.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
 	import { BLOCKED_STORAGE, CLOSED_STORAGE, commitImport, findDuplicate, openCollections, storageError, type Collection, type CollectionsDatabase } from '$lib/collections/database';
@@ -260,12 +262,12 @@
 
 <header class="library-bar">
 	<div class="library-bar-inner">
-		<h1>Ttsun</h1>
+		<h1><Brand /></h1>
 		<div class="library-actions">
-		<a class="settings-link" href="{base}/settings/" data-sveltekit-reload>Settings</a>
+		<a class="control quiet settings-link" href="{base}/settings/" data-sveltekit-reload><Icon name="settings" size={18} /> Settings</a>
 		<div role="group" aria-label="Import Jiten CSV" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
-			<button id="import-jiten-csv" class="import-button" type="button" disabled={!available || phase !== undefined} onclick={() => picker.click()}>
-				<span aria-hidden="true">＋</span> Import CSV
+			<button id="import-jiten-csv" class="primary import-button" type="button" disabled={!available || phase !== undefined} onclick={() => picker.click()}>
+				<Icon name="plus" size={18} /> Import CSV
 			</button>
 			<input
 				class="visually-hidden"
@@ -288,7 +290,7 @@
 
 <section class="library" class:drop-active={dropActive} aria-labelledby="library-heading" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
 	<div class="library-heading">
-		<h2 id="library-heading">Library</h2>
+		<h2 class="heading" id="library-heading">Library</h2>
 		{#if collections.length}<span>{collections.length} {collections.length === 1 ? 'collection' : 'collections'}</span>{/if}
 	</div>
 	{#if phase === 'duplicate'}
@@ -314,14 +316,18 @@
 	{:else if notice}
 		<p role="status">{notice}</p>
 	{/if}
-	{#if error}<p role="alert">{error}</p>{/if}
+	{#if error}<p class="notice" role="alert">{error}</p>{/if}
 	{#if storageNotice}<p role="status">{storageNotice}</p>{/if}
 
 	{#if database && available}<CollectionList {database} {collections} {lastImportedId} onChange={collectionManaged} />{/if}
 	{#if available && !collections.length}
 		<div class="empty-library">
-			<strong>No collections yet</strong>
-			<p>Drop a Jiten CSV here or use Import CSV.</p>
+			<Brand markOnly size={40} />
+			<h3 class="section-heading">No collections yet</h3>
+			<p>Import or drop a Jiten CSV to start reading. Your collections stay in this browser.</p>
+			<button class="primary" type="button" aria-label="Choose a Jiten CSV" disabled={phase !== undefined} onclick={() => picker.click()}>
+				<Icon name="plus" size={18} /> Import a CSV
+			</button>
 		</div>
 	{:else if !available && !storageNotice}
 		<p role="status">Opening the library…</p>
@@ -330,44 +336,30 @@
 </section>
 
 <style>
-	.library-bar { border-bottom: 1px solid var(--library-line); background: var(--library-surface); }
-	.library-bar-inner, .library { max-width: 72rem; margin-inline: auto; padding-inline: clamp(1rem, 5vw, 3.1rem); }
-	.library-bar-inner { min-height: 3.8rem; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
-	.library-bar h1 { margin: 0; color: var(--library-accent); font: 650 1.62rem / 1 Georgia, 'Times New Roman', serif; }
-	.library-actions { display: flex; align-items: center; gap: clamp(0.65rem, 2.5vw, 1.15rem); }
-	.settings-link { color: var(--library-accent); font-size: 0.88rem; text-decoration: none; }
-	.settings-link:hover { text-decoration: underline; }
-	.import-button {
-		min-height: 2.15rem;
-		padding: 0.35rem 0.8rem;
-		border-color: var(--library-accent);
-		background: var(--library-accent);
-		color: var(--library-accent-text);
-		font-weight: 600;
-		font-size: 0.88rem;
-		white-space: nowrap;
-	}
-	.import-button:not(:disabled):hover { filter: brightness(1.13); }
-	.import-button:disabled { opacity: 0.53; }
-	.import-button span { margin-inline-end: 0.2rem; }
-	.library { padding-block: clamp(1.5rem, 5vw, 2.6rem) 0; }
-	.library-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.45rem 0.9rem; margin: 0 0 0.95rem; }
-	.library-heading h2 { margin: 0; font: 600 clamp(1.5rem, 3vw, 1.95rem) / 1.1 Georgia, 'Times New Roman', serif; }
-	.library-heading span { font-size: 0.83rem; color: var(--library-muted); }
+	.library-bar { border-bottom: 1px solid var(--border); background: var(--surface); }
+	.library-bar-inner, .library { box-sizing: border-box; max-width: var(--content-width); margin-inline: auto; padding-inline: var(--gutter); }
+	.library-bar-inner { min-height: 56px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; padding-block: 6px; }
+	.library-bar h1 { display: flex; margin: 0; }
+	.library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+	.import-button { white-space: nowrap; }
+	.library { padding-block: clamp(1.5rem, 4vw, 3rem) 0; }
+	.library-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.25rem; }
+	.library-heading span { font-size: 0.83rem; color: var(--muted); }
 	.library.drop-active { outline: 2px dashed var(--link); outline-offset: -0.55rem; }
 	.empty-library {
 		display: grid;
-		place-content: center;
-		min-height: 11rem;
-		padding: 1rem;
-		border: 1px dashed var(--library-line);
-		border-radius: 4px;
+		justify-items: center;
+		align-content: center;
+		gap: 0.75rem;
+		min-height: 14rem;
+		padding: 1.5rem;
+		border: 1px dashed var(--control-border);
+		border-radius: 12px;
+		background: var(--surface);
 		text-align: center;
-		color: var(--library-muted);
 	}
-	.empty-library strong { color: var(--text); font-weight: 600; }
-	.empty-library p { margin: 0.4rem 0 0; font-size: 0.9rem; }
+	.empty-library p { max-width: 32ch; margin: 0 0 0.25rem; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
 	.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; margin-block: 0.75rem; }
-	.storage { border-top: 1px solid var(--library-line); padding-top: 0.8rem; margin-top: 2rem; color: var(--library-muted); font-size: 0.82rem; }
-	.storage :global(summary) { cursor: pointer; }
+	.storage { border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 2rem; color: var(--muted); font-size: 0.82rem; }
+	@media (max-width: 25rem) { .settings-link :global(svg) { display: none; } }
 </style>

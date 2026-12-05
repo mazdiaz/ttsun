@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/ui/Icon.svelte';
 	import { onMount, tick } from 'svelte';
 	import { base } from '$app/paths';
 	import BookCover from './BookCover.svelte';
@@ -170,8 +171,8 @@
 				{#each SORT_OPTIONS as [value, label]}<option {value}>{label}</option>{/each}
 			</select>
 			<div class="view-toggle" role="group" aria-label="Library view">
-				<button type="button" aria-label="Grid view" aria-pressed={view === 'grid'} onclick={() => changeView('grid')}>Grid</button>
-				<button type="button" aria-label="List view" aria-pressed={view === 'list'} onclick={() => changeView('list')}>List</button>
+				<button type="button" aria-label="Grid view" aria-pressed={view === 'grid'} onclick={() => changeView('grid')}><Icon name="grid" size={16} /><span>Grid</span></button>
+				<button type="button" aria-label="List view" aria-pressed={view === 'list'} onclick={() => changeView('list')}><Icon name="list" size={16} /><span>List</span></button>
 			</div>
 		</div>
 	</div>
@@ -193,7 +194,7 @@
 							<progress value={progress.entry} max={progress.count} aria-label="Saved position for {collection.title}"></progress>
 						{/if}
 					</div>
-					<button class="book-menu" type="button" aria-label="Manage {collection.title}" aria-haspopup="dialog" title="Manage collection" disabled={busy} onclick={(event) => openManager(collection, event.currentTarget)}>⋯</button>
+					<button class="book-menu icon-button quiet" type="button" aria-label="Manage {collection.title}" aria-haspopup="dialog" title="Manage collection" disabled={busy} onclick={(event) => openManager(collection, event.currentTarget)}><Icon name="more" size={20} /></button>
 				</div>
 			</li>
 		{/each}
@@ -232,7 +233,7 @@
 				<p>Permanently delete <strong>{selected.title}</strong> and its saved reading positions from this browser?</p>
 				<div class="actions">
 					<button type="button" bind:this={cancelDeleteButton} disabled={busy} onclick={cancelDeletion}>Cancel deletion</button>
-					<button type="button" disabled={busy} onclick={() => manage((id) => deleteCollection(database, id), 'Could not delete the collection.')}>Permanently delete</button>
+					<button class="danger" type="button" disabled={busy} onclick={() => manage((id) => deleteCollection(database, id), 'Could not delete the collection.')}>Permanently delete</button>
 				</div>
 			{:else}
 				<button type="button" bind:this={deleteButton} disabled={busy} onclick={showDeletion}>Delete collection</button>
@@ -247,27 +248,18 @@
 	.shelf-tools, .display-tools, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
 	.shelf-tools { justify-content: space-between; margin-bottom: 1.4rem; }
 	.search-field { flex: 0 1 19rem; min-width: 0; }
-	input[type='search'], .manage-panel input:not([type='file']) {
-		width: 100%;
-		box-sizing: border-box;
-		min-height: 2.2rem;
-		padding: 0.35rem 0.6rem;
-		border: 1px solid var(--library-line);
-		border-radius: 4px;
-		background: var(--library-surface);
-		color: var(--text);
-		font: inherit;
-	}
+	input[type='search'] { width: 100%; }
 	.view-toggle { display: inline-flex; }
 	.view-toggle button + button { margin-inline-start: -1px; }
+	.view-toggle button:focus-visible { z-index: 1; }
 	.view-toggle button:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
 	.view-toggle button:last-child { border-start-start-radius: 0; border-end-start-radius: 0; }
-	.view-toggle button[aria-pressed='true'] { background: var(--library-selected); color: var(--library-selected-text); }
-	.empty-search { padding-block: 2rem; color: var(--library-muted); }
+	.view-toggle button[aria-pressed='true'] { background: var(--selected); color: var(--text); }
+	.empty-search { padding-block: 2rem; color: var(--muted); }
 	.collections {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(9.4rem, 100%), 1fr));
-		gap: 1.65rem clamp(0.85rem, 2.4vw, 1.7rem);
+		grid-template-columns: repeat(auto-fill, minmax(min(9.4rem, 100%), 11rem));
+		gap: 1.75rem clamp(1rem, 2.4vw, 2rem);
 		padding: 0;
 		margin: 0;
 		list-style: none;
@@ -286,42 +278,22 @@
 		font-weight: 650;
 	}
 	.book-details { display: flex; justify-content: space-between; align-items: start; gap: 0.25rem; margin-top: 0.27rem; }
-	.book-meta { display: grid; gap: 0.2rem; min-width: 0; flex: 1; color: var(--library-muted); }
-	.book-meta small { font-size: 0.74rem; overflow-wrap: anywhere; }
+	.book-meta { display: grid; gap: 0.2rem; min-width: 0; flex: 1; color: var(--muted); }
+	.book-meta small { font-size: 0.78rem; overflow-wrap: anywhere; }
 	.book-meta progress { width: min(100%, 6rem); height: 0.28rem; accent-color: var(--link); }
-	.book-menu {
-		min-width: 2rem;
-		min-height: 2rem;
-		padding: 0.1rem 0.32rem;
-		border: 1px solid transparent;
-		background: transparent;
-		color: var(--library-muted);
-		font: 700 1.1rem / 1 system-ui, sans-serif;
-	}
-	.book-menu:hover { border-color: var(--library-line); background: var(--library-surface); }
+	.book-menu { margin-inline-end: -0.3rem; color: var(--muted); }
 	.list-view { display: block; }
 	.list-view li {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(8rem, 0.6fr);
 		align-items: center;
 		gap: 0.5rem;
-		border-bottom: 1px solid var(--library-line);
+		border-bottom: 1px solid var(--border);
 		padding-block: 0.65rem;
 	}
 	.list-view .book-link { display: flex; align-items: center; min-width: 0; gap: 0.7rem; }
 	.list-view .cover-frame { flex: 0 0 2.6rem; --cover-title-size: 0.36rem; }
 	.list-view .book-details { margin: 0; }
-	dialog {
-		box-sizing: border-box;
-		width: min(calc(100% - 1.5rem), 29rem);
-		max-height: 90vh;
-		padding: 1.1rem;
-		border: 1px solid var(--library-line);
-		border-radius: 6px;
-		background: var(--library-surface);
-		color: var(--text);
-	}
-	dialog::backdrop { background: #131a2280; }
 	.manage-header { display: flex; justify-content: space-between; align-items: center; gap: 0.35rem; }
 	.manage-header h3 { margin: 0; font-size: 1.08rem; }
 	.manage-panel { display: grid; gap: 0.8rem; margin-top: 1rem; }
@@ -334,7 +306,7 @@
 	@media (max-width: 30rem) {
 		.shelf-tools { align-items: stretch; }
 		.search-field { flex: 1 0 100%; }
-		.collections { grid-template-columns: repeat(auto-fill, minmax(min(8.4rem, 100%), 1fr)); }
+		.collections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 		.list-view li { grid-template-columns: minmax(0, 1fr); }
 		.list-view .book-details { padding-inline-start: 3.3rem; }
 	}

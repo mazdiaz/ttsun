@@ -103,7 +103,7 @@
 		padding: 11% 8%;
 		border: 1px solid color-mix(in srgb, var(--book-trim) 68%, transparent);
 		text-align: center;
-		background: repeating-linear-gradient(145deg, #ffffff08 0 1px, transparent 1px 5px);
+		background: linear-gradient(160deg, #ffffff12, transparent 60%);
 	}
 	.binding span {
 		display: -webkit-box;
