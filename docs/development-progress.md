@@ -173,3 +173,7 @@ The review cleared MIT for Ttsun’s original code, with `mazdiaz` as the copyri
 ## Phase 9 · Quiet Editorial UI/UX refinement
 
 On 2026-12-05, the owner approved the consolidated [design system](09-design-system.md) as an implementation baseline (D27). The [Codex handoff](09-codex-handoff.md) covers shared tokens, bookshelf, reader controls, quick settings, global settings and responsive/interaction polish. Preserve the working app engine, schema, local data, and Migaku behavior. No redesign code or tests have been executed at this planning approval; Phase 8 release gates remain open. Separate approval required to update the hosted acceptance preview or promote to production.
+
+### Phase 9 visual review
+
+Initial redesign branch codex/phase-9-quiet-editorial was reviewed; visual fidelity and controls need corrections, and merge was not recommended. D28 establishes Figma as the visual reference after owner acceptance. D29 approves the floating-corner reader layout in response to the owner's observed Migaku top-bar conflict. Revised Figma frames are linked in [visual correction reference](09-figma-review.md). No app code, live extension regression testing, merge or hosted deployment in this planning step. Full visual acceptance remains open.

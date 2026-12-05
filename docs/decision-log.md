@@ -27,7 +27,6 @@
 | D17 | Cloudflare is the hosting provider | Project owner reconfirmed the previously agreed provider on 2026-12-05; retain the portable static architecture. Workers Static Assets was subsequently approved in D18. |
 | D18 | Deploy the static build on Cloudflare Workers Static Assets | Project owner approved the proposed method on 2026-12-05. Serve the existing static SvelteKit output without adding a Worker script, SSR or a backend. Canonical hostname strategy was subsequently approved in D19; production promotion remains separate. |
 | D19 | Use the free Cloudflare workers.dev HTTPS hostname initially | Project owner selected option A on 2026-12-05 for the personal-use release. No custom domain purchase. Confirm the exact assigned hostname during setup and keep it stable for browser-local storage; implement and test backup/restore before a future origin migration. |
-
 | D20 | MIT License for Ttsun's original code | Project owner approved on 2026-12-05. The [Phase 8 license review](license-review.md) confirmed attribution and recorded the upstream notices shipped with the build. |
 
 ## UI/UX refinement (Phase 9)
@@ -41,6 +40,8 @@
 | D25 | Carry forward the global settings direction | Owner continued from global settings on 2026-12-05. Categorized Appearance, Mining, Library, Data & storage and About; shared preference controls, live preview on settings route, clear local-storage explanation and confirmed settings-only reset. No feature or preference schema expansion. |
 | D26 | Carry forward responsive and interaction refinement | Owner continued to design-system consolidation on 2026-12-05. Fluid desktop-first layouts, accessible interaction states, restrained chrome-only motion, accurate import feedback and regression checks. Exact sizes remain adjustable. |
 | D27 | Approve Quiet Editorial v1.0 implementation baseline | Owner gave go-ahead on 2026-12-05. Codex may implement the documented UI refinement incrementally, preserving the working reader engine and data. Exact visual details may be adjusted for verified accessibility/performance/Migaku reasons. Hosted preview updates and production promotion remain separate approvals. |
+| D28 | Use Figma as visual source of truth after acceptance | Owner chose editable Figma designs before further Codex redesign; GitHub remains authoritative for code and functional/architectural requirements. Full visual acceptance remains pending. |
+| D29 | Replace reader header with floating bottom-corner controls (Option B) | Owner reported Migaku top toolbar blocks reader actions; owner confirmed dictionary popup adjusts above/below sentences and accepted revised design. Supersedes D23 header positioning only. Live collision and scroll/anchor testing remain required. |
 
 ## Proposed working implementation choices
 Local-only v1, CSV first, first-occurrence sentence deduplication, missing sentence omission, preserve original rows, independent positions and batch sizes, full-page navigation, plain HTML, auto-save, compact 8px spacing, Gothic 22px, system theme, width 900px, 200 sentences/500 words, IndexedDB + localStorage, grid/list library, no custom dictionaries/known-word tracking/cards. Accepted as working direction where not explicitly rejected; not all defaults were individually approved.

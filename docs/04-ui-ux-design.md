@@ -88,3 +88,7 @@ Acceptance: contrast targets WCAG AA (4.5:1 normal text, 3:1 large text and rele
 ### Consolidated design system
 
 See [Quiet Editorial design system v1.0](09-design-system.md) for approved working tokens, identity, component specifications and acceptance criteria (D27). The owner authorized incremental Codex implementation on 2026-12-05; earlier Phase 4 tokens are historical proposals where superseded by the refined palette. No application code changes or production promotion at the approval step. See [Phase 9 handoff](09-codex-handoff.md).
+
+### Phase 9 visual correction — D28/D29
+
+[Figma review reference](09-figma-review.md) supersedes earlier reader header placement: use floating bottom-corner Library and controls buttons, expanded bottom toolbar, and a bottom close action for quick settings. Owner accepted this design after observing Migaku's toolbar overlap and dynamic popup positioning. Do not depend on extension internals. Keep reading text, anchors, data and mining logic intact. Full Figma visual acceptance and real browser checks remain pending.
