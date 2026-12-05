@@ -9,7 +9,7 @@
 | 5 Technical architecture | Specified with Cloudflare Workers Static Assets and MIT for original code |
 | 6 Development | Implemented through Phase 6.8 and verified locally |
 | 7 Real Migaku compatibility testing | Project owner confirmed Full Power on the updated reader in Brave |
-| 8 Deployment | Cloudflare HTTPS preview is live. Hosted Migaku acceptance and production approval are pending. |
+| 8 Deployment | Cloudflare HTTPS preview is live. The owner confirmed hosted Migaku Full Power in Brave. Disposable card saving, live Chrome verification and production approval are pending. |
 
 ## Development sequence (proposed)
 1. Early technical proof of concept: local import + plain HTML reader + real Migaku parsing and navigation. Use findings to refine architecture before heavy UI development.
