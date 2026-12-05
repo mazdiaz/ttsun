@@ -91,4 +91,4 @@ See [Quiet Editorial design system v1.0](09-design-system.md) for approved worki
 
 ### Phase 9 visual correction — D28/D29
 
-[Figma review reference](09-figma-review.md) supersedes earlier reader header placement: use floating bottom-corner Library and controls buttons, expanded bottom toolbar, and a bottom close action for quick settings. Owner accepted this design after observing Migaku's toolbar overlap and dynamic popup positioning. Do not depend on extension internals. Keep reading text, anchors, data and mining logic intact. Full Figma visual acceptance and real browser checks remain pending.
+[Figma review reference](09-figma-review.md) supersedes earlier reader header placement: use floating bottom-corner Library and controls buttons, expanded bottom toolbar, and a bottom close action for quick settings. Owner accepted this design after observing Migaku's toolbar overlap and dynamic popup positioning. Do not depend on extension internals. Keep reading text, anchors, data and mining logic intact. D30 accepts Figma Revision 4 as the visual implementation baseline. Actual rendered app acceptance and real browser checks remain pending.

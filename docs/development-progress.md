@@ -177,3 +177,7 @@ On 2026-12-05, the owner approved the consolidated [design system](09-design-sys
 ### Phase 9 visual review
 
 Initial redesign branch codex/phase-9-quiet-editorial was reviewed; visual fidelity and controls need corrections, and merge was not recommended. D28 establishes Figma as the visual reference after owner acceptance. D29 approves the floating-corner reader layout in response to the owner's observed Migaku top-bar conflict. Revised Figma frames are linked in [visual correction reference](09-figma-review.md). No app code, live extension regression testing, merge or hosted deployment in this planning step. Full visual acceptance remains open.
+
+### D30 · Figma-based correction pass authorized
+
+Owner accepted Figma Revision 4 on 2026-12-05. Continue existing Phase 9 branch using the [Figma visual reference](09-figma-review.md). Initial branch head at handoff: ad5006b; no open PR visible via GitHub connector. No app code changed during this approval. Implementation, actual browser visual/functional review, Migaku regression, merge and hosted deployment remain separate outstanding gates.
