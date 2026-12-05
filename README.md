@@ -43,4 +43,10 @@ pnpm dev --host 127.0.0.1 --port 5173 --strictPort
 
 Open [the development server](http://127.0.0.1:5173/). Use `pnpm check` for Svelte and TypeScript diagnostics, `pnpm build` to generate `build/`, and `pnpm preview` to preview production output. Install the test browser with `pnpm exec playwright install chromium` and run `pnpm test` to build and exercise the production preview.
 
+## Static build
+
+Serve the contents of `build/` at the root of a static web origin. The host must serve directory index files and preserve the query string when redirecting `/reader` to `/reader/`. To try the output on a plain HTTP server locally, run `python -m http.server 4175 --bind 127.0.0.1 --directory build` and open [the static build](http://127.0.0.1:4175/). The different port has its own browser library.
+
+The [GitHub Actions workflow](.github/workflows/static-checks.yml) checks pull requests and pushes to `main`. A passing run saves the static output as a downloadable artifact. Production deployment requires separate approval.
+
 Hosting provider, canonical domain and software license remain open. Keep personal vocabulary exports, backups, credentials and copyrighted source text out of the repository. Use synthetic fixtures for tests. Ttsun is an independent companion project.
