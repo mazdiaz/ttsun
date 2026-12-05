@@ -126,7 +126,7 @@
 	.result { display: grid; justify-items: start; text-align: start; gap: 6px; padding: 12px; min-width: 0; white-space: normal; }
 	.result-text { font-family: var(--reader-font); font-size: 16px; overflow-wrap: anywhere; }
 	.result-text > span::before { content: attr(data-preview); }
-	.result-text .match { background: var(--search-match-background); text-decoration: underline; text-decoration-color: var(--search-match-underline); }
+	.result-text .match { background: var(--search-match-background); }
 	small { color: var(--muted); }
 	p { line-height: 1.5; }
 	@media (max-width: 25rem) { .collection-search { padding: 16px; } }
