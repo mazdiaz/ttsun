@@ -145,14 +145,27 @@ A separate Chrome smoke test on the local production preview rendered all 5,000 
 
 On 2026-12-05, the project implemented D17–D20. Wrangler 4.171.0 targets `build/` with assets-only hosting and `workers.dev` enabled. The local runtime verified directory slashes, reader query preservation, direct links, asset MIME types, a true 404, and conditional HTML revalidation. Fingerprinted JavaScript and CSS received one-year immutable headers. The [license review](license-review.md) cleared MIT for the original code and recorded the upstream notices shipped with the candidate.
 
-- `pnpm install --frozen-lockfile`, `pnpm check` and the static build passed. Svelte and TypeScript reported zero errors and zero warnings. All 44 existing Playwright tests and all four Wrangler-local deployment tests passed. `wrangler deploy --dry-run` completed. GitHub Actions includes both suites and the static artifact upload. The updated workflow has not run on GitHub yet.
+- `pnpm install --frozen-lockfile`, `pnpm check` and the static build passed. Svelte and TypeScript reported zero errors and zero warnings. All 44 existing Playwright tests and all four Wrangler-local deployment tests passed. `wrangler deploy --dry-run` completed. GitHub Actions runs both suites and the dry run before uploading the static artifact. [Static build checks](https://github.com/mazdiaz/ttsun/actions/workflows/static-checks.yml)
 - Chrome 158.0.8127.108 and Brave 158.1.100.62 retained a synthetic collection, dark theme, sentence batch size and the saved sentence position across two builds at the same local Wrangler HTTPS origin. These clean-profile tests used the local certificate and ran with Migaku disabled.
 
-### Phase 8 · Hosted HTTPS acceptance preview
+## Phase 8.4 · Staging completion report
 
-On 2026-12-05, the owner authorized Wrangler and the free Cloudflare account subdomain `mazdiaz.workers.dev` was registered. The [stable acceptance preview](https://phase8-acceptance-ttsun.mazdiaz.workers.dev/) serves the assets-only build from `01a12d6`. The assigned production hostname is `ttsun.mazdiaz.workers.dev`. Cloudflare reported zero production deployments and confirmed the production route is disabled. The separate staging route used during hostname setup was also disabled.
+### Cloudflare staging
 
-- The public HTTPS preview served all seven routes, preserved reader query strings on redirects, returned 404 for unknown paths, and served JavaScript, CSS and license notices. It sent `max-age=0` and `must-revalidate` for HTML, one-year immutable caching for fingerprinted assets, and `noindex` for the preview. The hosted HTML response omitted `ETag`, so the conditional HTML `304` check remains local to Wrangler.
-- Chrome and Brave imported a synthetic collection, opened an imported reader URL directly, and saved distinct sentence and vocabulary positions on build `1796432129072`. After deployment `463af2e7-7163-4e03-a587-c9714296f153` replaced it with build `1796432977761` at the same origin, both browsers recovered the collection, preferences, both positions and the direct link. All 44 existing tests, all four Wrangler-local tests, and the deployment dry run passed again before uploading the rebuild.
-- The automated browser tests ran with Migaku disabled. The project owner subsequently reported that the guided Brave check worked with Migaku Full Power on the HTTPS preview. The guided check covered highlights, known-word statistics, dictionary popups, navigation, typography, batch size changes, and reading position recovery in sentence and vocabulary modes.
-- The owner has yet to confirm the optional disposable card save. Live Migaku in Chrome and production approval are also pending. See the [manual acceptance checklist](deployment.md#manual-acceptance-on-https).
+On 2026-12-05, the owner authorized Wrangler and the free Cloudflare account subdomain `mazdiaz.workers.dev` was registered. Staging deployment `463af2e7-7163-4e03-a587-c9714296f153` serves build `1796432977761` from application commit `01a12d6`. The assigned production hostname is `ttsun.mazdiaz.workers.dev`. Cloudflare confirmed that the production route is disabled and has zero deployments. The separate staging route used during hostname setup is disabled. [Stable HTTPS acceptance preview](https://phase8-acceptance-ttsun.mazdiaz.workers.dev/)
+
+### License review
+
+The review cleared MIT for Ttsun’s original code, with `mazdiaz` as the copyright holder. The review checked the locked dependencies, tracked source and assets, and browser output. `NOTICES.txt` ships the original license and upstream notices for the packaged code. [Review details](license-review.md) · [MIT license](../LICENSE) · [Notices](../static/NOTICES.txt)
+
+### Automated verification
+
+- The frozen install, Svelte and TypeScript check, and static build passed. All 44 application tests and four Wrangler-local tests passed, and the Wrangler deployment dry run succeeded.
+- Hosted HTTPS checks verified all seven routes, reader redirects that preserve query strings, 404s, JavaScript and CSS loading, and the license notices. HTML revalidates, fingerprinted files use one-year immutable caching, and the preview sends `noindex`. The hosted HTML omitted `ETag`, so the conditional HTML `304` check was verified locally in Wrangler.
+- Chrome and Brave imported a synthetic collection, opened a direct reader URL, and saved separate sentence and vocabulary positions on build `1796432129072`. After the update to `1796432977761` on the same origin, both browsers recovered the collection, preferences, both positions and the direct reader link. These tests ran with Migaku disabled.
+
+### Manual acceptance and release blockers
+
+- The owner reported that the guided Brave test passed with Migaku Full Power in both reading modes. It covered highlights, known-word statistics, dictionary popups, navigation, typography, batch-size changes, and reading position recovery.
+- With the owner’s approval, save a disposable card from synthetic text and confirm it reaches the selected destination. Live Migaku in Chrome remains to be checked where available.
+- Production requires explicit owner approval after acceptance. Use the [manual acceptance checklist](deployment.md#manual-acceptance-on-https) to record the remaining results.
