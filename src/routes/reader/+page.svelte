@@ -20,7 +20,7 @@
 	let pageInput: HTMLInputElement;
 	let source: ReaderSource | undefined;
 	let searchSource = $state.raw<ReaderSource | undefined>(undefined);
-	let searchPanel: CollectionSearch;
+	let searchPanel: ReturnType<typeof CollectionSearch>;
 	let searchButton: HTMLButtonElement;
 	let searchOpen = $state(false);
 	let paragraphs: HTMLParagraphElement[] = [];
