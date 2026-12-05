@@ -8,6 +8,9 @@ export interface StudyEntry {
 	meaning: string;
 	sentence: string;
 	occurrences: number | undefined;
+	furigana: string;
+	pitchPositions: string;
+	frequency: number | undefined;
 }
 export const STUDY_PAGE_SIZE = 25;
 const column = (headers: string[], names: string[]) => {
@@ -22,6 +25,9 @@ const column = (headers: string[], names: string[]) => {
 export function studyColumns(headers: string[]) {
 	return {
 		reading: column(headers, ['readingkana', 'reading', 'kana']),
+		furigana: column(headers, ['readingfurigana', 'furigana']),
+		pitch: column(headers, ['pitchpositions', 'pitchposition']),
+		frequency: column(headers, ['readingfrequency', 'frequencyrank']),
 		meaning: column(headers, ['definitions', 'definition', 'meanings', 'meaning', 'gloss']),
 		sentence: column(headers, ['examplesentence', 'sentence']),
 		occurrences: column(headers, ['occurences', 'occurrences', 'occurrencecount', 'occurencecount', 'occurrence', 'occurence'])
@@ -54,7 +60,10 @@ export function readStudyEntries(db: CollectionsDatabase, collection: Collection
 				reading: row.fields[columns.reading]?.trim() ?? '',
 				meaning: row.fields[columns.meaning]?.trim() ?? '',
 				sentence: row.fields[columns.sentence]?.trim() ?? '',
-				occurrences: occurrenceCount(row.fields[columns.occurrences])
+				occurrences: occurrenceCount(row.fields[columns.occurrences]),
+				furigana: row.fields[columns.furigana]?.trim() ?? '',
+				pitchPositions: row.fields[columns.pitch]?.trim() ?? '',
+				frequency: occurrenceCount(row.fields[columns.frequency]) || undefined
 			};
 		}));
 	});
