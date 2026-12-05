@@ -581,7 +581,7 @@
 		}
 
 		function navigateWithArrows(event: KeyboardEvent) {
-			if (!ready || navigating || searchOpen || bookmarksOpen || settingsOpen || jumpOpen || event.defaultPrevented || event.isComposing ||
+			if (!ready || navigating || settingsOpen || jumpOpen || event.defaultPrevented || event.isComposing ||
 				event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
 				(event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
 			const path = event.composedPath();
@@ -597,9 +597,15 @@
 				(focused instanceof Element && focused.closest(interactive))) return;
 			// Never capture arrows from form controls, popups, extension UI or selected text.
 			if (target !== document.body && target !== document.documentElement &&
-				!textRegion.contains(target) && target !== controlsButton) return;
+				!textRegion.contains(target) && target !== controlsButton && target !== bookmarksButton && target !== searchButton) return;
 			if (target.closest(interactive)) return;
-			if (document.querySelector('dialog[open]') || document.getSelection()?.toString()) return;
+			if (document.querySelector('dialog[open]')) return;
+			// Native dialog close events are asynchronous. A selected value in the
+			// now-hidden number/search input is not a selection of reading text.
+			const selection = document.getSelection();
+			if (selection && !selection.isCollapsed && selection.toString() &&
+				Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i))
+					.some(range => range.intersectsNode(textRegion))) return;
 			const forward = verticalReading() ? event.key === 'ArrowLeft' : event.key === 'ArrowRight';
 			const destination = page + (forward ? 1 : -1);
 			if (destination < 1 || destination > pageCount) return;

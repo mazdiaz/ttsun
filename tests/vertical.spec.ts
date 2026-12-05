@@ -72,10 +72,20 @@ test('vertical search, page arrows and quick bookmark preserve precise entries',
 	await page.getByRole('button',{name:'Bookmarks',exact:true}).click();
 	await expect(page.getByRole('button',{name:'Open sentence bookmark 240',exact:true})).toBeVisible();
 	await page.getByRole('button',{name:'Close bookmarks',exact:true}).click();
-	await page.locator('body').press('ArrowRight');
+	await expect(page.getByRole('dialog',{name:'Bookmarks'})).toBeHidden();
+	await expect(page.getByRole('button',{name:'Bookmarks',exact:true})).toBeFocused();
+	// Keep protecting actual Japanese selections, even with a toolbar button focused.
+	await entry.evaluate(node=>{
+		const range=document.createRange(); range.selectNodeContents(node);
+		const selection=document.getSelection()!; selection.removeAllRanges(); selection.addRange(range);
+	});
+	await page.keyboard.press('ArrowRight');
+	await expect(page).toHaveURL(/page=2/);
+	await page.evaluate(()=>document.getSelection()?.removeAllRanges());
+	await page.keyboard.press('ArrowRight');
 	await expect(page).toHaveURL(/page=1/);
 	await aligned(page,0);
-	await page.locator('body').press('ArrowLeft');
+	await page.keyboard.press('ArrowLeft');
 	await expect(page).toHaveURL(/page=2/);
 	await aligned(page,200);
 	await page.setViewportSize({width:390,height:760});

@@ -98,11 +98,10 @@ export function saveStudyPosition(db: CollectionsDatabase, id: string, index: nu
 }
 
 
-/** Show at most three clearly separated senses. Commas often separate
- * synonyms inside one gloss, so do not interpret them as sense boundaries.
- * Long unstructured glosses also get a bounded preview. */
+/** Format flat gloss lists while retaining explicit sense groups.
+ * Parenthetical commas are not boundaries. The source CSV is unchanged. */
 export function meaningPreview(meaning: string) {
-	const text = meaning.trim();
+	const text = meaning.trim().replace(/,[^\S\r\n]*(?=[^\s,])/g, ', ');
 	const numbered = [...text.matchAll(/(?:^|\s)(?:\d{1,3}[.)]|\(\d{1,3}\))\s+/g)];
 	let cut = text.length;
 	if (numbered.length >= 2 && numbered[0].index === 0) {
@@ -110,6 +109,19 @@ export function meaningPreview(meaning: string) {
 	} else {
 		const breaks = [...text.matchAll(/(?:\r\n|\r|\n|;)\s*/g)].filter(hit => hit.index! + hit[0].length < text.length);
 		if (breaks.length >= 3) cut = breaks[2].index!;
+		else if (!breaks.length) {
+			let depth = 0;
+			let commas = 0;
+			for (let i = 0; i < text.length; i++) {
+				const char = text[i];
+				if ('([{（［【'.includes(char)) depth++;
+				else if (')]}）］】'.includes(char)) depth = Math.max(0, depth - 1);
+				else if (char === ',' && depth === 0 && ++commas === 3 && text.slice(i+1).trim()) {
+					cut = i;
+					break;
+				}
+			}
+		}
 	}
 	let preview = text.slice(0,cut).trimEnd();
 	const chars = Array.from(preview);
@@ -118,5 +130,5 @@ export function meaningPreview(meaning: string) {
 		const boundary = preview.lastIndexOf(' ');
 		if (boundary >= 130) preview = preview.slice(0,boundary);
 	}
-	return { text: preview, expandable: preview.length < text.length };
+	return { text: preview, full: text, expandable: preview.length < text.length };
 }

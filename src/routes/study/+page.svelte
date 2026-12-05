@@ -358,7 +358,7 @@
 						{#if showMeaning && entry.meaning}
 							{@const preview = meaningPreview(entry.meaning)}
 							{@const expanded = expandedMeanings.has(entry.index)}
-							<p class="meaning" id={'study-meaning-'+entry.index}>{expanded ? entry.meaning : preview.text}{#if preview.expandable && !expanded}…{/if}</p>
+							<p class="meaning" id={'study-meaning-'+entry.index}>{expanded ? preview.full : preview.text}{#if preview.expandable && !expanded}…{/if}</p>
 							{#if preview.expandable}
 								<button type="button" class="meaning-toggle quiet" aria-expanded={expanded} aria-controls={'study-meaning-'+entry.index} onclick={()=>toggleMeaning(entry.index)}>{expanded ? 'Show less' : 'Show all meanings'} <Icon name="chevron" size={14}/></button>
 							{/if}
