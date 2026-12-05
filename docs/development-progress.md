@@ -129,4 +129,6 @@ The library’s Settings page and the reader’s quick panel share theme, Gothic
 
 ### Phase 7 · Live Migaku check
 
-The earlier Brave Full Power results apply to the compatibility prototype. On this build, open one imported collection in Brave with Migaku Full Power. Check highlights, current-page statistics, dictionary and the card editor in both modes. While on a middle entry, change the font or spacing, enter and exit focus mode, then apply a smaller batch size and confirm the same entry is restored. Try a page jump and a normal refresh, recording any manual step needed to restore parsing. Google Chrome, saving a real card, larger display-all batches and production hosting remain unverified.
+On 2026-12-05 the project owner confirmed the updated reader check in Brave with Migaku Full Power. The check covered page jumps, font changes and batch-size changes in both modes on an imported collection, including current-batch highlights and statistics and retention of the current entry after changing batch size.
+
+The earlier Brave prototype check also covered dictionary popups and the card editor. Google Chrome, saving a real card, larger display-all batches and production hosting remain unverified.
