@@ -122,14 +122,14 @@
 						<div class="typography-controls"><AppearanceFields section="typography" value={reader.appearance} onChange={updateAppearance} onCommit={appearanceUpdates.flush} /></div>
 						<div class="preview">
 							<h3>Live preview</h3>
-							<div class="sample" lang="ja" style:width={`${reader.appearance.width / 1600 * 100}%`}>
+							<div class="sample" class:vertical={reader.appearance.orientation === 'vertical'} lang="ja" style:width={reader.appearance.orientation === 'vertical' ? '100%' : `${reader.appearance.width / 1600 * 100}%`} style:height={reader.appearance.orientation === 'vertical' ? `${Math.round(120 + reader.appearance.width / 1600 * 220)}px` : undefined}>
 								<p>朝の空気は少し冷たかった。</p>
 								<p>窓を開けると、風が入ってきた。</p>
 								<p>彼女は静かに本を閉じた。</p>
 								<p>今日は何をしようか。</p>
 								<p>遠くから鳥の声が聞こえる。</p>
 							</div>
-							<small>Scaled width preview · {reader.appearance.width} px in the reader, limited by available screen space.</small>
+							<small>Scaled {reader.appearance.orientation === 'vertical' ? 'column height' : 'width'} preview · {reader.appearance.width} px in the reader, limited by available screen space.</small>
 						</div>
 						</div>
 					</section>
@@ -231,6 +231,9 @@
 	.sample p { line-height: var(--reader-line-height); }
 	.sample p { margin: 0; }
 	.sample p + p { margin-top: var(--reader-entry-spacing); }
+	.sample.vertical { writing-mode: vertical-rl; text-orientation: mixed; overflow: auto; }
+	.sample.vertical p + p { margin-top: 0; margin-right: 0; margin-left: var(--reader-entry-spacing); }
+	.sample.vertical p { margin-left: var(--reader-entry-spacing); }
 	.reset { justify-content: start; margin-top: 1.25rem; }
 	.reset p { margin: 0; font-size: 0.86rem; }
 	dialog p { line-height: 1.5; }

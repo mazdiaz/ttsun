@@ -1,7 +1,7 @@
 import { unwrap } from 'idb';
 import { finishTransaction, openCollections, MAX_BOOKMARKS, type Collection, type CollectionsDatabase } from './database';
 import { readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS } from './library';
-import { readReaderPreferences, saveReaderPreferences, THEMES, JAPANESE_FONTS, FONT_SIZES, FONT_WEIGHTS, LINE_HEIGHTS, ENTRY_SPACINGS, READER_WIDTHS, BATCH_OPTIONS, type ReaderPreferences } from '$lib/reader/preferences';
+import { readReaderPreferences, saveReaderPreferences, THEMES, ORIENTATIONS, JAPANESE_FONTS, FONT_SIZES, FONT_WEIGHTS, LINE_HEIGHTS, ENTRY_SPACINGS, READER_WIDTHS, BATCH_OPTIONS, type ReaderPreferences } from '$lib/reader/preferences';
 import type { DerivedEntry } from '$lib/importing/csv';
 import type { Mode } from '$lib/prototype/fixtures';
 
@@ -76,7 +76,7 @@ export async function readBackup(file: File): Promise<Backup> {
 	requireValid(string(raw.exportedAt) && Number.isFinite(Date.parse(raw.exportedAt)));
 	requireValid(object(raw.reader) && object(raw.reader.appearance) && object(raw.reader.batchSizes) && object(raw.library));
 	const a = raw.reader.appearance, b = raw.reader.batchSizes;
-	requireValid(choice(THEMES, a.theme) && choice(JAPANESE_FONTS, a.font) && choice(FONT_SIZES, a.fontSize) &&
+	requireValid((a.orientation === undefined || choice(ORIENTATIONS, a.orientation)) && choice(THEMES, a.theme) && choice(JAPANESE_FONTS, a.font) && choice(FONT_SIZES, a.fontSize) &&
 		choice(FONT_WEIGHTS, a.fontWeight) && choice(LINE_HEIGHTS, a.lineHeight) && choice(ENTRY_SPACINGS, a.entrySpacing) &&
 		choice(READER_WIDTHS, a.width) && choice(BATCH_OPTIONS, b.sentence) && choice(BATCH_OPTIONS, b.vocabulary));
 	const library = raw.library;
@@ -181,7 +181,7 @@ export async function restoreBackup(data: Backup, restorePreferences: boolean) {
 	if (restorePreferences) {
 		try {
 			const a = data.reader.appearance;
-			saveReaderPreferences({theme:a.theme,font:a.font,fontSize:a.fontSize,fontWeight:a.fontWeight,lineHeight:a.lineHeight,entrySpacing:a.entrySpacing,width:a.width},
+			saveReaderPreferences({orientation:a.orientation ?? 'horizontal',theme:a.theme,font:a.font,fontSize:a.fontSize,fontWeight:a.fontWeight,lineHeight:a.lineHeight,entrySpacing:a.entrySpacing,width:a.width},
 				{sentence:data.reader.batchSizes.sentence,vocabulary:data.reader.batchSizes.vocabulary});
 			preferencesSaved = saveLibraryPreferences({sort:data.library.sort,view:data.library.view});
 		} catch { preferencesSaved = false; }

@@ -1,6 +1,7 @@
 import type { Mode } from '$lib/prototype/fixtures';
 
 export const THEMES = ['system', 'light', 'dark', 'sepia'] as const;
+export const ORIENTATIONS = ['horizontal', 'vertical'] as const;
 export const JAPANESE_FONTS = ['gothic', 'mincho'] as const;
 export const FONT_SIZES = Array.from({ length: 27 }, (_, index) => index + 14);
 export const FONT_WEIGHTS = [400, 500, 600] as const;
@@ -13,6 +14,7 @@ export type BatchSize = (typeof BATCH_OPTIONS)[number];
 export type BatchSizes = Record<Mode, BatchSize>;
 
 export interface Appearance {
+	orientation: (typeof ORIENTATIONS)[number];
 	theme: (typeof THEMES)[number];
 	font: (typeof JAPANESE_FONTS)[number];
 	fontSize: number;
@@ -29,7 +31,7 @@ export interface ReaderPreferences {
 
 export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
 	appearance: {
-		theme: 'system', font: 'gothic', fontSize: 22, fontWeight: 400, lineHeight: 1.8, entrySpacing: 8, width: 900
+		orientation: 'horizontal', theme: 'system', font: 'gothic', fontSize: 22, fontWeight: 400, lineHeight: 1.8, entrySpacing: 8, width: 900
 	},
 	batchSizes: { sentence: 200, vocabulary: 500 }
 };
@@ -59,6 +61,7 @@ export function readReaderPreferences(): ReaderPreferences {
 	const defaults = DEFAULT_READER_PREFERENCES;
 	return {
 		appearance: {
+			orientation: pick(ORIENTATIONS, appearance?.orientation, defaults.appearance.orientation),
 			theme: pick(THEMES, appearance?.theme, defaults.appearance.theme),
 			font: pick(JAPANESE_FONTS, appearance?.font, defaults.appearance.font),
 			fontSize: pick(FONT_SIZES, appearance?.fontSize, defaults.appearance.fontSize),
@@ -91,6 +94,7 @@ export function effectiveBatchSize(preference: BatchSize, count: number) {
 export function paintReaderAppearance(appearance: Appearance) {
 	const root = document.documentElement;
 	root.dataset.theme = appearance.theme;
+	root.dataset.readerOrientation = appearance.orientation;
 	root.dataset.readerFont = appearance.font;
 	root.style.setProperty('--reader-font-size', `${appearance.fontSize}px`);
 	root.style.setProperty('--reader-font-weight', String(appearance.fontWeight));

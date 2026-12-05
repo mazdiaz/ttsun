@@ -28,6 +28,7 @@ test('backup exports library and preferences and restores without overwriting ex
 	await page.getByRole('button',{name:'Close bookmarks',exact:true}).click();
 	await page.goto('/settings/');
 	await page.getByRole('radio',{name:'Sepia',exact:true}).press('Space');
+	await page.getByRole('radio',{name:'Vertical',exact:true}).press('Space');
 	await page.getByRole('button',{name:'Data & storage',exact:true}).click();
 	const download = page.waitForEvent('download');
 	await page.getByRole('button',{name:'Export backup',exact:true}).click();
@@ -41,6 +42,7 @@ test('backup exports library and preferences and restores without overwriting ex
 	expect(data.sourceRows).toHaveLength(2);
 	expect(data.sentences).toHaveLength(2);
 	expect(data.reader.appearance.theme).toBe('sepia');
+	expect(data.reader.appearance.orientation).toBe('vertical');
 	expect(typeof data.collections[0].lastOpenedAt).toBe('number');
 	// Explicit fractional timestamp keeps this regression deterministic.
 	data.collections[0].lastOpenedAt = Math.floor(data.collections[0].lastOpenedAt) + 0.25;
@@ -56,6 +58,7 @@ test('backup exports library and preferences and restores without overwriting ex
 		await other.getByRole('button',{name:'Restore collections',exact:true}).click();
 		await expect(other.locator('.backup [role="status"], .backup [role="alert"]')).toHaveText('Restored 1 collection(s). Skipped 0 existing collection(s).');
 		await expect(other.locator('html')).toHaveAttribute('data-theme','sepia');
+		await expect(other.locator('html')).toHaveAttribute('data-reader-orientation','vertical');
 		await input.setInputFiles({name:'backup.json',mimeType:'application/json',buffer:restoreBytes});
 		await other.getByRole('button',{name:'Restore collections',exact:true}).click();
 		await expect(other.locator('.backup [role="status"], .backup [role="alert"]')).toHaveText('Restored 0 collection(s). Skipped 1 existing collection(s).');

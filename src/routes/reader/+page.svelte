@@ -41,6 +41,7 @@
 	let anchor = $state(0);
 	let anchorActivityAt: number | undefined;
 	let observedScrollY = 0;
+	let observedScrollX = 0;
 	let saveTimer: number | undefined;
 	let navigating = $state(false);
 	let pageNavigationError = $state('');
@@ -79,6 +80,7 @@
 	const appearanceUpdates = scheduleAppearance(() => {
 		captureAnchor();
 		const current = anchor;
+		clearBookmarkHover();
 		paintReaderAppearance(appearance);
 		restoreEntry(current);
 	}, (success) => { appearanceError = !success; });
@@ -95,13 +97,25 @@
 		return clearance + gap;
 	}
 
+	// Read the painted orientation rather than the pending reactive preference:
+	// anchor capture must happen in the old layout before switching writing mode.
+	function verticalReading() {
+		return document.documentElement.dataset.readerOrientation === 'vertical';
+	}
+
+	function verticalAnchorLine() {
+		return textRegion.getBoundingClientRect().right - parseFloat(getComputedStyle(textRegion).paddingRight);
+	}
+
 	function firstVisibleEntry() {
-		const line = anchorLine() + 0.5;
+		const vertical = verticalReading();
+		const line = vertical ? verticalAnchorLine() - 0.5 : anchorLine() + 0.5;
 		let start = 0;
 		let end = paragraphs.length;
 		while (start < end) {
 			const middle = Math.floor((start + end) / 2);
-			if (paragraphs[middle].getBoundingClientRect().bottom > line) end = middle;
+			const rect = paragraphs[middle].getBoundingClientRect();
+			if (vertical ? rect.left < line : rect.bottom > line) end = middle;
 			else start = middle + 1;
 		}
 		return start < paragraphs.length ? Number(paragraphs[start].dataset.entryIndex) : anchor;
@@ -111,8 +125,14 @@
 		const entry = paragraphs[index - (page - 1) * batchSize];
 		if (!entry) return;
 		anchor = index;
-		window.scrollTo(0, window.scrollY + entry.getBoundingClientRect().top - anchorLine());
-		observedScrollY = window.scrollY;
+		if (verticalReading()) {
+			// Native vertical-rl scroll positions decrease as reading advances left.
+			textRegion.scrollLeft += entry.getBoundingClientRect().right - verticalAnchorLine();
+			observedScrollX = textRegion.scrollLeft;
+		} else {
+			window.scrollTo(0, window.scrollY + entry.getBoundingClientRect().top - anchorLine());
+			observedScrollY = window.scrollY;
+		}
 	}
 
 	async function savePosition(index: number) {
@@ -134,9 +154,15 @@
 	}
 
 	function captureAnchor() {
-		const scrollY = window.scrollY;
-		if (scrollY === observedScrollY) return false;
-		observedScrollY = scrollY;
+		if (verticalReading()) {
+			const scrollX = textRegion.scrollLeft;
+			if (scrollX === observedScrollX) return false;
+			observedScrollX = scrollX;
+		} else {
+			const scrollY = window.scrollY;
+			if (scrollY === observedScrollY) return false;
+			observedScrollY = scrollY;
+		}
 		const current = firstVisibleEntry();
 		if (current === anchor) return false;
 		anchor = current;
@@ -147,6 +173,18 @@
 	function onScroll() {
 		if (!ready || navigating || !captureAnchor()) return;
 		if (saveTimer === undefined) saveTimer = window.setTimeout(flushPosition, 120);
+	}
+
+	function onVerticalWheel(event: WheelEvent) {
+		if (!verticalReading() || !ready || navigating || searchOpen || bookmarksOpen || settingsOpen || jumpOpen ||
+			event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+			!event.deltaY || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+		if (document.querySelector('dialog[open]')) return;
+		// Keep genuine horizontal trackpad gestures native; translate ordinary
+		// vertical wheel motion into the right-to-left reading axis.
+		event.preventDefault();
+		const scale = event.deltaMode === 1 ? 24 : event.deltaMode === 2 ? textRegion.clientWidth : 1;
+		textRegion.scrollLeft -= event.deltaY * scale;
 	}
 
 	function pageFromUrl(destination: string) {
@@ -248,7 +286,9 @@
 		const entry = event.target;
 		if (!(entry instanceof HTMLParagraphElement) || entry.parentElement !== textRegion || !entry.dataset.entryNumber) return;
 		const rect = entry.getBoundingClientRect();
-		if (event.clientX >= rect.left - 4 || event.clientX < rect.left - 52) return;
+		if (verticalReading()) {
+			if (event.clientY >= rect.top - 2 || event.clientY < rect.top - 32) return;
+		} else if (event.clientX >= rect.left - 4 || event.clientX < rect.left - 52) return;
 		return entry;
 	}
 
@@ -560,7 +600,8 @@
 				!textRegion.contains(target) && target !== controlsButton) return;
 			if (target.closest(interactive)) return;
 			if (document.querySelector('dialog[open]') || document.getSelection()?.toString()) return;
-			const destination = page + (event.key === 'ArrowRight' ? 1 : -1);
+			const forward = verticalReading() ? event.key === 'ArrowLeft' : event.key === 'ArrowRight';
+			const destination = page + (forward ? 1 : -1);
 			if (destination < 1 || destination > pageCount) return;
 			event.preventDefault();
 			void navigateTo(readerUrl(mode, destination));
@@ -658,6 +699,8 @@
 		}
 
 		void load();
+		textRegion.addEventListener('scroll', onScroll, { passive: true });
+		textRegion.addEventListener('wheel', onVerticalWheel, { passive: false });
 		textRegion.addEventListener('pointermove', onBookmarkHover, { passive: true });
 		textRegion.addEventListener('pointerleave', clearBookmarkHover);
 		textRegion.addEventListener('click', onBookmarkClick, true);
@@ -674,6 +717,8 @@
 			active = false;
 			appearanceUpdates.flush();
 			appearanceUpdates.discard();
+			textRegion.removeEventListener('scroll', onScroll);
+			textRegion.removeEventListener('wheel', onVerticalWheel);
 			textRegion.removeEventListener('pointermove', onBookmarkHover);
 			textRegion.removeEventListener('pointerleave', clearBookmarkHover);
 			textRegion.removeEventListener('click', onBookmarkClick, true);
@@ -748,10 +793,10 @@
 			<span>Entry {anchor + 1} of {counts[mode]}</span>
 			<progress aria-label="Reading position" value={anchor + 1} max={counts[mode] || 1}></progress>
 		</p>
-		<nav class="batch-navigation" aria-label="Batch navigation" data-sveltekit-reload>
+		<nav class="batch-navigation" class:vertical-navigation={appearance.orientation === 'vertical'} aria-label="Batch navigation" data-sveltekit-reload>
 			{#if page > 1}
-				<a class="control icon-button" aria-disabled={navigating} aria-label="Previous" title="Previous (←)" href={readerUrl(mode, page - 1)} onclick={navigate}>
-					<Icon name="previous" size={17} />
+				<a class="control icon-button" aria-disabled={navigating} aria-label="Previous" title={appearance.orientation === 'vertical' ? 'Previous (→)' : 'Previous (←)'} href={readerUrl(mode, page - 1)} onclick={navigate}>
+					<Icon name={appearance.orientation === 'vertical' ? 'next' : 'previous'} size={17} />
 				</a>
 			{/if}
 			{#if pageCount > 1}
@@ -762,8 +807,8 @@
 				<span>Page {page} of {pageCount}</span>
 			{/if}
 			{#if page < pageCount}
-				<a class="control icon-button" aria-disabled={navigating} aria-label="Next" title="Next (→)" href={readerUrl(mode, page + 1)} onclick={navigate}>
-					<Icon name="next" size={17} />
+				<a class="control icon-button" aria-disabled={navigating} aria-label="Next" title={appearance.orientation === 'vertical' ? 'Next (←)' : 'Next (→)'} href={readerUrl(mode, page + 1)} onclick={navigate}>
+					<Icon name={appearance.orientation === 'vertical' ? 'previous' : 'next'} size={17} />
 				</a>
 			{/if}
 			<button class="icon-button reader-refresh" type="button" aria-label="Refresh page" title="Refresh page for fresh Migaku analysis" disabled={!ready || navigating} onclick={refreshPage}>
@@ -876,6 +921,7 @@
 	.ttsun-mode-switch > .ttsun-mode-tab[aria-disabled="true"] { white-space: normal; font-size: 11px; color: var(--muted); }
 
 	.batch-navigation { grid-column: 2; grid-row: 1; justify-content: center; }
+	.batch-navigation.vertical-navigation { flex-direction: row-reverse; }
 	.batch-navigation :is(button, a) { min-height: 40px; white-space: nowrap; }
 	.batch-navigation a[aria-disabled='true'] { opacity: .6; cursor: default; }
 	.reader-refresh { color: var(--link); flex-shrink: 0; }
@@ -886,6 +932,31 @@
 	.page-jump div { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 	.page-jump input { width: 5rem; }
 	.reader-chrome .reader-text { padding-top: calc(var(--reader-top-clearance) + var(--reader-anchor-gap)); padding-bottom: max(var(--reader-bottom-space), calc(100dvh - var(--reader-top-clearance) - var(--reader-anchor-gap) - 1lh)); }
+	/* Same main element and native paragraphs, only the scroll axis changes.
+	   Reserve the toolbar space in every chrome state to preserve the anchor. */
+	:global(html[data-reader-orientation='vertical']) .reader-chrome .reader-text {
+		position: fixed;
+		inset: calc(var(--reader-top-clearance) + var(--reader-anchor-gap)) 0 var(--reader-bottom-space) 0;
+		box-sizing: border-box;
+		max-width: none;
+		margin: 0;
+		padding: 32px 24px max(12px, calc(100dvh - var(--reader-top-clearance) - var(--reader-anchor-gap) - var(--reader-bottom-space) - 32px - var(--reader-width))) 24px;
+		writing-mode: vertical-rl;
+		text-orientation: mixed;
+		direction: ltr;
+		overflow-x: auto;
+		overflow-y: hidden;
+		overscroll-behavior-x: contain;
+		overflow-anchor: none;
+		scrollbar-width: thin;
+	}
+	:global(html[data-reader-orientation='vertical']) .reader-chrome .reader-text::after {
+		content: '';
+		display: block;
+		block-size: max(0px, calc(100vw - 48px - 1lh));
+		inline-size: 1px;
+		pointer-events: none;
+	}
 	.bookmark-error { position: fixed; z-index: 2; inset: auto 16px 150px; width: fit-content; max-width: calc(100% - 32px); margin-inline: auto; box-sizing: border-box; }
 	.position-error { position: sticky; z-index: 1; top: var(--reader-top-clearance); margin: 0; padding: 0.65rem var(--gutter); border-block: 1px solid var(--border); background: var(--surface); }
 	@media (min-width: 56rem) {

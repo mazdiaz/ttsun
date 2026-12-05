@@ -34,8 +34,11 @@
 		}} />
 	{/each}
 	{#if section !== 'theme'}
+	<ChoiceGroup label="Reading orientation" name="orientation" selected={value.orientation} options={[["horizontal", "Horizontal"], ["vertical", "Vertical"]]} onSelect={(option) => {
+		if (option === 'horizontal' || option === 'vertical') { onChange({ orientation: option }); onCommit(); }
+	}} />
 	{#each ranges as { key, label, options, step, display } (key)}
-		<RangeField {label} value={value[key]} min={options[0]} max={options[options.length - 1]} {step}
+		<RangeField label={key === 'width' && value.orientation === 'vertical' ? 'Column height' : key === 'lineHeight' && value.orientation === 'vertical' ? 'Column spacing' : label} value={value[key]} min={options[0]} max={options[options.length - 1]} {step}
 			display={display(value[key])} onInput={(number) => {
 				const normalized = key === 'lineHeight' ? Math.round(number * 10) / 10 : number;
 				if (options.includes(normalized)) onChange({ [key]: normalized });
