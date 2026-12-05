@@ -4,6 +4,8 @@
 	import { pushState, replaceState } from '$app/navigation';
 	import Icon from '$lib/ui/Icon.svelte';
 	import QuickSettings from '$lib/reader/QuickSettings.svelte';
+	import CollectionSearch from '$lib/reader/CollectionSearch.svelte';
+	import type { SearchResult } from '$lib/reader/search';
 	import { scheduleAppearance } from '$lib/reader/appearance-updates';
 	import { DEFAULT_READER_PREFERENCES, effectiveBatchSize, paintReaderAppearance, readReaderPreferences, saveReaderPreferences, type Appearance, type BatchSizes } from '$lib/reader/preferences';
 	import { openReaderSource, type ReaderSource } from '$lib/collections/reader-source';
@@ -17,6 +19,10 @@
 	let jumpButton = $state<HTMLButtonElement>();
 	let pageInput: HTMLInputElement;
 	let source: ReaderSource | undefined;
+	let searchSource = $state.raw<ReaderSource | undefined>(undefined);
+	let searchPanel: CollectionSearch;
+	let searchButton: HTMLButtonElement;
+	let searchOpen = $state(false);
 	let paragraphs: HTMLParagraphElement[] = [];
 	let anchor = $state(0);
 	let anchorActivityAt: number | undefined;
@@ -152,13 +158,13 @@
 
 	// Experimental: page turns replace only the native Japanese batch. Migaku
 	// may retain stale document statistics; a manual browser reload resets it.
-	async function changePage(target: number, fromHistory = false) {
-		if (!ready || !source || target < 1 || target > pageCount || !Number.isInteger(target)) return;
+	async function changePage(target: number, fromHistory = false, targetEntry?: number): Promise<boolean> {
+		if (!ready || !source || target < 1 || target > pageCount || !Number.isInteger(target)) return false;
 		if (navigating) {
 			if (fromHistory) pendingHistoryPage = target;
-			return;
+			return false;
 		}
-		if (target === page) return;
+		if (target === page && targetEntry === undefined) return true;
 		const connection = source;
 		const previousPage = page;
 		navigating = true;
@@ -171,14 +177,24 @@
 			if (!(await savePosition(anchor))) throw new Error('Could not save the current reading position.');
 			const start = (target - 1) * batchSize;
 			const end = Math.min(start + batchSize, counts[mode]);
+			const destination = targetEntry !== undefined && Number.isInteger(targetEntry) && targetEntry >= start && targetEntry < end ? targetEntry : start;
+			if (target === previousPage) {
+				const activityAt = performance.timeOrigin + performance.now();
+				await connection.savePosition(mode, destination, activityAt);
+				if (source !== connection) return false;
+				anchorActivityAt = activityAt;
+				restoreEntry(destination);
+				positionError = false;
+				return true;
+			}
 			const entries = await connection.readBatch(mode, start, end);
-			if (source !== connection) return;
+			if (source !== connection) return false;
 			if (!entries.length || entries.length !== end - start) throw new Error('Incomplete reader batch');
 			const { fragment, nodes } = buildBatch(entries, mode);
 			// Persist the destination before publishing it so F5 resumes this page.
 			const activityAt = performance.timeOrigin + performance.now();
-			await connection.savePosition(mode, start, activityAt);
-			if (source !== connection) return;
+			await connection.savePosition(mode, destination, activityAt);
+			if (source !== connection) return false;
 			if (!fromHistory && pendingHistoryPage === undefined) {
 				// Canonicalize the current entry before adding a shallow history entry.
 				replaceState(readerUrl(mode, previousPage), {});
@@ -190,18 +206,49 @@
 			paragraphs = nodes;
 			textRegion.replaceChildren(fragment);
 			anchorActivityAt = activityAt;
-			restoreEntry(start);
+			restoreEntry(destination);
 			positionError = false;
+			return true;
 		} catch (cause) {
-			if (source !== connection) return;
+			if (source !== connection) return false;
 			pageNavigationError = storageError(cause, 'Could not change page. Try again or refresh.');
 			if (fromHistory && pendingHistoryPage === undefined) replaceState(readerUrl(mode, page), {});
+			return false;
 		} finally {
 			navigating = false;
 			const queued = pendingHistoryPage;
 			pendingHistoryPage = undefined;
 			if (queued !== undefined && source === connection) void changePage(queued, true);
 		}
+	}
+
+	async function openSearch() {
+		if (!ready || navigating || !source) return;
+		if (settingsOpen) await closeSettings();
+		jumpOpen = false;
+		searchOpen = true;
+		await searchPanel.open();
+	}
+
+	async function jumpToSearchResult(result: SearchResult) {
+		if (!source || !ready || navigating || result.index < 0 || result.index >= counts[result.mode]) return false;
+		const size = collectionId === null ? BATCH_SIZE : effectiveBatchSize(batchPreferences[result.mode], counts[result.mode]);
+		const target = Math.floor(result.index / size) + 1;
+		if (result.mode === mode) return changePage(target, false, result.index);
+		// Persist the precise destination before using the existing full-document mode switch.
+		navigating = true;
+		try {
+			appearanceUpdates.flush();
+			captureAnchor();
+			window.clearTimeout(saveTimer);
+			saveTimer = undefined;
+			if (!(await savePosition(anchor))) return false;
+			await source.savePosition(result.mode, result.index, performance.timeOrigin + performance.now());
+			window.location.assign(readerUrl(result.mode, target));
+			return true;
+		} catch {
+			return false;
+		} finally { navigating = false; }
 	}
 
 	async function navigateTo(destination: string, allowUnsaved = false) {
@@ -368,7 +415,7 @@
 		}
 
 		function closeControlsWithEscape(event: KeyboardEvent) {
-			if (event.key !== 'Escape' || event.defaultPrevented || !(event.target instanceof Element)) return;
+			if (searchOpen || event.key !== 'Escape' || event.defaultPrevented || !(event.target instanceof Element)) return;
 			if (focusMode && (event.target === document.body || event.target === document.documentElement || chrome.contains(event.target))) {
 				if (event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]')) return;
 				exitFocus();
@@ -386,7 +433,7 @@
 		}
 
 		function navigateWithArrows(event: KeyboardEvent) {
-			if (!ready || navigating || settingsOpen || jumpOpen || event.defaultPrevented || event.isComposing ||
+			if (!ready || navigating || searchOpen || settingsOpen || jumpOpen || event.defaultPrevented || event.isComposing ||
 				event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
 				(event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
 			const path = event.composedPath();
@@ -431,6 +478,7 @@
 					return;
 				}
 				source = connection;
+				searchSource = connection;
 				collectionTitle = connection.title;
 				counts = connection.counts;
 				const preferredMode = isMode(requestedMode) ? requestedMode : connection.lastMode;
@@ -505,6 +553,7 @@
 			flushPosition();
 			source?.close();
 			source = undefined;
+			searchSource = undefined;
 			window.removeEventListener('scroll', onScroll);
 			window.removeEventListener('resize', onResize);
 			window.removeEventListener('keydown', closeControlsWithEscape);
@@ -531,6 +580,7 @@
 			</a>
 			<h1 hidden={!controlsOpen} dir="auto" title={collectionTitle}>{collectionTitle}</h1>
 			<div class="header-actions" hidden={!controlsOpen} data-reader-controls>
+				<button class="icon-button" bind:this={searchButton} type="button" aria-label="Search collection" title="Search collection" disabled={!ready || navigating} onclick={openSearch}><Icon name="search" /></button>
 				<button class="icon-button" bind:this={settingsButton} type="button" aria-label="Quick settings" title="Quick settings"
 					aria-expanded={settingsOpen} aria-controls={settingsOpen ? 'quick-settings' : undefined} onclick={() => settingsOpen ? closeSettings() : openSettings()}>
 					<Icon name="settings" />
@@ -604,6 +654,11 @@
 	</footer>
 	</div>
 
+		<CollectionSearch bind:this={searchPanel} source={searchSource} currentMode={mode} onJump={jumpToSearchResult} onClose={() => {
+			searchOpen = false;
+			searchButton?.focus({ preventScroll: true });
+		}} />
+
 		<QuickSettings open={settingsOpen} {appearance} {appearanceError} draft={draftBatchSizes} committed={batchPreferences}
 			activeMode={collectionId === null ? undefined : mode} disabled={navigating} {batchNotice}
 			onAppearance={updateAppearance} onCommit={appearanceUpdates.flush}
@@ -660,7 +715,7 @@
 	.expanded .header-actions { margin-inline-start: auto; }
 	.expanded .reader-actions > button:last-child { margin-inline-start: 0; }
 	.reader-actions h1 {
-		position: absolute; inset-inline-start: 50%; transform: translateX(-50%); width: min(56%, calc(100% - 360px)); min-width: 0; margin: 0; text-align: center;
+		position: absolute; inset-inline-start: 50%; transform: translateX(-50%); width: min(56%, calc(100% - 440px)); min-width: 0; margin: 0; text-align: center;
 		overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 		font: 500 1.125rem / 1.25 var(--serif);
 	}
@@ -716,6 +771,7 @@
 	}
 	@media (pointer: coarse) { .ttsun-mode-switch > .ttsun-mode-tab { min-height: 44px; } }
 	@media (max-width: 25rem) {
+		.reader-actions .reader-home { min-width: 76px; }
 		footer { gap: 6px; }
 		.batch-navigation { gap: 4px; }
 		.ttsun-mode-switch { width: min(226px, 100%); flex-shrink: 0; }
