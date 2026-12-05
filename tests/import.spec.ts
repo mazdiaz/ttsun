@@ -67,7 +67,7 @@ test('imports quoted Jiten CSV locally and opens ordered sentence and vocabulary
 	await openCollection(page, 'Observatory');
 	const entries = page.locator('[data-reader-text] > p');
 	await expect(entries).toHaveText(['観測を続けた。', '夜明けの空を見た。', '月を見た。 **未完']);
-	await page.getByRole('button', { name: 'Show reader controls' }).click();
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
 	await page.getByRole('link', { name: 'Vocabulary' }).click();
 	await expect(entries).toHaveText(['観測', '観測', '<b>星図</b>', '月']);
 	await expect(entries.locator('b')).toHaveCount(0);
@@ -88,7 +88,7 @@ test('offers cancel, open existing and independent copy for identical bytes', as
 	await selectCsv(page, 'Renamed.csv', 'Word\n夜空\n');
 	await page.getByRole('link', { name: 'Open existing' }).click();
 	await expect(page.locator('[data-reader-text] > p')).toHaveText(['夜空']);
-	await page.getByRole('button', { name: 'Show reader controls' }).click();
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
 	await expect(page.getByText('Sentences unavailable')).toBeVisible();
 	await page.getByRole('link', { name: 'Library', exact: true }).click();
 	await selectCsv(page, 'Renamed.csv', 'Word\n夜空\n');
@@ -197,16 +197,35 @@ test('opens a bounded partial batch and resumes the last imported mode', async (
 	await openCollection(page, 'Many');
 	const entries = page.locator('[data-reader-text] > p');
 	await expect(entries).toHaveCount(200);
-	await page.getByRole('button', { name: 'Show reader controls' }).click();
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
 	await page.getByRole('link', { name: 'Next', exact: true }).click();
 	await expect(entries).toHaveText(['星200を見た。']);
-	await page.getByRole('button', { name: 'Show reader controls' }).click();
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
 	await page.getByRole('link', { name: 'Vocabulary' }).click();
 	await expect(entries).toHaveCount(201);
 	await page.getByRole('link', { name: 'Library', exact: true }).click();
 	await openCollection(page, 'Many');
 	await expect(entries).toHaveCount(201);
-	await page.getByRole('button', { name: 'Show reader controls' }).click();
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
 	await page.getByRole('link', { name: 'Sentences' }).click();
 	await expect(entries).toHaveText(['星200を見た。']);
+});
+
+
+test('imports multiple CSV files as separate collections, skips a duplicate and reports invalid files', async ({ page }) => {
+	await page.goto('/');
+	const input = page.getByLabel('Jiten CSV file');
+	await expect(input).toBeEnabled();
+	await input.setInputFiles([
+		{ name: 'Bulk One.csv', mimeType: 'text/csv', buffer: Buffer.from('Word,ExampleSentence\n朝,朝を見た。\n') },
+		{ name: 'Bulk Copy.csv', mimeType: 'text/csv', buffer: Buffer.from('Word,ExampleSentence\n朝,朝を見た。\n') },
+		{ name: 'Bulk Invalid.csv', mimeType: 'text/csv', buffer: Buffer.from('Invalid\nabc\n') },
+		{ name: 'Bulk Two.csv', mimeType: 'text/csv', buffer: Buffer.from('Word,ExampleSentence\n夜,夜を見た。\n') }
+	]);
+	await page.getByRole('button', { name: 'Skip duplicate' }).click();
+	await expect(page.getByText('Imported 2 of 4 CSV files. 1 skipped. 1 failed.')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Bulk One', exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Bulk Two', exact: true })).toBeVisible();
+	await expect(page.getByRole('alert')).toContainText('Bulk Invalid.csv');
+	await expect(input).toBeEnabled();
 });

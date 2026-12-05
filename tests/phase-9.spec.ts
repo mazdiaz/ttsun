@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 async function openReader(page: Page) {
 	await page.goto('/reader/');
-	await page.getByRole('button', { name: 'Show reader controls' }).click();
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
 }
 
 test('quick settings have keyboard tabs and restore focus to the opener', async ({ page }) => {
@@ -90,7 +90,7 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
 		await page.goto(readerUrl + '&mode=sentence&page=2');
 		const last = page.locator('#sentence-399');
 		await last.evaluate((entry) => entry.scrollIntoView({ block: 'start' }));
-		await page.getByRole('button', { name: 'Show reader controls' }).click();
+		await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
 		const nav = page.getByRole('contentinfo', { name: 'Reader controls' });
 		await expect(nav.getByText('Entry 400 of 425')).toBeVisible();
 		expect((await last.boundingBox())!.y + (await last.boundingBox())!.height).toBeLessThan((await nav.boundingBox())!.y);
@@ -167,6 +167,7 @@ test('floating controls remain usable under a simulated top extension toolbar', 
 		document.body.append(overlay);
 	});
 	const back = page.getByRole('link', { name: 'Library', exact: true });
+	await page.getByRole('button', { name: 'Hide reader controls' }).click();
 	const show = page.getByRole('button', { name: 'Show reader controls' });
 	expect((await back.boundingBox())!.y).toBeGreaterThan(800);
 	expect((await show.boundingBox())!.y).toBeGreaterThan(800);
@@ -193,4 +194,62 @@ test('settings theme preview tiles and license are usable through pointer input'
 	const response = await request.get(href!);
 	expect(response.ok()).toBeTruthy();
 	expect(await response.text()).toContain('MIT License');
+});
+
+
+test('normal reader starts expanded, title is centered and mode segments have equal width', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/reader/?mode=sentence&page=1');
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
+	const title = page.locator('.reader-actions h1');
+	const box = (await title.boundingBox())!;
+	expect(Math.abs(box.x + box.width / 2 - (await page.evaluate(() => document.documentElement.clientWidth)) / 2)).toBeLessThan(3);
+	const mode = page.getByRole('navigation', { name: 'Reader mode' });
+	const a = (await mode.getByText('Sentences', { exact: true }).boundingBox())!;
+	const b = (await mode.getByText('Vocabulary', { exact: true }).boundingBox())!;
+	expect(Math.abs(a.width - b.width)).toBeLessThan(2);
+	expect(a.width).toBeGreaterThan(80);
+	await page.getByRole('button', { name: 'Enter focus mode' }).click();
+	await expect(page.getByRole('link', { name: 'Library', exact: true })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Exit focus mode' }).click();
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
+	await expect(page.getByRole('navigation', { name: 'Reader mode' })).toBeVisible();
+	await page.getByRole('button', { name: 'Enter focus mode' }).click();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
+});
+
+test('left and right arrows navigate batches, but not while adjusting settings', async ({ page }) => {
+	await page.goto('/reader/?mode=sentence&page=1');
+	await expect(page.locator('#sentence-0')).toBeVisible();
+	await page.keyboard.press('ArrowRight');
+	await expect(page).toHaveURL(/page=2/);
+	await expect(page.locator('#sentence-24')).toBeVisible();
+	await page.keyboard.press('ArrowLeft');
+	await expect(page).toHaveURL(/page=1/);
+	await expect(page.getByRole('button', { name: 'Quick settings', exact: true })).toBeEnabled();
+	await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+	const slider = page.getByRole('slider', { name: 'Font size', exact: true });
+	await slider.press('ArrowRight');
+	await expect(slider).toHaveValue('23');
+	await expect(page).toHaveURL(/page=1/);
+});
+
+test('global settings line height and scaled reader width preview update and persist', async ({ page }) => {
+	await page.goto('/settings/');
+	const sample = page.locator('.sample');
+	const line = page.getByRole('slider', { name: 'Line height', exact: true });
+	const width = page.getByRole('slider', { name: 'Reader width', exact: true });
+	await expect(line).toHaveValue('1.8');
+	await expect(sample.locator('p').first()).toHaveCSS('line-height', '39.6px');
+	await line.press('ArrowRight');
+	await expect(line).toHaveValue('1.9');
+	await expect(sample.locator('p').first()).toHaveCSS('line-height', '41.8px');
+	const before = (await sample.boundingBox())!.width;
+	await width.press('ArrowRight');
+	await expect(width).toHaveValue('1000');
+	await expect.poll(async () => (await sample.boundingBox())!.width).toBeGreaterThan(before);
+	await page.reload();
+	await expect(line).toHaveValue('1.9');
+	await expect(width).toHaveValue('1000');
 });
