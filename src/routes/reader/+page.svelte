@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { base } from '$app/paths';
-	import Brand from '$lib/ui/Brand.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import QuickSettings from '$lib/reader/QuickSettings.svelte';
 	import { scheduleAppearance } from '$lib/reader/appearance-updates';
@@ -10,7 +9,6 @@
 	import { BLOCKED_STORAGE, CLOSED_STORAGE, storageError } from '$lib/collections/database';
 	import { BATCH_SIZE, isMode, type Mode } from '$lib/prototype/fixtures';
 
-	let header: HTMLElement;
 	let textRegion: HTMLElement;
 	let controlsButton: HTMLButtonElement;
 	let chrome: HTMLElement;
@@ -65,7 +63,8 @@
 
 	function anchorLine() {
 		const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--reader-anchor-gap'));
-		return header.getBoundingClientRect().bottom + gap;
+		const clearance = parseFloat(getComputedStyle(chrome).getPropertyValue('--reader-top-clearance'));
+		return clearance + gap;
 	}
 
 	function firstVisibleEntry() {
@@ -162,7 +161,7 @@
 			controlsOpen = settingsOpen = jumpOpen = false;
 			focusMode = true;
 		});
-		controlsButton.focus({ preventScroll: true });
+		void tick().then(() => controlsButton.focus({ preventScroll: true }));
 	}
 
 	function openSettings() {
@@ -379,21 +378,22 @@
 </svelte:head>
 
 <div class="reader-chrome" class:docked={settingsOpen} bind:this={chrome}>
-	<header class="reader-bar" class:focus-mode={focusMode} bind:this={header}>
+	<div class="reader-controls-shell" class:expanded={controlsOpen}>
+	<header class="reader-actions" data-reader-controls>
 		{#if !focusMode}
-			<a class="control quiet reader-home" href="{base}/" aria-label="Ttsun" title="Back to library" data-sveltekit-reload onclick={(event) => navigate(event, true)}>
+			<a class="control reader-home" href="{base}/" aria-label="Library" title="Back to library" data-sveltekit-reload onclick={(event) => navigate(event, true)}>
 				<Icon name="back" size={17} />
-				<Brand markOnly size={26} />
+				<span>Library</span>
 			</a>
 		{/if}
 		{#if controlsOpen}
 			<h1 dir="auto" title={collectionTitle}>{collectionTitle}</h1>
 			<div class="header-actions" data-reader-controls>
-				<button class="quiet icon-button" bind:this={settingsButton} type="button" aria-label="Quick settings" title="Quick settings"
+				<button class="icon-button" bind:this={settingsButton} type="button" aria-label="Quick settings" title="Quick settings"
 					aria-expanded={settingsOpen} aria-controls={settingsOpen ? 'quick-settings' : undefined} onclick={() => settingsOpen ? closeSettings() : openSettings()}>
 					<Icon name="settings" />
 				</button>
-				<button class="quiet icon-button" type="button" aria-label="Enter focus mode" title="Enter focus mode" onclick={enterFocus}>
+				<button class="icon-button" type="button" aria-label="Enter focus mode" title="Enter focus mode" onclick={enterFocus}>
 					<Icon name="focus" />
 				</button>
 			</div>
@@ -453,9 +453,11 @@
 			<div>
 				<input id="target-page" type="number" min="1" max={pageCount} bind:this={pageInput} bind:value={targetPage} disabled={navigating} required />
 				<button class="primary" type="submit" disabled={navigating}>Go to page</button>
+				<button type="button" onclick={toggleJump}>Cancel</button>
 			</div>
 		</form>
 	</footer>
+	</div>
 
 	{#if settingsOpen}
 		<QuickSettings {appearance} {appearanceError} draft={draftBatchSizes} committed={batchPreferences}
@@ -485,62 +487,74 @@
 </div>
 
 <style>
-	.reader-chrome { --quick-width: 22rem; --dock: 0px; }
-	.reader-bar { height: var(--reader-bar-height); gap: 0.3rem; }
-	.reader-bar h1 {
-		flex: 1;
-		min-width: 0;
-		margin: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font: 600 clamp(1rem, 2vw, 1.2rem) / 1.2 var(--serif);
+	.reader-chrome { --quick-width: 360px; --dock: 0px; --reader-top-clearance: 56px; --reader-bottom-space: 76px; }
+	.reader-chrome:has(.reader-controls-shell.expanded) { --reader-bottom-space: 136px; }
+	.reader-controls-shell {
+		position: fixed; z-index: 1; inset: auto var(--dock) 0 0;
+		pointer-events: none; font-size: 0.875rem;
 	}
-	.reader-home { flex: none; padding-inline: 0.35rem; }
-	.header-actions { display: flex; gap: 0.15rem; }
-	.focus-mode { justify-content: end; background: transparent; border-color: transparent; pointer-events: none; }
-	.focus-mode button { pointer-events: auto; }
+	.reader-actions {
+		display: flex; align-items: center; justify-content: space-between; gap: 8px;
+		padding: 12px 24px max(16px, env(safe-area-inset-bottom));
+	}
+	.reader-actions > :is(a, button, .header-actions) { pointer-events: auto; }
+	.reader-actions > button:last-child { margin-inline-start: auto; }
+	.reader-actions :is(.control, button) { min-height: 44px; min-width: 44px; border-radius: 8px; color: var(--link); }
+	.reader-home { min-width: 112px; flex: none; font-size: 13px; }
+	.header-actions { display: flex; gap: 8px; }
+	.expanded .reader-actions {
+		display: grid; grid-template-columns: minmax(112px, 1fr) minmax(0, 2fr) auto auto;
+		min-height: 56px; box-sizing: border-box; padding: 6px 24px;
+		border-block-start: 1px solid var(--border); background: var(--surface); pointer-events: auto;
+	}
+	.expanded .reader-home { justify-self: start; }
+	.reader-actions h1 {
+		min-width: 0; margin: 0; text-align: center;
+		overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+		font: 500 1.125rem / 1.25 var(--serif);
+	}
 	footer {
-		position: fixed;
-		z-index: 1;
-		inset: auto var(--dock) 0 0;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 0.35rem 0.65rem;
-		padding: 0.4rem var(--gutter) max(0.4rem, env(safe-area-inset-bottom));
-		border-block-start: 1px solid var(--border);
-		background: var(--surface);
-		font-size: 0.83rem;
+		position: relative; pointer-events: auto;
+		display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+		align-items: center; gap: 8px; min-height: 64px; box-sizing: border-box;
+		padding: 10px var(--gutter) max(10px, env(safe-area-inset-bottom));
+		border-block-start: 1px solid var(--border); background: var(--surface); font-size: 0.8125rem;
 	}
-	.mode-navigation, .batch-navigation { display: flex; align-items: center; gap: 0.25rem; }
-	.mode-navigation span[aria-current] { cursor: default; }
-	.mode-navigation .unavailable { max-width: 9ch; }
-	.saved-position { display: grid; gap: 0.15rem; margin: 0; font-variant-numeric: tabular-nums; }
-	.saved-position progress { width: 100%; min-width: 6rem; height: 0.3rem; }
-	.page-jump { position: absolute; inset: auto var(--gutter) calc(100% + 0.5rem) auto; display: grid; gap: 0.45rem; }
+	.mode-navigation, .batch-navigation { display: flex; align-items: center; gap: 8px; }
+	.mode-navigation { justify-self: start; gap: 2px; padding: 3px; border-radius: 8px; background: var(--track); }
+	.mode-navigation .control { min-height: 34px; border: 0; flex: 1; font-weight: 500; white-space: nowrap; color: var(--link); }
+	.mode-navigation span[aria-current] { background: var(--link); color: var(--on-accent); cursor: default; }
+	.mode-navigation .unavailable { max-width: 9ch; padding-inline: 4px; }
+	.batch-navigation { grid-column: 2; grid-row: 1; justify-content: center; }
+	.batch-navigation :is(button, a) { min-height: 40px; white-space: nowrap; }
+	.saved-position { grid-column: 3; grid-row: 1; justify-self: end; display: grid; gap: 8px; margin: 0; width: min(198px, 100%); font-size: 12px; font-variant-numeric: tabular-nums; }
+	.saved-position progress { width: 100%; height: 4px; }
+	.page-jump { position: absolute; inset: auto 50% calc(100% + 64px) auto; transform: translateX(50%); display: grid; gap: 0.45rem; width: min(300px, calc(100vw - 32px)); box-sizing: border-box; }
 	.page-jump div { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 	.page-jump input { width: 5rem; }
-	.position-error {
-		position: sticky;
-		z-index: 1;
-		top: var(--reader-bar-height);
-		margin: 0;
-		padding: 0.65rem var(--gutter);
-		border-block: 1px solid var(--border);
-		background: var(--surface);
-	}
+	.reader-chrome .reader-text { padding-top: calc(var(--reader-top-clearance) + var(--reader-anchor-gap)); padding-bottom: max(var(--reader-bottom-space), calc(100dvh - var(--reader-top-clearance) - var(--reader-anchor-gap) - 1lh)); }
+	.position-error { position: sticky; z-index: 1; top: var(--reader-top-clearance); margin: 0; padding: 0.65rem var(--gutter); border-block: 1px solid var(--border); background: var(--surface); }
 	@media (min-width: 56rem) {
 		.docked { --dock: var(--quick-width); }
 		.docked .reader-text { margin-inline-end: max(var(--dock), calc((100% + var(--dock) - var(--reader-width) - 4rem) / 2)); }
 	}
 	@media (width < 56rem) {
-		.docked footer { visibility: hidden; }
+		.docked .reader-controls-shell { visibility: hidden; }
 	}
-	@media (max-width: 40rem) {
-		footer { justify-content: space-between; }
+	@media (max-width: 52rem) {
+		.expanded .reader-actions { grid-template-columns: minmax(0, 1fr) auto auto; padding-inline: 16px; gap: 4px; }
+		.expanded .reader-actions h1 { grid-column: 1 / -1; grid-row: 1; text-align: start; font-size: 1rem; }
+		.expanded .reader-home { grid-row: 2; }
+		.header-actions { gap: 4px; }
+		.reader-actions { padding-inline: 16px; }
+		footer { display: flex; flex-wrap: wrap; justify-content: space-between; padding-inline: 16px; }
 		.saved-position { order: 1; width: 100%; }
-		.saved-position progress { width: min(100%, 9rem); }
+		.reader-chrome:has(.reader-controls-shell.expanded) { --reader-bottom-space: 225px; }
+	}
+	@media (max-width: 25rem) {
+		footer { gap: 6px; }
+		.batch-navigation { gap: 4px; }
+		.mode-navigation .control { font-size: 12px; padding-inline: 6px; min-height: 38px; }
+		.page-jump { inset-block-end: calc(100% + 88px); }
 	}
 </style>

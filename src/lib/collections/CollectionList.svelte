@@ -171,8 +171,8 @@
 				{#each SORT_OPTIONS as [value, label]}<option {value}>{label}</option>{/each}
 			</select>
 			<div class="view-toggle" role="group" aria-label="Library view">
-				<button type="button" aria-label="Grid view" aria-pressed={view === 'grid'} onclick={() => changeView('grid')}><Icon name="grid" size={16} /><span>Grid</span></button>
-				<button type="button" aria-label="List view" aria-pressed={view === 'list'} onclick={() => changeView('list')}><Icon name="list" size={16} /><span>List</span></button>
+				<button type="button" aria-label="Grid view" aria-pressed={view === 'grid'} onclick={() => changeView('grid')}><Icon name="grid" size={16} /><span class="visually-hidden">Grid</span></button>
+				<button type="button" aria-label="List view" aria-pressed={view === 'list'} onclick={() => changeView('list')}><Icon name="list" size={16} /><span class="visually-hidden">List</span></button>
 			</div>
 		</div>
 	</div>
@@ -190,11 +190,14 @@
 					<div class="book-meta">
 						<small>{collection.counts.sentence} {collection.counts.sentence === 1 ? 'sentence' : 'sentences'} · {collection.counts.vocabulary} {collection.counts.vocabulary === 1 ? 'word' : 'words'}</small>
 						{#if progress}
-							<small>{progress.label}</small>
 							<progress value={progress.entry} max={progress.count} aria-label="Saved position for {collection.title}"></progress>
+							<small>{progress.label}</small>
+						{:else}
+							<progress value={0} max={1} aria-label="Not started"></progress>
+							<small>Not started</small>
 						{/if}
 					</div>
-					<button class="book-menu icon-button quiet" type="button" aria-label="Manage {collection.title}" aria-haspopup="dialog" title="Manage collection" disabled={busy} onclick={(event) => openManager(collection, event.currentTarget)}><Icon name="more" size={20} /></button>
+					<button class="book-menu icon-button" type="button" aria-label="Manage {collection.title}" aria-haspopup="dialog" title="Manage collection" disabled={busy} onclick={(event) => openManager(collection, event.currentTarget)}><Icon name="more" size={20} /></button>
 				</div>
 			</li>
 		{/each}
@@ -212,7 +215,7 @@
 				<label for="collection-title">Collection title</label>
 				<div class="actions">
 					<input id="collection-title" bind:value={title} disabled={busy} required />
-					<button type="submit" disabled={busy}>Save title</button>
+					<button class="primary" type="submit" disabled={busy}>Save title</button>
 				</div>
 			</form>
 			<div class="cover">
@@ -236,7 +239,7 @@
 					<button class="danger" type="button" disabled={busy} onclick={() => manage((id) => deleteCollection(database, id), 'Could not delete the collection.')}>Permanently delete</button>
 				</div>
 			{:else}
-				<button type="button" bind:this={deleteButton} disabled={busy} onclick={showDeletion}>Delete collection</button>
+				<button class="danger" type="button" bind:this={deleteButton} disabled={busy} onclick={showDeletion}>Delete collection</button>
 			{/if}
 			{#if error}<p role="alert">{error}</p>{/if}
 			{#if notice}<p role="status">{notice}</p>{/if}
@@ -280,8 +283,8 @@
 	.book-details { display: flex; justify-content: space-between; align-items: start; gap: 0.25rem; margin-top: 0.27rem; }
 	.book-meta { display: grid; gap: 0.2rem; min-width: 0; flex: 1; color: var(--muted); }
 	.book-meta small { font-size: 0.78rem; overflow-wrap: anywhere; }
-	.book-meta progress { width: min(100%, 6rem); height: 0.28rem; accent-color: var(--link); }
-	.book-menu { margin-inline-end: -0.3rem; color: var(--muted); }
+	.book-meta progress { width: 100%; height: 4px; accent-color: var(--link); }
+	.book-menu { min-height: 36px; min-width: 36px; color: var(--link); border-color: var(--border); }
 	.list-view { display: block; }
 	.list-view li {
 		display: grid;
@@ -295,8 +298,10 @@
 	.list-view .cover-frame { flex: 0 0 2.6rem; --cover-title-size: 0.36rem; }
 	.list-view .book-details { margin: 0; }
 	.manage-header { display: flex; justify-content: space-between; align-items: center; gap: 0.35rem; }
-	.manage-header h3 { margin: 0; font-size: 1.08rem; }
-	.manage-panel { display: grid; gap: 0.8rem; margin-top: 1rem; }
+	.manage-header h3 { margin: 0; }
+	.manage-panel { display: grid; gap: 20px; margin-top: 20px; }
+	.manage-panel form, .manage-panel .cover { padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+	.manage-header h3 { font-family: var(--serif); font-size: 1.4rem; font-weight: 500; }
 	.manage-panel > button { justify-self: start; }
 	.manage-panel label { display: block; margin-bottom: 0.25rem; }
 	.manage-panel input { max-width: 100%; }

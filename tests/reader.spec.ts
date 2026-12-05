@@ -249,6 +249,6 @@ test('a failed position write still allows the reader to return home', async ({ 
 	await page.getByRole('link', { name: 'Next' }).click();
 	await expect(page.getByRole('alert')).toContainText('The reading position could not be saved');
 	await expect(page).toHaveURL(/\/reader\/$/);
-	await page.getByRole('link', { name: 'Ttsun' }).click();
+	await page.getByRole('link', { name: 'Library' }).click();
 	await expect(page.getByRole('heading', { name: 'Ttsun', exact: true })).toBeVisible();
 });

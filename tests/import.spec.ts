@@ -90,7 +90,7 @@ test('offers cancel, open existing and independent copy for identical bytes', as
 	await expect(page.locator('[data-reader-text] > p')).toHaveText(['夜空']);
 	await page.getByRole('button', { name: 'Show reader controls' }).click();
 	await expect(page.getByText('Sentences unavailable')).toBeVisible();
-	await page.getByRole('link', { name: 'Ttsun', exact: true }).click();
+	await page.getByRole('link', { name: 'Library', exact: true }).click();
 	await selectCsv(page, 'Renamed.csv', 'Word\n夜空\n');
 	await page.getByRole('button', { name: 'Import independent copy' }).click();
 	const copy = page.getByRole('link', { name: 'Renamed', exact: true });
@@ -203,7 +203,7 @@ test('opens a bounded partial batch and resumes the last imported mode', async (
 	await page.getByRole('button', { name: 'Show reader controls' }).click();
 	await page.getByRole('link', { name: 'Vocabulary' }).click();
 	await expect(entries).toHaveCount(201);
-	await page.getByRole('link', { name: 'Ttsun', exact: true }).click();
+	await page.getByRole('link', { name: 'Library', exact: true }).click();
 	await openCollection(page, 'Many');
 	await expect(entries).toHaveCount(201);
 	await page.getByRole('button', { name: 'Show reader controls' }).click();

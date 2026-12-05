@@ -154,3 +154,43 @@ test('the final slider value survives a preference write failure and retry', asy
 	await expect(page.locator('#sentence-0')).toHaveCSS('font-size', '23px');
 	await expect(page.locator('#sentence-0')).toHaveCSS('margin-bottom', '10px');
 });
+
+
+test('floating controls remain usable under a simulated top extension toolbar', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/reader/');
+	await expect(page.locator('[data-reader-text] > p').first()).toBeVisible();
+	await page.evaluate(() => {
+		const overlay = document.createElement('div');
+		overlay.id = 'test-extension-toolbar';
+		overlay.style.cssText = 'position:fixed;inset:0 0 auto;height:56px;z-index:99999;background:#333';
+		document.body.append(overlay);
+	});
+	const back = page.getByRole('link', { name: 'Library', exact: true });
+	const show = page.getByRole('button', { name: 'Show reader controls' });
+	expect((await back.boundingBox())!.y).toBeGreaterThan(800);
+	expect((await show.boundingBox())!.y).toBeGreaterThan(800);
+	await show.click();
+	await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+	const close = page.getByRole('button', { name: 'Close quick settings' });
+	expect((await close.boundingBox())!.y).toBeGreaterThan(700);
+	await close.click();
+	await page.getByRole('button', { name: 'Hide reader controls' }).click();
+	await back.click();
+	await expect(page).toHaveURL(/\/$/);
+});
+
+test('settings theme preview tiles and license are usable through pointer input', async ({ page, request }) => {
+	await page.goto('/settings/');
+	const dark = page.getByRole('radio', { name: 'Dark', exact: true });
+	await dark.locator('..').click();
+	await expect(dark).toBeChecked();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await page.getByRole('button', { name: 'About', exact: true }).click();
+	const license = page.getByRole('link', { name: 'MIT License', exact: true });
+	const href = await license.getAttribute('href');
+	expect(href).not.toBeNull();
+	const response = await request.get(href!);
+	expect(response.ok()).toBeTruthy();
+	expect(await response.text()).toContain('MIT License');
+});

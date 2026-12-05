@@ -39,11 +39,9 @@
 </script>
 
 <aside id="quick-settings" aria-label="Quick settings">
+	<div class="panel-body">
 	<div class="panel-heading">
-		<h2 class="section-heading">Quick settings</h2>
-		<button class="quiet icon-button" type="button" aria-label="Close quick settings" title="Close quick settings" onclick={onClose}>
-			<Icon name="close" />
-		</button>
+		<h2 class="section-heading">Reader settings</h2>
 	</div>
 	<div class="tabs" role="tablist" aria-label="Quick settings sections">
 		{#each tabs as tab, index (tab)}
@@ -65,27 +63,22 @@
 			<p>Batch sizes are available for imported collections.</p>
 		{/if}
 	</div>
+	</div>
+	<div class="panel-footer">
+		{#if !appearanceError}<small>Appearance changes save automatically</small>{:else}<small>Preferences not saved</small>{/if}
+		<button class="icon-button" type="button" aria-label="Close quick settings" title="Close quick settings" onclick={onClose}><Icon name="close" /></button>
+	</div>
 </aside>
 
 <style>
-	aside {
-		position: fixed;
-		z-index: 3;
-		inset: var(--reader-bar-height) 0 0 auto;
-		box-sizing: border-box;
-		width: min(100%, var(--quick-width));
-		overflow: auto;
-		overscroll-behavior: contain;
-		padding: 0.75rem 1rem max(1rem, env(safe-area-inset-bottom));
-		border-inline-start: 1px solid var(--border);
-		background: var(--surface);
-		font-size: 0.875rem;
-	}
-	.panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-	.tabs { display: flex; gap: 0.4rem; margin: 0.5rem 0 1rem; }
-	.tabs button { flex: 1; }
+	aside { position: fixed; z-index: 3; inset: var(--reader-top-clearance) 0 0 auto; box-sizing: border-box; width: min(100%, var(--quick-width)); display: flex; flex-direction: column; overflow: hidden; border-inline-start: 1px solid var(--border); background: var(--surface); font-size: 0.8125rem; }
+	.panel-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px; }
+	.panel-heading { display: flex; align-items: center; margin-bottom: 16px; }
+	.tabs { display: flex; gap: 2px; margin: 0 0 24px; padding: 3px; border-radius: 8px; background: var(--track); }
+	.tabs button { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--link); font-size: 13px; }
+	.tabs button[aria-selected='true'] { background: var(--link); color: var(--on-accent); }
+	.panel-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-block-start: 1px solid var(--border); }
+	.panel-footer button { min-width: 44px; min-height: 44px; color: var(--link); }
 	p { line-height: 1.5; }
-	@media (max-width: 40rem) {
-		aside { width: 100%; border-inline-start: 0; border-block-start: 1px solid var(--border); }
-	}
+	@media (width < 56rem) { aside { width: 100%; border-inline-start: 0; } }
 </style>

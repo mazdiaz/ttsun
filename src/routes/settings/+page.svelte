@@ -18,6 +18,7 @@
 	let message = $state('');
 	let failure = $state(false);
 	const categories = ['Appearance', 'Mining', 'Library', 'Data & storage', 'About'] as const;
+	const categoryIcons = { Appearance: 'settings', Mining: 'controls', Library: 'grid', 'Data & storage': 'list', About: 'controls' } as const;
 	let category = $state<(typeof categories)[number]>('Appearance');
 	let resetDialog: HTMLDialogElement;
 	let resetButton = $state<HTMLButtonElement>();
@@ -85,10 +86,11 @@
 
 <svelte:head><title>Settings · Ttsun</title></svelte:head>
 
-<header class="reader-bar">
-	<a class="control quiet" href="{base}/" aria-label="Ttsun" title="Back to library" data-sveltekit-reload>
-		<Icon name="back" size={17} /><Brand size={26} />
+<header class="reader-bar settings-header">
+	<a class="control quiet" href="{base}/" aria-label="Library" title="Back to library" data-sveltekit-reload>
+		<Icon name="back" size={20} /> Library
 	</a>
+	<span class="settings-wordmark">Ttsun</span>
 </header>
 
 <main>
@@ -100,21 +102,29 @@
 					<button class="quiet" type="button" aria-pressed={category === item} onclick={() => {
 						appearanceUpdates.flush();
 						category = item;
-					}}>{item}</button>
+					}}><Icon name={categoryIcons[item]} size={20} /> {item}</button>
 				{/each}
 			</nav>
 			<div class="settings-content">
 				{#if category === 'Appearance'}
 					<section aria-labelledby="appearance-title">
 						<h2 class="section-heading" id="appearance-title">Appearance</h2>
-						<AppearanceFields value={reader.appearance} onChange={appearanceUpdates.update} onCommit={appearanceUpdates.flush} />
+								<p class="muted">Make your reading space feel like your own.</p>
+						<AppearanceFields section="theme" value={reader.appearance} onChange={appearanceUpdates.update} onCommit={appearanceUpdates.flush} />
+						<div class="typography-heading">Typography</div>
+						<div class="typography-layout">
+						<div class="typography-controls"><AppearanceFields section="typography" value={reader.appearance} onChange={appearanceUpdates.update} onCommit={appearanceUpdates.flush} /></div>
 						<div class="preview">
-							<h3>Reading preview</h3>
+							<h3>Live preview</h3>
 							<div class="sample" lang="ja">
-								<p>星の光が静かな水面に映った。</p>
-								<p>遠くで小さな波の音がした。</p>
+								<p>朝の空気は少し冷たかった。</p>
+								<p>窓を開けると、風が入ってきた。</p>
+								<p>彼女は静かに本を閉じた。</p>
+								<p>今日は何をしようか。</p>
+								<p>遠くから鳥の声が聞こえる。</p>
 							</div>
 							<small>Preview width is limited by the available space.</small>
+						</div>
 						</div>
 					</section>
 				{:else if category === 'Mining'}
@@ -155,9 +165,11 @@
 						<h2 class="section-heading" id="about-title">About</h2>
 						<Brand />
 						<p class="muted">Version {version}</p>
+						<p>A quieter place to read.</p>
+						<p class="muted">An independent Japanese mining reader.</p>
 						<ul>
 							<li><a href="https://github.com/mazdiaz/ttsun">Source code</a></li>
-							<li><a href="{base}/LICENSE">MIT License</a></li>
+							<li><a href="{base}/LICENSE.txt">MIT License</a></li>
 							<li><a href="{base}/NOTICES.txt">Upstream notices</a></li>
 						</ul>
 					</section>
@@ -183,33 +195,39 @@
 </dialog>
 
 <style>
-	main { box-sizing: border-box; max-width: 63rem; margin-inline: auto; padding: clamp(1.5rem, 4vw, 3rem) var(--gutter) 3rem; }
-	h1 { margin-bottom: 1.5rem; }
-	.settings-layout { display: grid; grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr); gap: clamp(1.25rem, 4vw, 3rem); align-items: start; }
-	nav { display: grid; gap: 0.35rem; }
-	nav button { justify-content: start; text-align: start; }
-	nav button[aria-pressed='true'] { border-color: var(--control-border); }
-	section { box-sizing: border-box; padding: clamp(0.85rem, 3vw, 1.5rem); border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-	section h2 { margin-bottom: 1rem; }
+	.settings-header { position: relative; min-height: 64px; }
+	.settings-wordmark { position: absolute; left: 50%; transform: translateX(-50%); font: 500 24px/1.2 var(--serif); }
+	main { box-sizing: border-box; max-width: 75rem; margin-inline: auto; padding: 48px var(--gutter) 3rem; }
+	h1 { margin-bottom: 32px; }
+	.settings-layout { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: 32px; align-items: start; }
+	nav { display: grid; gap: 8px; }
+	nav button { justify-content: start; text-align: start; min-height: 44px; gap: 12px; }
+	nav button[aria-pressed='true'] { border-color: transparent; background: var(--selected); color: var(--link); }
+	.settings-content { min-width: 0; border-inline-start: 1px solid var(--border); padding-inline-start: 32px; }
+	section { box-sizing: border-box; min-width: 0; }
+	section h2 { font-size: 24px; font-weight: 500; margin-bottom: 12px; }
+	section > .muted { font-size: 14px; margin: 0 0 24px; }
 	section > label, .reset, dialog form { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem; }
 	section > label + label { margin-top: 0.6rem; }
-	section ul { display: grid; gap: 0.45rem; padding-inline-start: 1.2rem; margin-bottom: 0; }
-	.preview { margin-top: 1rem; padding: 0.85rem; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
-	.preview h3 { margin: 0; font-size: 0.875rem; }
-	.sample {
-		max-width: var(--reader-width);
-		margin: 0.6rem auto;
-		font: var(--reader-font-weight) var(--reader-font-size) / var(--reader-line-height) var(--reader-font);
-		overflow-wrap: anywhere;
-	}
+	section ul { display: grid; gap: 0.6rem; padding-inline-start: 1.2rem; }
+	.typography-heading { margin: 28px 0 20px; padding-top: 24px; border-top: 1px solid var(--border); font-size: 18px; font-weight: 600; }
+	.typography-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+	.typography-controls { min-width: 0; }
+	.preview { padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0; }
+	.preview h3 { margin: 0 0 24px; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+	.sample { max-width: var(--reader-width); margin: 0.6rem auto 24px; font: var(--reader-font-weight) var(--reader-font-size) / var(--reader-line-height) var(--reader-font); overflow-wrap: anywhere; }
 	.sample p { margin: 0; }
 	.sample p + p { margin-top: var(--reader-entry-spacing); }
 	.reset { justify-content: start; margin-top: 1.25rem; }
 	.reset p { margin: 0; font-size: 0.86rem; }
 	dialog p { line-height: 1.5; }
 	dialog form { justify-content: end; }
+	@media (min-width: 72rem) { .typography-layout { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 48px; } }
 	@media (max-width: 42rem) {
-		.settings-layout { grid-template-columns: minmax(0, 1fr); }
-		nav { display: flex; flex-wrap: wrap; }
+		main { padding-block-start: 24px; }
+		.settings-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+		.settings-content { border: 0; padding: 0; }
+		nav { display: flex; flex-wrap: wrap; gap: 4px; }
+		nav button { min-height: 44px; gap: 6px; font-size: 13px; }
 	}
 </style>

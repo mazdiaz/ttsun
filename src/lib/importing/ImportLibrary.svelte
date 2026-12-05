@@ -290,8 +290,8 @@
 
 <section class="library" class:drop-active={dropActive} aria-labelledby="library-heading" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
 	<div class="library-heading">
-		<h2 class="heading" id="library-heading">Library</h2>
-		{#if collections.length}<span>{collections.length} {collections.length === 1 ? 'collection' : 'collections'}</span>{/if}
+		<h2 class="heading" id="library-heading">Your library</h2>
+		{#if available}<span>{collections.length} {collections.length === 1 ? 'collection' : 'collections'}</span>{/if}
 	</div>
 	{#if phase === 'duplicate'}
 		{#if duplicate}
@@ -309,12 +309,12 @@
 			<button type="button" onclick={cancel}>Cancel import</button>
 		</div>
 	{:else if phase}
-		<div class="actions">
+		<div class="actions notice import-feedback">
 			<span role="status">{phase === 'checking' ? 'Checking the file…' : phase === 'processing' ? 'Processing CSV…' : 'Saving the collection…'}</span>
 			{#if phase !== 'saving'}<button type="button" onclick={cancel}>Cancel import</button>{/if}
 		</div>
 	{:else if notice}
-		<p role="status">{notice}</p>
+		<p class="notice import-feedback" role="status">{notice}</p>
 	{/if}
 	{#if error}<p class="notice" role="alert">{error}</p>{/if}
 	{#if storageNotice}<p role="status">{storageNotice}</p>{/if}
@@ -323,11 +323,12 @@
 	{#if available && !collections.length}
 		<div class="empty-library">
 			<Brand markOnly size={40} />
-			<h3 class="section-heading">No collections yet</h3>
-			<p>Import or drop a Jiten CSV to start reading. Your collections stay in this browser.</p>
+			<h3 class="section-heading">Your next reading journey</h3>
+			<p>Import a Jiten vocabulary export to start building your Japanese reading library.</p>
 			<button class="primary" type="button" aria-label="Choose a Jiten CSV" disabled={phase !== undefined} onclick={() => picker.click()}>
-				<Icon name="plus" size={18} /> Import a CSV
+				<Icon name="plus" size={18} /> Import CSV
 			</button>
+			<small>or drop your CSV file here</small>
 		</div>
 	{:else if !available && !storageNotice}
 		<p role="status">Opening the library…</p>
@@ -338,12 +339,13 @@
 <style>
 	.library-bar { border-bottom: 1px solid var(--border); background: var(--surface); }
 	.library-bar-inner, .library { box-sizing: border-box; max-width: var(--content-width); margin-inline: auto; padding-inline: var(--gutter); }
-	.library-bar-inner { min-height: 56px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; padding-block: 6px; }
+	.library-bar-inner { min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; padding-block: 6px; }
 	.library-bar h1 { display: flex; margin: 0; }
 	.library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
 	.import-button { white-space: nowrap; }
 	.library { padding-block: clamp(1.5rem, 4vw, 3rem) 0; }
-	.library-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.25rem; }
+	.library-heading { display: grid; gap: 8px; margin-bottom: 28px; }
+	.import-feedback { margin-block: 12px 20px; }
 	.library-heading span { font-size: 0.83rem; color: var(--muted); }
 	.library.drop-active { outline: 2px dashed var(--link); outline-offset: -0.55rem; }
 	.empty-library {

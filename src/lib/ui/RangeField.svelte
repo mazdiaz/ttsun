@@ -1,5 +1,5 @@
 <script lang="ts">
-	let { label, value, min, max, step, display, onInput }: {
+	let { label, value, min, max, step, display, onInput, onCommit }: {
 		label: string;
 		value: number;
 		min: number;
@@ -7,6 +7,7 @@
 		step: number;
 		display: string;
 		onInput: (value: number) => void;
+		onCommit: () => void;
 	} = $props();
 
 	const id = $props.id();
@@ -15,13 +16,19 @@
 <div class="range">
 	<label for={id}>{label}</label>
 	<span aria-hidden="true">{display}</span>
-	<input {id} type="range" {min} {max} {step} {value} aria-valuetext={display}
-		oninput={(event) => onInput(event.currentTarget.valueAsNumber)} />
+	<input {id} type="range" {min} {max} {step} {value} aria-valuetext={display} style:--filled={((value - min) / (max - min) * 100) + '%'}
+		oninput={(event) => onInput(event.currentTarget.valueAsNumber)} onchange={onCommit} />
 </div>
 
 <style>
-	.range { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 1rem; }
-	label { font-weight: 600; }
+	.range { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 1rem; font-size: 13px; }
+	label { font-weight: 500; }
 	span { color: var(--muted); font-variant-numeric: tabular-nums; }
-	input { grid-column: 1 / -1; width: 100%; min-height: var(--control-height); margin: 0; cursor: pointer; touch-action: pan-y; }
+	input { grid-column: 1 / -1; appearance: none; width: 100%; height: 36px; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
+	input::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--link) var(--filled), var(--track) var(--filled)); }
+	input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border: 2px solid var(--surface); border-radius: 50%; background: var(--link); }
+	input::-moz-range-track { height: 4px; border-radius: 4px; background: var(--track); }
+	input::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--link); }
+	input::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid var(--surface); border-radius: 50%; background: var(--link); }
+	@media (pointer: coarse) { input { height: 44px; } }
 </style>

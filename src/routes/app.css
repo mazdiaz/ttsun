@@ -12,7 +12,8 @@
 	--on-accent: light-dark(#fff, #1c1e1d);
 	--control-border: light-dark(#858d82, #788478);
 	--danger: light-dark(#98473f, #f0a69c);
-	--selected: light-dark(#e2e9e0, #343f38);
+	--selected: light-dark(#dee6dd, #343f38);
+	--track: light-dark(#e7e4dc, #393e3a);
 	--hover: light-dark(#eeeee7, #313631);
 	--pressed: light-dark(#dce4da, #3b493e);
 	--serif: Georgia, 'Times New Roman', serif;
@@ -49,6 +50,7 @@
 	--control-border: #8f7b61;
 	--danger: #92423a;
 	--selected: #e7d8bf;
+	--track: #cfc0a8;
 	--hover: #ede1ca;
 	--pressed: #dfceb0;
 }
@@ -102,7 +104,12 @@ a { color: var(--link); text-underline-offset: 0.2em; }
 :where(.primary:not(:disabled)):active {
 	background: color-mix(in srgb, var(--link) 94%, var(--text));
 }
-:where(.quiet) { border-color: transparent; background: transparent; }
+:where(.quiet:not([aria-pressed='true']):not([aria-selected='true']):not([aria-current])) { border-color: transparent; background: transparent; }
+:where(.quiet[aria-pressed='true'], .quiet[aria-selected='true']) { background: var(--selected); }
+progress { appearance: none; border: 0; background: var(--track); border-radius: 4px; overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--track); border-radius: 4px; }
+progress::-webkit-progress-value { background: var(--link); border-radius: 4px; }
+progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 :where(.icon-button) { min-width: var(--control-height); padding: 0.4rem; }
 :where(.danger, [role='alert']) { color: var(--danger); }
 :where(.muted, small) { color: var(--muted); }

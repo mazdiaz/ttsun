@@ -151,7 +151,7 @@ test('a restored document can navigate again without replacing its paragraphs', 
 
 test('global settings migrate prior appearance, persist changes and reset without losing collections', async ({ page }) => {
 	await importReader(page, 2);
-	await page.getByRole('link', { name: 'Ttsun', exact: true }).click();
+	await page.getByRole('link', { name: 'Library', exact: true }).click();
 	await page.evaluate(() => localStorage.setItem('ttsun-prototype:appearance', JSON.stringify({ theme: 'sepia', fontSize: 34 })));
 	await page.getByRole('link', { name: 'Settings', exact: true }).click();
 	await expect(page.getByRole('radio', { name: 'Sepia', exact: true })).toBeChecked();
@@ -171,6 +171,6 @@ test('global settings migrate prior appearance, persist changes and reset withou
 	await expect(page.getByRole('slider', { name: 'Font size', exact: true })).toHaveValue('22');
 	await page.getByRole('button', { name: 'Library', exact: true }).click();
 	await expect(page.getByRole('combobox', { name: 'Library view', exact: true })).toHaveValue('grid');
-	await page.getByRole('link', { name: 'Ttsun', exact: true }).click();
+	await page.getByRole('link', { name: 'Library', exact: true }).click();
 	await expect(page.getByRole('link', { name: 'Settings fixture', exact: true })).toBeVisible();
 });
