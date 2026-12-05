@@ -49,4 +49,4 @@ Serve the contents of `build/` at the root of a static web origin. The host must
 
 The [GitHub Actions workflow](.github/workflows/static-checks.yml) checks pull requests and pushes to `main`. A passing run saves the static output as a downloadable artifact. Production deployment requires separate approval.
 
-Cloudflare Workers Static Assets is the approved deployment method. The free Cloudflare workers.dev hostname strategy is approved (D19); the exact assigned hostname and software license remain open. Keep personal vocabulary exports, backups, credentials and copyrighted source text out of the repository. Use synthetic fixtures for tests. Ttsun is an independent companion project.
+Cloudflare Workers Static Assets is the approved deployment method. The free Cloudflare workers.dev hostname strategy is approved (D19); the exact assigned hostname remains open. MIT is the approved license for Ttsun's original code (D20), subject to license review and addition of the LICENSE file. Keep personal vocabulary exports, backups, credentials and copyrighted source text out of the repository. Use synthetic fixtures for tests. Ttsun is an independent companion project.
