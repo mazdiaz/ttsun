@@ -500,7 +500,7 @@
 	.reader-actions > :is(a, button, .header-actions) { pointer-events: auto; }
 	.reader-actions > button:last-child { margin-inline-start: auto; }
 	.reader-actions :is(.control, button) { min-height: 44px; min-width: 44px; border-radius: 8px; color: var(--link); }
-	.reader-home { min-width: 112px; flex: none; font-size: 13px; }
+	.reader-actions .reader-home { min-width: 112px; flex: none; font-size: 13px; }
 	.header-actions { display: flex; gap: 8px; }
 	.expanded .reader-actions {
 		display: grid; grid-template-columns: minmax(112px, 1fr) minmax(0, 2fr) auto auto;
@@ -537,6 +537,11 @@
 	@media (min-width: 56rem) {
 		.docked { --dock: var(--quick-width); }
 		.docked .reader-text { margin-inline-end: max(var(--dock), calc((100% + var(--dock) - var(--reader-width) - 4rem) / 2)); }
+	}
+	@media (min-width: 56rem) and (max-width: 80rem) {
+		.docked footer { display: flex; flex-wrap: wrap; justify-content: space-between; }
+		.docked .saved-position { order: 1; width: 100%; }
+		.docked:has(.reader-controls-shell.expanded) { --reader-bottom-space: 180px; }
 	}
 	@media (width < 56rem) {
 		.docked .reader-controls-shell { visibility: hidden; }
