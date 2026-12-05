@@ -1,0 +1,156 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function openReader(page: Page) {
+	await page.goto('/reader/');
+	await page.getByRole('button', { name: 'Show reader controls' }).click();
+}
+
+test('quick settings have keyboard tabs and restore focus to the opener', async ({ page }) => {
+	await openReader(page);
+	const opener = page.getByRole('button', { name: 'Quick settings', exact: true });
+	await opener.click();
+	const appearance = page.getByRole('tab', { name: 'Appearance' });
+	await expect(appearance).toBeFocused();
+	await appearance.press('ArrowRight');
+	const mining = page.getByRole('tab', { name: 'Mining' });
+	await expect(mining).toBeFocused();
+	await expect(mining).toHaveAttribute('aria-selected', 'true');
+	await mining.press('Escape');
+	await expect(page.getByRole('complementary', { name: 'Quick settings' })).toBeHidden();
+	await expect(opener).toBeFocused();
+});
+
+test('rapid appearance input preserves a parsed descendant and the final value', async ({ page }) => {
+	await openReader(page);
+	const entry = page.locator('#sentence-7');
+	await entry.evaluate((node) => {
+		const token = document.createElement('span');
+		token.append(...node.childNodes);
+		node.append(token);
+		node.scrollIntoView({ block: 'start' });
+	});
+	const parsed = await entry.locator('span').elementHandle();
+	await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+	const range = page.getByRole('slider', { name: 'Font size' });
+	await range.evaluate((input: HTMLInputElement) => {
+		for (const value of ['24', '25', '27', '31']) {
+			input.value = value;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+	});
+	await expect(entry).toHaveCSS('font-size', '31px');
+	await page.setViewportSize({ width: 768, height: 650 });
+	await range.press('Escape');
+	await expect(page.getByText('Entry 8 of 48')).toBeVisible();
+	expect(await entry.locator('span').evaluate((current, original) => current === original, parsed)).toBe(true);
+	await page.reload();
+	await expect(entry).toHaveCSS('font-size', '31px');
+});
+
+test('global settings retain a mining draft and confirm before resetting', async ({ page }) => {
+	await page.goto('/settings/');
+	await page.getByRole('button', { name: 'Mining', exact: true }).click();
+	const sentence = page.getByRole('combobox', { name: 'Sentence batch size' });
+	await sentence.selectOption('25');
+	await page.getByRole('button', { name: 'About', exact: true }).click();
+	await expect(page.getByText('Version 0.1.0')).toBeVisible();
+	await page.getByRole('button', { name: 'Mining', exact: true }).click();
+	await expect(sentence).toHaveValue('25');
+	await page.getByRole('button', { name: 'Reset settings', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Reset settings?' });
+	await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(sentence).toHaveValue('25');
+	await expect(page.getByRole('button', { name: 'Reset settings', exact: true })).toBeFocused();
+});
+
+async function expectNoHorizontalOverflow(page: Page, component: string) {
+	const widths = await page.evaluate(() => ({
+		document: document.documentElement.scrollWidth,
+		viewport: document.documentElement.clientWidth
+	}));
+	expect(widths.document, component).toBeLessThanOrEqual(widths.viewport);
+}
+
+for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+	test(`library, expanded reader and settings fit ${width} CSS px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 720 });
+		await page.goto('/');
+		const title = 'A very long collection title '.repeat(5).trim();
+		const picker = page.getByLabel('Jiten CSV file');
+		await expect(picker).toBeEnabled();
+		const rows = Array.from({ length: 425 }, (_, index) => `星${index},星${index}の光を観測した。`);
+		await picker.setInputFiles({
+			name: title + '.csv', mimeType: 'text/csv', buffer: Buffer.from(['Word,ExampleSentence', ...rows].join('\n'))
+		});
+		const collection = page.getByRole('link', { name: title, exact: true });
+		await expect(collection).toBeVisible();
+		await expectNoHorizontalOverflow(page, 'bookshelf');
+		const readerUrl = await collection.getAttribute('href');
+		await page.goto(readerUrl + '&mode=sentence&page=2');
+		const last = page.locator('#sentence-399');
+		await last.evaluate((entry) => entry.scrollIntoView({ block: 'start' }));
+		await page.getByRole('button', { name: 'Show reader controls' }).click();
+		const nav = page.getByRole('contentinfo', { name: 'Reader controls' });
+		await expect(nav.getByText('Entry 400 of 425')).toBeVisible();
+		expect((await last.boundingBox())!.y + (await last.boundingBox())!.height).toBeLessThan((await nav.boundingBox())!.y);
+		await expectNoHorizontalOverflow(page, 'expanded reader');
+		const jump = page.getByRole('button', { name: 'Page 2 of 3', exact: true });
+		await jump.click();
+		await expect(page.getByLabel('Page number')).toBeFocused();
+		await expectNoHorizontalOverflow(page, 'page jump');
+		await page.getByLabel('Page number').press('Escape');
+		await expect(jump).toBeFocused();
+		await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+		await expect(page.getByRole('slider', { name: 'Reader width' })).toBeVisible();
+		await expectNoHorizontalOverflow(page, 'quick settings');
+		await page.goto('/settings/');
+		await expect(page.getByRole('slider', { name: 'Reader width' })).toBeVisible();
+		await expectNoHorizontalOverflow(page, 'global settings');
+	});
+}
+
+test('theme controls apply the approved palette across routes and follow system dark', async ({ page }) => {
+	await page.goto('/settings/');
+	const canvas = page.locator('html');
+	for (const [label, color] of [
+		['Light', 'rgb(245, 243, 238)'], ['Dark', 'rgb(28, 30, 29)'], ['Sepia', 'rgb(237, 227, 208)']
+	]) {
+		await page.getByRole('radio', { name: label, exact: true }).press('Space');
+		await expect(canvas).toHaveCSS('background-color', color);
+	}
+	await page.goto('/');
+	await expect(canvas).toHaveCSS('background-color', 'rgb(237, 227, 208)');
+	await page.goto('/reader/');
+	await expect(canvas).toHaveCSS('background-color', 'rgb(237, 227, 208)');
+	await page.goto('/settings/');
+	await page.getByRole('radio', { name: 'System', exact: true }).press('Space');
+	await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+	await expect(canvas).toHaveCSS('background-color', 'rgb(28, 30, 29)');
+	await expect(page.getByRole('button', { name: 'Reset settings' })).toHaveCSS('transition-duration', '0s');
+	await page.emulateMedia({ colorScheme: 'light' });
+	await expect(canvas).toHaveCSS('background-color', 'rgb(245, 243, 238)');
+});
+
+test('the final slider value survives a preference write failure and retry', async ({ page }) => {
+	await openReader(page);
+	await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+	await page.evaluate(() => {
+		const write = Storage.prototype.setItem;
+		Storage.prototype.setItem = function (key, value) {
+			if (key === 'ttsun:reader-preferences-v1') {
+				Storage.prototype.setItem = write;
+				throw new DOMException('Simulated preference write failure', 'QuotaExceededError');
+			}
+			write.call(this, key, value);
+		};
+	});
+	await page.getByRole('slider', { name: 'Font size', exact: true }).press('ArrowRight');
+	await expect(page.getByText('Appearance preferences could not be saved.')).toBeVisible();
+	await expect(page.locator('#sentence-0')).toHaveCSS('font-size', '23px');
+	await page.getByRole('slider', { name: 'Entry spacing', exact: true }).press('ArrowRight');
+	await expect(page.getByText('Appearance preferences could not be saved.')).toBeHidden();
+	await page.reload();
+	await expect(page.locator('#sentence-0')).toHaveCSS('font-size', '23px');
+	await expect(page.locator('#sentence-0')).toHaveCSS('margin-bottom', '10px');
+});
