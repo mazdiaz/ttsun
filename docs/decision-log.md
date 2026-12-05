@@ -52,3 +52,6 @@ Local-only v1, CSV first, first-occurrence sentence deduplication, missing sente
 Final rendered design acceptance and branding refinements, exact reader control sizing and future keyboard bindings, duplicate written-form display, exact batch limits, storage migration/backup design, and hosted Migaku parsing timing and compatibility. See [development progress](development-progress.md) for the assigned hostname, implemented versions and browser checks.
 
 Update this log for significant decisions; mark superseded decisions rather than silently rewriting rationale.
+
+## Phase 10 decision
+D31: Owner approved backup/restore, collection search, bookmarks and vertical reading as the next foundational feature set after confirming no problems so far in hosted daily use. Implement incrementally. Proposed ordering and safe restore semantics are documented in the roadmap; no automatic production or preview deployment.
