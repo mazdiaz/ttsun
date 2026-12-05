@@ -51,6 +51,8 @@ Implementation acceptance includes accessible keyboard/touch controls, focus han
 
 ## Phase 9 — Quiet Editorial refinement
 
+The [approved Phase 9 design system](09-design-system.md) and [Figma reference](09-figma-review.md) supersede the provisional palettes and historical reader header directions. The original candidate is documented in [Phase 9 review](phase-9-review/README.md), with follow-up changes in [correction review](phase-9-correction-review.md).
+
 D21 establishes the working design direction: warm paper-like neutrals, muted sage accents, restrained editorial headings, system-first UI typography, native Japanese text, consistent outline icons and modest rounding. Keep Ttsu as the behavioral reference. Refine rather than replace the current functional implementation. Exact tokens and layouts are not yet approved. Proposed light palette: canvas #F5F3EE, surface #FDFCF9, border #DCD8CF, accent #52695E, ink #292D2A. Dark and sepia themes remain supported; contrast and actual Migaku overlays must be checked before implementation approval.
 
 ### Bookshelf direction — approved (D22)

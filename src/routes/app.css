@@ -1,10 +1,26 @@
 :root {
-	color-scheme: light;
-	--background: #fafafa;
-	--surface: #ffffff;
-	--text: #222222;
-	--border: #d7d7d7;
-	--link: #345f7e;
+	color-scheme: light dark;
+	--light-paper: #f5f3ee;
+	--dark-paper: #1c1e1d;
+	--sepia-paper: #ede3d0;
+	--background: light-dark(var(--light-paper), var(--dark-paper));
+	--surface: light-dark(#fdfcf9, #262927);
+	--border: light-dark(#dcd8cf, #393e3a);
+	--text: light-dark(#292d2a, #e3e5e0);
+	--muted: light-dark(#626b62, #b1b9b0);
+	--link: light-dark(#52695e, #a1b8a5);
+	--on-accent: light-dark(#fff, #1c1e1d);
+	--control-border: light-dark(#858d82, #788478);
+	--danger: light-dark(#98473f, #f0a69c);
+	--selected: light-dark(#dee6dd, #343f38);
+	--track: light-dark(#e7e4dc, #393e3a);
+	--hover: light-dark(#eeeee7, #313631);
+	--pressed: light-dark(#dce4da, #3b493e);
+	--serif: Georgia, 'Times New Roman', serif;
+	--control-height: 36px;
+	--control-radius: 6px;
+	--content-width: 75rem;
+	--gutter: clamp(0.875rem, 4vw, 2rem);
 	--reader-font-size: 22px;
 	--reader-font-weight: 400;
 	--reader-line-height: 1.8;
@@ -20,55 +36,110 @@
 	--reader-font: 'Yu Mincho', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', serif;
 }
 
-@media (prefers-color-scheme: dark) {
-	:root:not([data-theme]), :root[data-theme='system'] {
-		color-scheme: dark;
-		--background: #181818;
-		--surface: #222222;
-		--text: #dedede;
-		--border: #545454;
-		--link: #a0c6e0;
-	}
-}
-
-:root[data-theme='dark'] {
-	color-scheme: dark;
-	--background: #181818;
-	--surface: #222222;
-	--text: #dedede;
-	--border: #545454;
-	--link: #a0c6e0;
-}
-
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
 :root[data-theme='sepia'] {
-	--background: #f0e6d2;
-	--surface: #f7efdf;
+	color-scheme: light;
+	--background: var(--sepia-paper);
+	--surface: #f6eedc;
+	--border: #cfc0a8;
 	--text: #514638;
-	--border: #b7a98d;
-	--link: #66492e;
+	--muted: #71604c;
+	--link: #765c40;
+	--on-accent: #fff;
+	--control-border: #8f7b61;
+	--danger: #92423a;
+	--selected: #e7d8bf;
+	--track: #cfc0a8;
+	--hover: #ede1ca;
+	--pressed: #dfceb0;
 }
 
 html {
 	background: var(--background);
 	color: var(--text);
-	/* App-controlled anchors account for the sticky reader bar. */
 	overflow-anchor: none;
+	accent-color: var(--link);
 }
 
 body { margin: 0; }
 a { color: var(--link); text-underline-offset: 0.2em; }
-a:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+[hidden] { display: none !important; }
 
-button, select {
-	padding: 0.35rem 0.6rem;
-	border: 1px solid var(--border);
-	border-radius: 4px;
+:where(button, select, input:not([type]), input[type='search'], input[type='number'], .control) {
+	box-sizing: border-box;
+	max-width: 100%;
+	min-height: var(--control-height);
+	padding: 0.35rem 0.65rem;
+	border: 1px solid var(--control-border);
+	border-radius: var(--control-radius);
 	background: var(--surface);
-	color: inherit;
+	color: var(--text);
 	font: inherit;
 }
-
-button { cursor: pointer; }
+:where(button, .control) {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background-color 140ms ease, border-color 140ms ease;
+}
+:where(button:not(:disabled), .control):hover { background: var(--hover); }
+:where(button:not(:disabled), .control):active { background: var(--pressed); }
+:where(button:disabled) { cursor: default; opacity: 0.58; }
+:where(button[aria-pressed='true'], button[aria-selected='true'], .control[aria-current]) {
+	background: var(--selected);
+	font-weight: 650;
+}
+:where(.primary) {
+	background: var(--link);
+	border-color: var(--link);
+	color: var(--on-accent);
+	font-weight: 650;
+}
+:where(.primary:not(:disabled)):hover,
+:where(.primary:not(:disabled)):active {
+	background: color-mix(in srgb, var(--link) 94%, var(--text));
+}
+:where(.quiet:not([aria-pressed='true']):not([aria-selected='true']):not([aria-current])) { border-color: transparent; background: transparent; }
+:where(.quiet[aria-pressed='true'], .quiet[aria-selected='true']) { background: var(--selected); }
+progress { appearance: none; border: 0; background: var(--track); border-radius: 4px; overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--track); border-radius: 4px; }
+progress::-webkit-progress-value { background: var(--link); border-radius: 4px; }
+progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
+:where(.icon-button) { min-width: var(--control-height); padding: 0.4rem; }
+:where(.danger, [role='alert']) { color: var(--danger); }
+:where(.muted, small) { color: var(--muted); }
+:where(.heading) { margin: 0; font: 600 clamp(1.75rem, 3vw, 2rem) / 1.15 var(--serif); }
+:where(.section-heading) { margin: 0; font: 600 1.2rem / 1.25 var(--serif); }
+:where(.brand) {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.55rem;
+	color: var(--text);
+	font: 600 1.625rem / 1 var(--serif);
+}
+:where(.notice) {
+	padding: 0.75rem 1rem;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--surface);
+	overflow-wrap: anywhere;
+}
+:where(dialog) {
+	box-sizing: border-box;
+	width: min(calc(100% - 1.5rem), 29rem);
+	max-height: 90dvh;
+	padding: 1.25rem;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	background: var(--surface);
+	color: var(--text);
+}
+:where(dialog)::backdrop { background: #1c1e1d80; }
 
 .reader-bar {
 	position: sticky;
@@ -80,13 +151,11 @@ button { cursor: pointer; }
 	justify-content: space-between;
 	gap: 0.5rem;
 	min-height: var(--reader-bar-height);
-	padding-inline: clamp(0.75rem, 3vw, 1.75rem);
+	padding-inline: var(--gutter);
 	border-bottom: 1px solid var(--border);
 	background: var(--surface);
 	font-size: 0.875rem;
 }
-
-.reader-bar > a { font-size: 1rem; font-weight: 650; }
 
 .reader-text {
 	max-width: var(--reader-width);
@@ -128,4 +197,12 @@ button { cursor: pointer; }
 	overflow: hidden;
 	clip-path: inset(50%);
 	white-space: nowrap;
+}
+
+@media (pointer: coarse), (max-width: 40rem) {
+	:root { --control-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:where(button, .control) { transition: none; }
 }

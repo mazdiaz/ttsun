@@ -1,3 +1,4 @@
+import { setRange } from './range-control';
 import { expect, test, type Page } from '@playwright/test';
 
 const reader = '[data-reader-text]';
@@ -190,8 +191,9 @@ test('appearance, scroll and menu changes preserve paragraphs and inserted nodes
 	const anchor = page.locator('#sentence-7');
 	await anchor.evaluate((entry) => entry.scrollIntoView({ block: 'start' }));
 	await openControls(page);
-	await page.getByLabel('Theme').selectOption('sepia');
-	await page.getByLabel('Font size').selectOption('28');
+	await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+	await page.getByRole('radio', { name: 'Sepia', exact: true }).press('Space');
+	await setRange(page.getByRole('slider', { name: 'Font size', exact: true }), 28);
 	await expect(paragraph).toHaveCSS('font-size', '28px');
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia');
 	await expect.poll(async () => Math.round((await anchor.boundingBox())?.y ?? -1)).toBe(68);
@@ -222,7 +224,9 @@ test('the last entry can remain the reading anchor after shrinking the font', as
 	const lastEntry = page.locator('#vocabulary-47');
 	await lastEntry.evaluate((entry) => entry.scrollIntoView({ block: 'start' }));
 	await openControls(page);
-	await page.getByLabel('Font size').selectOption('18');
+	await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+	await setRange(page.getByRole('slider', { name: 'Font size', exact: true }), 18);
+	await page.getByRole('button', { name: 'Close quick settings', exact: true }).click();
 	await expect.poll(async () => Math.round((await lastEntry.boundingBox())?.y ?? -1)).toBe(68);
 	await page.setViewportSize({ width: 1000, height: 900 });
 	await expect.poll(async () => Math.round((await lastEntry.boundingBox())?.y ?? -1)).toBe(68);
@@ -245,6 +249,6 @@ test('a failed position write still allows the reader to return home', async ({ 
 	await page.getByRole('link', { name: 'Next' }).click();
 	await expect(page.getByRole('alert')).toContainText('The reading position could not be saved');
 	await expect(page).toHaveURL(/\/reader\/$/);
-	await page.getByRole('link', { name: 'Ttsun' }).click();
+	await page.getByRole('link', { name: 'Library' }).click();
 	await expect(page.getByRole('heading', { name: 'Ttsun', exact: true })).toBeVisible();
 });

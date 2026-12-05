@@ -160,7 +160,7 @@ test('synchronizes rename and confirmed deletion across tabs, while keeping othe
 	await page.getByRole('button', { name: 'Permanently delete' }).click();
 	await expect(other.getByRole('link', { name: 'Renamed', exact: true })).toHaveCount(0);
 	await expect(other.getByRole('link', { name: 'Second', exact: true })).toBeVisible();
-	await staleReader.getByRole('link', { name: 'Ttsun', exact: true }).click();
+	await staleReader.getByRole('link', { name: 'Library', exact: true }).click();
 	expect(await storedKeys(page)).toEqual({
 		collections: [secondId], covers: [], sourceRows: [[secondId, 0]], sentences: [[secondId, 0]],
 		vocabulary: [[secondId, 0]], positions: [[secondId, 'sentence'], [secondId, 'vocabulary']]
@@ -206,7 +206,7 @@ test('an older tab cannot overwrite a more recent reading position when it exits
 	await newer.goto(url);
 	await newer.locator('#sentence-12').evaluate((entry) => entry.scrollIntoView({ block: 'start' }));
 	await expect.poll(async () => (await readProgress(newer, id)).position).toBe(12);
-	await page.getByRole('link', { name: 'Ttsun', exact: true }).click();
+	await page.getByRole('link', { name: 'Library', exact: true }).click();
 	const progress = await readProgress(page, id);
 	expect(progress.position).toBe(12);
 	expect(progress.lastOpenedAt).toBeGreaterThan(0);
@@ -219,7 +219,7 @@ test('opening and leaving a saved batch does not timestamp the existing anchor a
 	const before = await readProgress(page, id);
 	await page.getByRole('link', { name: 'Observe', exact: true }).click();
 	await expect(page.locator('[data-reader-text] > p')).toHaveText('雲を見た。');
-	await page.getByRole('link', { name: 'Ttsun', exact: true }).click();
+	await page.getByRole('link', { name: 'Library', exact: true }).click();
 	const after = await readProgress(page, id);
 	expect(after.lastOpenedAt).toBeGreaterThan(before.updatedAt);
 	expect(after.updatedAt).toBe(before.updatedAt);

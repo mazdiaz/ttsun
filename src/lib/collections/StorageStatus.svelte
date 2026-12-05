@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+
+	let { expanded = false }: { expanded?: boolean } = $props();
+	onMount(() => { if (expanded) void refresh(); });
 	let persistent = $state<boolean>();
 	let estimate = $state<StorageEstimate>();
 	let notice = $state('');
@@ -28,9 +32,8 @@
 	}
 </script>
 
-<details ontoggle={(event) => { if (event.currentTarget.open) void refresh(); }}>
-	<summary>Browser storage</summary>
-	<p>Collections are stored in this browser profile. Keep the original CSV files if you need to reimport them.</p>
+{#snippet storageInformation()}
+	<p>Collections are stored in this browser profile and on this site only. Keep the original CSV files if you need to reimport them.</p>
 	{#if estimate?.usage !== undefined && estimate.quota !== undefined}
 		<p>This site uses about {mebibytes(estimate.usage)} of an estimated {mebibytes(estimate.quota)} browser allowance.</p>
 	{/if}
@@ -40,4 +43,18 @@
 		<button type="button" disabled={requesting} onclick={requestPersistence}>Request persistent storage</button>
 	{/if}
 	{#if notice && !persistent}<p role="status">{notice}</p>{/if}
-</details>
+{/snippet}
+
+{#if expanded}
+	{@render storageInformation()}
+{:else}
+	<details ontoggle={(event) => { if (event.currentTarget.open) void refresh(); }}>
+		<summary>Browser storage</summary>
+		{@render storageInformation()}
+	</details>
+{/if}
+
+<style>
+	summary { width: fit-content; cursor: pointer; }
+	p { line-height: 1.5; }
+</style>

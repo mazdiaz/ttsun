@@ -12,7 +12,7 @@ Ttsun is a separate project, not a replacement for Jiten or Migaku. It does not 
 
 ## Project status
 
-Phases 6.6–6.8 add reader page jumps, focus mode, configurable batches and global settings. Open a collection from the bookshelf and select **Show reader controls** for navigation and quick adjustments. The library’s **Settings** link opens the global preferences. See [development progress](docs/development-progress.md) for the browser results and the next Migaku checks.
+Phase 9 brings the Quiet Editorial redesign to the bookshelf, reader, and settings. Open a collection and select **Show reader controls** for navigation and focus mode, or **Quick settings** to adjust appearance and batch sizes. The bookshelf’s **Settings** link opens global preferences. Local candidate checks and the remaining hosted Migaku acceptance steps are recorded in the [Phase 9 review](docs/phase-9-review/README.md).
 
 ## Documentation
 
@@ -20,6 +20,7 @@ Phases 6.6–6.8 add reader page jumps, focus mode, configurable batches and glo
 - [Application design](docs/02-application-design.md)
 - [Functional requirements](docs/03-functional-requirements.md)
 - [UI/UX design](docs/04-ui-ux-design.md)
+- [Quiet Editorial design system](docs/09-design-system.md)
 - [Technical architecture](docs/05-technical-architecture.md)
 - [Decision log](docs/decision-log.md)
 - [Roadmap](docs/roadmap.md)

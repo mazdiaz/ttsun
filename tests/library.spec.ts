@@ -138,7 +138,7 @@ test('shows saved reading position and sorts opened collections first', async ({
 	await page.getByRole('link', { name: 'Observatory', exact: true }).click();
 	const anchor = page.locator('#sentence-8');
 	await anchor.evaluate((entry) => entry.scrollIntoView({ block: 'start' }));
-	await page.getByRole('link', { name: 'Ttsun', exact: true }).click();
+	await page.getByRole('link', { name: 'Library', exact: true }).click();
 	await page.getByLabel('Sort collections').selectOption('opened');
 	const books = page.getByRole('list', { name: 'Collections' });
 	await expect(books.locator('.book-title')).toHaveText(['Observatory', 'Garden']);

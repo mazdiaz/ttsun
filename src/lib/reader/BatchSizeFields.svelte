@@ -26,9 +26,9 @@
 		</label>
 	{/each}
 	{#if value.sentence === 'all' || value.vocabulary === 'all'}
-		<p>Displaying all entries can make the browser and Migaku slower for large collections.</p>
+		<p class="notice">Displaying all entries can make the browser and Migaku slower for large collections.</p>
 	{/if}
-	<button type="submit" disabled={disabled || !pending}>Apply batch sizes</button>
+	<button class="primary" type="submit" disabled={disabled || !pending}>Apply batch sizes</button>
 </form>
 
 <style>

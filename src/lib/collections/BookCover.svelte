@@ -9,9 +9,7 @@
 	} = $props();
 
 	const palettes = [
-		['#3e5268', '#d6b782'], ['#655263', '#eac0a7'], ['#385c51', '#dac59a'],
-		['#73513e', '#dec08d'], ['#575f42', '#dbcb92'], ['#703f45', '#e5b7a1'],
-		['#3e5765', '#bed1c8'], ['#655739', '#e3c595']
+		['#52695e', '#f5f3ee'], ['#b7a48b', '#38352d'], ['#65758a', '#f4f0e4'], ['#8a6261', '#f6e9dc']
 	];
 	let frame: HTMLElement;
 	let visible = $state(false);
@@ -72,47 +70,17 @@
 	{#if url}
 		<img src={url} alt="" decoding="async" />
 	{:else}
-		<div class="binding"><span dir="auto">{collection.title}</span></div>
+		<div class="binding"><span class="cover-label">COLLECTION</span><span class="cover-rule"></span><span class="cover-title" dir="auto">{collection.title}</span><span class="cover-rule"></span><span class="cover-brand">Ttsun</span></div>
 	{/if}
 </div>
 
 <style>
-	.book-cover {
-		position: relative;
-		aspect-ratio: 2 / 3;
-		overflow: hidden;
-		border-radius: 2px 5px 5px 2px;
-		background: var(--book-color);
-		box-shadow: 0 2px 6px #17100d26;
-		color: #fff9e9;
-	}
-	.book-cover::after {
-		position: absolute;
-		inset: 0 auto 0 0;
-		width: 6%;
-		background: linear-gradient(90deg, #150c144f, #ffffff1b 65%, #10060840);
-		pointer-events: none;
-		content: '';
-	}
+	.book-cover { position: relative; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 3px 5px 5px 3px; background: var(--book-color); box-shadow: 0 2px 4px #17100d1a; color: var(--book-trim); container-type: inline-size; }
+	.book-cover[data-cover='generated']::after { position: absolute; inset: 0 auto 0 0; width: 4.5%; background: #0002; pointer-events: none; content: ''; }
 	.book-cover > img { display: block; width: 100%; height: 100%; object-fit: cover; }
-	.binding {
-		position: absolute;
-		inset: 7% 8% 7% 12%;
-		display: grid;
-		align-items: center;
-		padding: 11% 8%;
-		border: 1px solid color-mix(in srgb, var(--book-trim) 68%, transparent);
-		text-align: center;
-		background: repeating-linear-gradient(145deg, #ffffff08 0 1px, transparent 1px 5px);
-	}
-	.binding span {
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 5;
-		line-clamp: 5;
-		overflow: hidden;
-		overflow-wrap: anywhere;
-		font: 600 var(--cover-title-size, 1.03rem) / 1.32 Georgia, 'Yu Mincho', 'Hiragino Mincho ProN', serif;
-		text-wrap: balance;
-	}
+	.binding { position: absolute; inset: 7.5% 9% 7.5% 11%; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto auto; justify-items: center; align-items: center; gap: 5cqw; padding: 11cqw 5cqw 6cqw; border: 1px solid color-mix(in srgb, var(--book-trim) 62%, transparent); text-align: center; }
+	.cover-label { font: 500 5.1cqw / 1.2 system-ui, sans-serif; letter-spacing: .07em; }
+	.cover-rule { display: block; width: 35%; height: 1px; background: currentColor; opacity: .65; }
+	.cover-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; overflow-wrap: anywhere; font: 500 clamp(5px, 11.3cqw, 22px) / 1.25 Georgia, 'Yu Mincho', 'Hiragino Mincho ProN', serif; text-wrap: balance; }
+	.cover-brand { font: 500 7cqw / 1.2 var(--serif); }
 </style>

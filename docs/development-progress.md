@@ -172,7 +172,12 @@ The review cleared MIT for Ttsun’s original code, with `mazdiaz` as the copyri
 
 ## Phase 9 · Quiet Editorial UI/UX refinement
 
-On 2026-12-05, the owner approved the consolidated [design system](09-design-system.md) as an implementation baseline (D27). The [Codex handoff](09-codex-handoff.md) covers shared tokens, bookshelf, reader controls, quick settings, global settings and responsive/interaction polish. Preserve the working app engine, schema, local data, and Migaku behavior. No redesign code or tests have been executed at this planning approval; Phase 8 release gates remain open. Separate approval required to update the hosted acceptance preview or promote to production.
+On 2026-12-05, the owner approved D21–D27 and the consolidated [design system](09-design-system.md). The implementation is in `af4736f` (shared tokens, branding and bookshelf) and `15518ff` (reader, settings, and regression coverage). The application continues to serve seven static routes and uses the existing IndexedDB stores and local preference keys.
+
+- The frozen install and Svelte check passed with zero errors or warnings. All 55 application tests and four Wrangler-local tests passed. Wrangler 4.171.0 also completed a deployment dry run. The exact checked static artifact is build `1796437501049`.
+- Chromium fit checks covered 320, 390, 768, 1024, 1440 and 1920 CSS px. Native browser zoom at 200% passed at a 632 CSS px layout width. A same-origin swap from `a04260b` to the candidate retained the collection, cover, theme, typography, library view, last mode, batch sizes and both positions.
+- The raw static output grew by 17,650 bytes. Across ten local 5,000-entry runs per mode, median reader-ready time changed from 109.4 to 107.6 ms for sentences and 75.8 to 77.5 ms for vocabulary. [Screenshots, measurements and verification details](phase-9-review/README.md)
+- The hosted Phase 8 preview continues to serve build `1796432977761`, deployment `463af2e7-7163-4e03-a587-c9714296f153`. After separate approval to update it, verify Phase 9 with Migaku Full Power in Brave and Chrome, including popup placement near the toolbar and panel, word overlays, statistics and retention. A disposable card save and production promotion require owner approval. [Hosted acceptance checklist](deployment.md#manual-acceptance-on-https)
 
 ### Phase 9 visual review
 
@@ -181,3 +186,7 @@ Initial redesign branch codex/phase-9-quiet-editorial was reviewed; visual fidel
 ### D30 · Figma-based correction pass authorized
 
 Owner accepted Figma Revision 4 on 2026-12-05. Continue existing Phase 9 branch using the [Figma visual reference](09-figma-review.md). Initial branch head at handoff: ad5006b; no open PR visible via GitHub connector. No app code changed during this approval. Implementation, actual browser visual/functional review, Migaku regression, merge and hosted deployment remain separate outstanding gates.
+
+### Phase 9 correction candidate
+
+ChatGPT applied an initial Figma-based correction on the existing branch, commits `67b0d44` and `50405b0`. [Correction notes](phase-9-correction-review.md). The original test results above apply to the previous candidate, not these changes. Draft PR #1 is for verification only. New CI, visual and real Migaku acceptance are pending; no merge to main or deployment authorized.
