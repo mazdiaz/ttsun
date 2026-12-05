@@ -135,10 +135,10 @@ The earlier Brave prototype check also covered dictionary popups and the card ed
 
 ### Phase 8 · Static release preparation
 
-On 2026-12-05, the frozen dependency install, Svelte and TypeScript diagnostics, and production build passed. All 44 Playwright Chromium tests passed. The GitHub Actions configuration passed `actionlint` locally. It runs the checks and keeps the resulting `build/` as a downloadable artifact. Its first GitHub-hosted run remains pending.
+On 2026-12-05, the frozen dependency install, Svelte and TypeScript diagnostics, and production build passed. All 44 Playwright Chromium tests passed. The GitHub Actions configuration passed `actionlint` locally. It runs the checks and keeps the resulting `build/` as a downloadable artifact. Its first GitHub-hosted run subsequently passed ([Static build checks](https://github.com/mazdiaz/ttsun/actions/runs/47455494449)).
 
 A local ZIP held 34 build files with all seven prerendered HTML routes at their expected paths. Python's plain HTTP server served the extracted ZIP. All seven paths returned HTTP 200, and the `/reader` redirect preserved the query string. Chrome 158.0.8127.108 and Brave 158.1.100.62 each imported a synthetic collection and recovered its final batch, saved position, and theme after restarting a clean browser profile. Migaku was disabled during these static-host checks.
 
 A separate Chrome smoke test on the local production preview rendered all 5,000 generated entries in each reader mode. The app reported reader-ready times of 139 ms for sentences and 138 ms for vocabulary on that run with Migaku disabled.
 
-The build targets the root of an origin. Before production, choose the host, canonical HTTPS origin, and software license. On the selected host, verify deep links, static asset loading, Migaku Full Power with a disposable card, and retention of a synthetic collection across an update at the same origin. Browser data from localhost stays on the localhost origin.
+The build targets the root of an origin. Before production, confirm the deployment method, canonical HTTPS origin, and software license. On 2026-12-05 the project owner reconfirmed Cloudflare as the hosting provider (D17); Workers static assets remains the preferred candidate pending confirmation. On the selected host, verify deep links, static asset loading, Migaku Full Power with a disposable card, and retention of a synthetic collection across an update at the same origin. Browser data from localhost stays on the localhost origin.

@@ -6,10 +6,10 @@
 | 2 Application design | Specified |
 | 3 Functional requirements | Specified (working draft) |
 | 4 UI/UX design | Specified (working baseline) |
-| 5 Technical architecture | Specified (hosting provider/domain and license pending) |
+| 5 Technical architecture | Specified (Cloudflare confirmed; deployment method/domain and license pending) |
 | 6 Development | Implemented through Phase 6.8 and verified locally |
 | 7 Real Migaku compatibility testing | Project owner confirmed Full Power on the updated reader in Brave |
-| 8 Deployment | Static release candidate verified locally. Hosting and production approval pending. |
+| 8 Deployment | Static release candidate verified locally; first CI run passed. Cloudflare confirmed; deployment method, domain and production approval pending. |
 
 ## Development sequence (proposed)
 1. Early technical proof of concept: local import + plain HTML reader + real Migaku parsing and navigation. Use findings to refine architecture before heavy UI development.
@@ -19,4 +19,4 @@
 5. Add error recovery, accessibility and performance checks.
 6. Test real desktop Migaku workflow and cross-browser behavior; verify responsive mobile/tablet layouts without requiring mobile extension parity; deploy only after core acceptance checks.
 
-No release dates or guarantees have been set. See [development progress](development-progress.md) for implementation and verification results. Hosting, production domain and license remain open.
+No release dates or guarantees have been set. See [development progress](development-progress.md) for implementation and verification results. Cloudflare is confirmed; deployment method, production domain and license remain open.

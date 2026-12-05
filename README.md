@@ -49,4 +49,4 @@ Serve the contents of `build/` at the root of a static web origin. The host must
 
 The [GitHub Actions workflow](.github/workflows/static-checks.yml) checks pull requests and pushes to `main`. A passing run saves the static output as a downloadable artifact. Production deployment requires separate approval.
 
-Hosting provider, canonical domain and software license remain open. Keep personal vocabulary exports, backups, credentials and copyrighted source text out of the repository. Use synthetic fixtures for tests. Ttsun is an independent companion project.
+Cloudflare is the confirmed hosting provider. The exact Cloudflare deployment method, canonical domain and software license remain open. Keep personal vocabulary exports, backups, credentials and copyrighted source text out of the repository. Use synthetic fixtures for tests. Ttsun is an independent companion project.

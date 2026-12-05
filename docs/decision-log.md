@@ -20,10 +20,16 @@
 | D15 | Desktop-first development with responsive mobile/tablet layouts | Prioritize desktop Migaku workflow without separate applications or mobile extension parity |
 | D16 | SvelteKit with Svelte 5, TypeScript and Vite; local-first IndexedDB direction | Follow Ttsu's technical foundation while building an independent lightweight mining reader |
 
+## Confirmed deployment decision (Phase 8.1)
+
+| ID | Decision | Rationale |
+|---|---|---|
+| D17 | Cloudflare is the hosting provider | Project owner reconfirmed the previously agreed provider on 2026-12-05; retain the portable static architecture. Workers static assets is the preferred candidate from section 5.9, pending deployment-method confirmation. |
+
 ## Proposed working implementation choices
 Local-only v1, CSV first, first-occurrence sentence deduplication, missing sentence omission, preserve original rows, independent positions and batch sizes, full-page navigation, plain HTML, auto-save, compact 8px spacing, Gothic 22px, system theme, width 900px, 200 sentences/500 words, IndexedDB + localStorage, grid/list library, no custom dictionaries/known-word tracking/cards. Accepted as working direction where not explicitly rejected; not all defaults were individually approved.
 
 ## Open decisions
-Supporting libraries and exact versions, hosting, license, final design tokens and branding, exact reader controls and keyboard bindings, duplicate written-form display, exact batch limits, storage migration/backup design, real Migaku parsing timing and compatibility. No implementation or performance claim is established.
+Supporting libraries and exact versions, Cloudflare deployment method and canonical HTTPS origin, license, final design tokens and branding, exact reader controls and keyboard bindings, duplicate written-form display, exact batch limits, storage migration/backup design, real Migaku parsing timing and compatibility. No implementation or performance claim is established.
 
 Update this log for significant decisions; mark superseded decisions rather than silently rewriting rationale.
