@@ -157,12 +157,12 @@ test('global settings migrate prior appearance, persist changes and reset withou
 	await expect(page.getByRole('radio', { name: 'Sepia', exact: true })).toBeChecked();
 	await expect(page.getByRole('slider', { name: 'Font size', exact: true })).toHaveValue('34');
 	await setRange(page.getByRole('slider', { name: 'Reader width', exact: true }), 700);
-	await page.getByRole('radio', { name: '600', exact: true }).press('Space');
+	await page.getByRole('radio', { name: 'Semibold', exact: true }).press('Space');
 	await page.getByRole('button', { name: 'Library', exact: true }).click();
 	await page.getByRole('combobox', { name: 'Library view', exact: true }).selectOption('list');
 	await page.reload();
 	await expect(page.getByRole('slider', { name: 'Reader width', exact: true })).toHaveValue('700');
-	await expect(page.getByRole('radio', { name: '600', exact: true })).toBeChecked();
+	await expect(page.getByRole('radio', { name: 'Semibold', exact: true })).toBeChecked();
 	await page.getByRole('button', { name: 'Library', exact: true }).click();
 	await expect(page.getByRole('combobox', { name: 'Library view', exact: true })).toHaveValue('list');
 	await page.getByRole('button', { name: 'Reset settings', exact: true }).click();
