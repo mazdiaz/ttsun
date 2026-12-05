@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import AppearanceFields from './AppearanceFields.svelte';
 	import BatchSizeFields from './BatchSizeFields.svelte';
 	import type { Appearance, BatchSizes, BatchSize } from './preferences';
 	import type { Mode } from '$lib/prototype/fixtures';
 
-	let { appearance, appearanceError, draft, committed, activeMode, disabled, batchNotice, onAppearance, onCommit,
+	let { open, appearance, appearanceError, draft, committed, activeMode, disabled, batchNotice, onAppearance, onCommit,
 		onBatchChange, onApply, onClose }: {
+		open: boolean;
 		appearance: Appearance;
 		appearanceError: boolean;
 		draft: BatchSizes;
@@ -27,7 +27,13 @@
 	const buttons: HTMLButtonElement[] = [];
 	const id = $props.id();
 
-	onMount(() => buttons[0].focus({ preventScroll: true }));
+	// Keep the panel mounted; focus only when its visibility changes.
+	$effect(() => {
+		if (open) {
+			selected = 'Appearance';
+			buttons[0]?.focus({ preventScroll: true });
+		}
+	});
 
 	function navigateTabs(event: KeyboardEvent, index: number) {
 		const next = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key];
@@ -38,7 +44,7 @@
 	}
 </script>
 
-<aside id="quick-settings" aria-label="Quick settings">
+<aside id="quick-settings" aria-label="Quick settings" hidden={!open}>
 	<div class="panel-body">
 	<div class="panel-heading">
 		<h2 class="section-heading">Reader settings</h2>
@@ -72,6 +78,7 @@
 
 <style>
 	aside { position: fixed; z-index: 3; inset: var(--reader-top-clearance) 0 0 auto; box-sizing: border-box; width: min(100%, var(--quick-width)); display: flex; flex-direction: column; overflow: hidden; border-inline-start: 1px solid var(--border); background: var(--surface); font-size: 0.8125rem; }
+	aside :global(button) { transition: none; }
 	.panel-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px; }
 	.panel-heading { display: flex; align-items: center; margin-bottom: 16px; }
 	.tabs { display: flex; gap: 2px; margin: 0 0 24px; padding: 3px; border-radius: 8px; background: var(--track); }

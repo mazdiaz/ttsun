@@ -298,3 +298,66 @@ test('saved sepia is painted before hydration even on a dark system', async ({ p
 		await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(237, 227, 208)');
 	}
 });
+
+
+test('reader chrome toggles do not reflow, scroll or replace parsed text', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/reader/?mode=sentence&page=1');
+	await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
+	const region = page.locator('[data-reader-text]');
+	const entry = region.locator('p').nth(7);
+	await entry.evaluate((node) => {
+		const span = document.createElement('span');
+		span.dataset.testParsed = 'true';
+		span.append(...node.childNodes);
+		node.append(span);
+		node.scrollIntoView({ block: 'start' });
+		window.scrollBy(0, 9);
+	});
+	await page.waitForFunction(() => {
+		const node = document.querySelector('[data-test-parsed]')?.parentElement;
+		return !!node && Math.abs(node.getBoundingClientRect().top - 59) <= 1;
+	});
+	// Settle the real user scroll before instrumenting chrome-only operations.
+	await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+	const parsed = await entry.locator('[data-test-parsed]').elementHandle();
+	const panel = await page.locator('#quick-settings').elementHandle();
+	const before = await region.evaluate(node => ({
+		width: node.getBoundingClientRect().width,
+		x: node.getBoundingClientRect().x,
+		scroll: window.scrollY,
+		height: document.documentElement.scrollHeight
+	}));
+	await page.evaluate(() => {
+		const original = window.scrollTo.bind(window);
+		let calls = 0;
+		window.scrollTo = ((x?: number | ScrollToOptions, y?: number) => {
+			calls++;
+			if (typeof x === 'number') original(x, y ?? 0);
+			else original(x);
+		}) as typeof window.scrollTo;
+		Object.defineProperty(window, '__chromeScrollCalls', { get: () => calls, configurable: true });
+	});
+	for (let i = 0; i < 3; i++) {
+		await page.getByRole('button', { name: 'Hide reader controls' }).click();
+		await page.getByRole('button', { name: 'Show reader controls' }).click();
+		await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+		await expect(page.getByRole('tab', { name: 'Appearance' })).toBeFocused();
+		await expect(page.getByRole('complementary', { name: 'Quick settings' })).toBeVisible();
+		expect(await region.evaluate(node => node.getBoundingClientRect().width)).toBe(before.width);
+		await page.getByRole('button', { name: 'Close quick settings' }).click();
+		await expect(page.getByRole('button', { name: 'Quick settings', exact: true })).toBeFocused();
+		await page.getByRole('button', { name: 'Enter focus mode' }).click();
+		await page.getByRole('button', { name: 'Exit focus mode' }).click();
+	}
+	const after = await region.evaluate(node => ({
+		width: node.getBoundingClientRect().width,
+		x: node.getBoundingClientRect().x,
+		scroll: window.scrollY,
+		height: document.documentElement.scrollHeight
+	}));
+	expect(after).toEqual(before);
+	expect(await page.evaluate(() => Reflect.get(window, '__chromeScrollCalls'))).toBe(0);
+	expect(await entry.locator('[data-test-parsed]').evaluate((node, old) => node === old, parsed)).toBe(true);
+	expect(await page.locator('#quick-settings').evaluate((node, old) => node === old, panel)).toBe(true);
+});
