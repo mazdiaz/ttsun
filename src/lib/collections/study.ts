@@ -211,3 +211,25 @@ export function orderStudyIndices(indices: number[], order: StudyOrder, minimum:
 	} else if (order === 'shuffle' && ranks) result.sort((a,b)=>ranks[a]-ranks[b]);
 	return result;
 }
+
+
+/** Classify the written target, never its kana reading. NFKC also handles
+ * half-width katakana. Keep mixed-script and punctuation-only entries. */
+export function isKanaOnly(word: string) {
+	const text = word.trim().normalize('NFKC');
+	return /^[\p{Script=Hiragana}\p{Script=Katakana}\u3099\u309aー]+$/u.test(text) &&
+		/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
+}
+
+/** Lazy scan of vocabulary keys/text only; no definitions or source rows. */
+export async function readKanaOnlyIndices(db: CollectionsDatabase, collection: Collection, cancelled: () => boolean) {
+	const indices = new Set<number>();
+	for (let start = 0; start < collection.counts.vocabulary; start += 250) {
+		if (cancelled()) return undefined;
+		const end = Math.min(start+250,collection.counts.vocabulary);
+		const entries = await db.getAll('vocabulary',IDBKeyRange.bound([collection.id,start],[collection.id,end],false,true));
+		if (cancelled()) return undefined;
+		for (const entry of entries) if (isKanaOnly(entry.text)) indices.add(entry.index);
+	}
+	return indices;
+}
