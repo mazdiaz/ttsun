@@ -67,6 +67,7 @@ async function request(path:string, signal:AbortSignal, body?:object) {
 		const status=response.headers.get('X-Ttsun-Upstream-Status');
 		const upstream=status && /^\d{3}$/.test(status)?' (Jiten HTTP '+status+')':'';
 		const operation=path.endsWith('/download')?'download':path.includes('/detail')?'title details':'search';
+		if (status==='418') throw new Error('Jiten '+operation+': the server declined this request (HTTP 418). Do not repeatedly retry; use manual CSV export or contact Jiten support.');
 		const messages:Record<string,string> = {
 			'upstream-timeout':'Jiten did not respond in time.',
 			'upstream-aborted':'The upstream request was interrupted.',
