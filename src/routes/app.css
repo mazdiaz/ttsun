@@ -17,8 +17,14 @@
 	--hover: light-dark(#eeeee7, #313631);
 	--pressed: light-dark(#dce4da, #3b493e);
 	--serif: Georgia, 'Times New Roman', serif;
-	--control-height: 36px;
+	--compact-control-height: 36px;
+	--touch-target: 44px;
+	--control-height: var(--compact-control-height);
 	--control-radius: 6px;
+	--notice-radius: 8px;
+	--panel-radius: 12px;
+	--focus-ring: 2px solid var(--link);
+	--focus-offset: 3px;
 	--content-width: 75rem;
 	--gutter: clamp(0.875rem, 4vw, 2rem);
 	--reader-font-size: 22px;
@@ -66,7 +72,7 @@ html {
 
 body { margin: 0; }
 a { color: var(--link); text-underline-offset: 0.2em; }
-:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 [hidden] { display: none !important; }
 
 :where(button, select, input:not([type]), input[type='search'], input[type='number'], .control) {
@@ -89,8 +95,9 @@ a { color: var(--link); text-underline-offset: 0.2em; }
 	cursor: pointer;
 	transition: background-color 140ms ease, border-color 140ms ease;
 }
-:where(button:not(:disabled), .control):hover { background: var(--hover); }
-:where(button:not(:disabled), .control):active { background: var(--pressed); }
+:where(.quiet:not([aria-pressed='true']):not([aria-selected='true']):not([aria-current])) { border-color: transparent; background: transparent; }
+:where(button:not(:disabled), .control):where(:hover) { background: var(--hover); }
+:where(button:not(:disabled), .control):where(:active) { background: var(--pressed); }
 :where(button:disabled) { cursor: default; opacity: 0.58; }
 :where(button[aria-pressed='true'], button[aria-selected='true'], .control[aria-current]) {
 	background: var(--selected);
@@ -106,13 +113,16 @@ a { color: var(--link); text-underline-offset: 0.2em; }
 :where(.primary:not(:disabled)):active {
 	background: color-mix(in srgb, var(--link) 94%, var(--text));
 }
-:where(.quiet:not([aria-pressed='true']):not([aria-selected='true']):not([aria-current])) { border-color: transparent; background: transparent; }
-:where(.quiet[aria-pressed='true'], .quiet[aria-selected='true']) { background: var(--selected); }
 progress { appearance: none; border: 0; background: var(--track); border-radius: 4px; overflow: hidden; }
 progress::-webkit-progress-bar { background: var(--track); border-radius: 4px; }
 progress::-webkit-progress-value { background: var(--link); border-radius: 4px; }
 progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 :where(.icon-button) { min-width: var(--control-height); padding: 0.4rem; }
+:where(.toolbar-actions) :where(a.control, button) {
+	min-width: var(--touch-target);
+	min-height: var(--touch-target);
+	color: var(--link);
+}
 :where(.danger, [role='alert']) { color: var(--danger); }
 :where(.muted, small) { color: var(--muted); }
 :where(.heading) { margin: 0; font: 600 clamp(1.75rem, 3vw, 2rem) / 1.15 var(--serif); }
@@ -127,7 +137,7 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 :where(.notice) {
 	padding: 0.75rem 1rem;
 	border: 1px solid var(--border);
-	border-radius: 8px;
+	border-radius: var(--notice-radius);
 	background: var(--surface);
 	overflow-wrap: anywhere;
 }
@@ -137,7 +147,7 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 	max-height: 90dvh;
 	padding: 1.25rem;
 	border: 1px solid var(--border);
-	border-radius: 12px;
+	border-radius: var(--panel-radius);
 	background: var(--surface);
 	color: var(--text);
 }
@@ -285,7 +295,7 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 }
 
 @media (pointer: coarse), (max-width: 40rem) {
-	:root { --control-height: 44px; }
+	:root { --control-height: var(--touch-target); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -37,7 +37,7 @@
 	.tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box; min-height: 44px; padding: 6px 3px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; font-size: 12px; }
 	.tile:hover { box-shadow: inset 0 0 0 1px var(--link); }
 	input:checked + .tile { background: var(--selected); border-color: var(--link); font-weight: 600; }
-	input:focus-visible + .tile { outline: 2px solid var(--link); outline-offset: 3px; }
+	input:focus-visible + .tile { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 	.themes .tile, .themes input:checked + .tile { min-height: 64px; background: var(--preview-bg); color: var(--preview-ink); font-size: 11px; border-color: var(--control-border); }
 	.themes input:checked + .tile { outline: 2px solid var(--link); outline-offset: 2px; }
 	.themes input:focus-visible + .tile { outline-offset: 4px; }
@@ -51,6 +51,6 @@
 	.fonts .mincho .font-preview { font-family: var(--serif); }
 	.selection-mark { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--link); color: var(--on-accent); }
 	.weights { gap: 2px; padding: 3px; border-radius: 8px; background: var(--track); }
-	.weights .tile { min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--link); }
+	.weights .tile { min-height: 32px; border: 0; border-radius: var(--control-radius); background: transparent; color: var(--link); }
 	.weights input:checked + .tile { background: var(--link); color: var(--on-accent); }
 </style>

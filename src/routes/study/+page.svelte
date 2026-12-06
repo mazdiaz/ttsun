@@ -359,7 +359,7 @@
 
 <div class="study-shell" class:focusMode data-study-highlight={highlightStyle}>
 	<div class="study-controls-shell" class:expanded={controlsOpen && !!collection}>
-		<header class="study-actions" data-reader-controls>
+		<header class="study-actions toolbar-actions" data-reader-controls>
 			<a hidden={focusMode} class="control study-home" href="{base}/" aria-label="Library" title="Back to library" data-sveltekit-reload onclick={leave}><Icon name="back" size={17}/> <span>Library</span></a>
 			{#if collection}
 				<h1 hidden={!controlsOpen} dir="auto" title={collection.title}>{collection.title}</h1>
@@ -518,7 +518,6 @@
 	.study-actions { display:flex; align-items:center; gap:8px; justify-content:space-between; padding:12px 24px max(16px,env(safe-area-inset-bottom)); }
 	.study-actions > :is(a,button,.header-actions) { pointer-events:auto; }
 	.study-actions > button:last-child { margin-inline-start:auto; }
-	.study-actions :is(a,button) { min-width:44px; min-height:44px; color:var(--link); border-radius:8px; }
 	.study-home { min-width:112px !important; flex:none; font-size:13px; }
 	.header-actions { display:flex; gap:8px; margin-inline-start:auto; }
 	.header-actions button[aria-pressed=true] { color:var(--link); background:var(--selected); }
