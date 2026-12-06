@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Brand from '$lib/ui/Brand.svelte';
+	import ActionMenu from '$lib/ui/ActionMenu.svelte';
 	import JitenImportDialog from './JitenImportDialog.svelte';
 	import type { JitenImportFile } from './jiten';
 	import Icon from '$lib/ui/Icon.svelte';
@@ -33,6 +34,7 @@
 	let collections = $state<LibraryCollection[]>([]);
 	let lastImportedId = $state<string>();
 	let picker: HTMLInputElement;
+	let jitenDialog: ReturnType<typeof JitenImportDialog>;
 	let dropActive = $state(false);
 	let available = $state(false);
 	let phase = $state<Phase>();
@@ -335,12 +337,12 @@
 	<div class="library-bar-inner">
 		<h1><Brand /></h1>
 		<div class="library-actions">
-		<a class="control quiet settings-link" href="{base}/settings/" data-sveltekit-reload><Icon name="settings" size={18} /> Settings</a>
-		<JitenImportDialog disabled={!available || phase !== undefined} onImport={(files:JitenImportFile[])=>beginBatch(files)} />
-		<div role="group" aria-label="Import Jiten CSV" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
-			<button id="import-jiten-csv" class="primary import-button" type="button" disabled={!available || phase !== undefined} onclick={() => picker.click()}>
-				<Icon name="plus" size={18} /> Import CSV
-			</button>
+			<a class="control quiet settings-link" aria-label="Settings" href="{base}/settings/" data-sveltekit-reload><Icon name="settings" /> <span>Settings</span></a>
+			<div role="group" aria-label="Import collections" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
+			<ActionMenu id="library-import" label="Import" primary disabled={!available || phase !== undefined} items={[
+				{ label: 'Import from Jiten', description: 'Search titles or paste a URL', action: () => jitenDialog.open() },
+				{ label: 'Import CSV', description: 'Choose one or more local files', action: () => picker.click() }
+			]} />
 			<input
 				class="visually-hidden"
 				aria-label="Jiten CSV file"
@@ -356,16 +358,14 @@
 					beginImport(files);
 				}}
 			/>
-		</div>
+			</div>
 		</div>
 	</div>
 </header>
+<JitenImportDialog bind:this={jitenDialog} disabled={!available || phase !== undefined} onImport={(files:JitenImportFile[])=>beginBatch(files)} />
 
 <section class="library" class:drop-active={dropActive} aria-labelledby="library-heading" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
-	<div class="library-heading">
-		<h2 class="heading" id="library-heading">Your library</h2>
-		{#if available}<span>{collections.length} {collections.length === 1 ? 'collection' : 'collections'}</span>{/if}
-	</div>
+	{#snippet feedback()}
 	{#if bulkTotal}<p class="muted bulk-progress">File {bulkIndex} of {bulkTotal} · {activeFilename}</p>{/if}
 	{#if phase === 'duplicate'}
 		{#if duplicate}
@@ -393,8 +393,16 @@
 	{#if error}<p class="notice" role="alert">{error}</p>{/if}
 	{#if bulkErrors.length}<div class="notice" role="alert"><strong>Files that could not be imported</strong><ul>{#each bulkErrors as message}<li>{message}</li>{/each}</ul></div>{/if}
 	{#if storageNotice}<p role="status">{storageNotice}</p>{/if}
+	{/snippet}
 
-	{#if database && available}<CollectionList {database} {collections} {lastImportedId} onChange={collectionManaged} onBatchDelete={collectionsDeleted} />{/if}
+	{#if !available || !collections.length}
+		<div class="library-heading">
+			<h2 class="heading" id="library-heading">Your library</h2>
+			{#if available}<small>0 collections</small>{/if}
+		</div>
+		{@render feedback()}
+	{/if}
+	{#if database && available}<CollectionList {database} {collections} {lastImportedId} {feedback} onChange={collectionManaged} onBatchDelete={collectionsDeleted} />{/if}
 	{#if available && !collections.length}
 		<div class="empty-library">
 			<Brand markOnly size={40} />
@@ -413,15 +421,16 @@
 
 <style>
 	.library-bar { border-bottom: 1px solid var(--border); background: var(--surface); }
-	.library-bar-inner, .library { box-sizing: border-box; max-width: var(--content-width); margin-inline: auto; padding-inline: var(--gutter); }
+	.library-bar-inner, .library { box-sizing: border-box; max-width: calc(var(--content-width) + var(--gutter) * 2); margin-inline: auto; padding-inline: var(--gutter); }
 	.library-bar-inner { min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; padding-block: 6px; }
 	.library-bar h1 { display: flex; margin: 0; }
-	.library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
-	.import-button { white-space: nowrap; }
-	.library { padding-block: clamp(1.5rem, 4vw, 3rem) 0; }
+	.library-actions { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+	.settings-link { min-height: var(--touch-target); min-width: var(--touch-target); }
+	.library { padding-block: clamp(1.5rem, 4vw, 3.5rem) 0; }
+	.library:has(:global(.series-heading)) { padding-block-start: clamp(1rem, 1.5vw, 1.5rem); }
 	.library-heading { display: grid; gap: 8px; margin-bottom: 28px; }
 	.import-feedback { margin-block: 12px 20px; }
-	.library-heading span { font-size: 0.83rem; color: var(--muted); }
+	.library-heading small { font-size: 0.83rem; }
 	.library.drop-active { outline: 2px dashed var(--link); outline-offset: -0.55rem; }
 	.empty-library {
 		display: grid;
@@ -438,5 +447,5 @@
 	.empty-library p { max-width: 32ch; margin: 0 0 0.25rem; color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
 	.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; margin-block: 0.75rem; }
 	.storage { border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 2rem; color: var(--muted); font-size: 0.82rem; }
-	@media (max-width: 25rem) { .settings-link :global(svg) { display: none; } }
+	@media (max-width: 40rem) { .settings-link span { display: none; } }
 </style>

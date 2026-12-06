@@ -1,8 +1,13 @@
-import { expect,test } from '@playwright/test';
+import { expect,test,type Page } from '@playwright/test';
 
 const detail={data:{mainDeck:{deckId:123,originalTitle:'Jiten sample',uniqueWordCount:2},subDecks:[]}};
 const csv='Word,ReadingKana,Occurences,Definitions,ExampleSentence\n月,つき,8,moon,**月**を見た。\n空,そら,3,sky,空を見た。';
 const cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET, POST, OPTIONS','access-control-allow-headers':'content-type'};
+
+async function openJiten(page: Page) {
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Import from Jiten', exact: true }).click();
+}
 test('Jiten URL import uses the existing CSV pipeline and preserves source attribution',async({page})=>{
 	let body:unknown;
 	let requests=0;
@@ -18,7 +23,7 @@ test('Jiten URL import uses the existing CSV pipeline and preserves source attri
 		return route.fulfill({status:404,headers:cors});
 	});
 	await page.goto('/');
-	await page.getByRole('button',{name:'Import from Jiten',exact:true}).click();
+	await openJiten(page);
 	await page.getByRole('button',{name:'Paste URL',exact:true}).click();
 	const field=page.getByLabel('Jiten media URL or deck ID');
 	await field.fill('https://evil.example/decks/media/123/detail');
@@ -47,7 +52,7 @@ test('Jiten URL import uses the existing CSV pipeline and preserves source attri
 test('Jiten errors offer manual fallback and never create partial collections',async({page})=>{
 	await page.route('https://api.jiten.moe/api/media-deck/**',route=>route.fulfill({status:429,headers:cors,body:'rate limit'}));
 	await page.goto('/');
-	await page.getByRole('button',{name:'Import from Jiten',exact:true}).click();
+	await openJiten(page);
 	await page.getByRole('button',{name:'Paste URL',exact:true}).click();
 	await page.getByLabel('Jiten media URL or deck ID').fill('123');
 	await page.getByRole('button',{name:'Find title',exact:true}).click();
@@ -55,7 +60,8 @@ test('Jiten errors offer manual fallback and never create partial collections',a
 	await expect(page.getByRole('link',{name:'Open Jiten to download manually'})).toHaveAttribute('href','https://jiten.moe/decks/media/123/detail');
 	await page.getByRole('button',{name:'Close Jiten import',exact:true}).click();
 	await expect(page.getByText('0 collections',{exact:true})).toBeVisible();
-	await expect(page.getByRole('button',{name:'Import CSV',exact:true})).toBeEnabled();
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	await expect(page.getByRole('menuitem', { name: 'Import CSV', exact: true })).toBeEnabled();
 });
 
 
@@ -80,7 +86,7 @@ test('catalogue search uses explicit queries, type filtering, pagination and sin
 	});
 	await page.setViewportSize({width:390,height:844});
 	await page.goto('/');
-	await page.getByRole('button',{name:'Import from Jiten',exact:true}).click();
+	await openJiten(page);
 	const query=page.getByLabel('Search Jiten titles');
 	await query.fill('検索');
 	await page.getByLabel('Media type',{exact:true}).selectOption('4');
@@ -131,7 +137,7 @@ test('Jiten parent detail allows selected subdecks and saves permitted covers lo
 	});
 	await page.setViewportSize({width:1440,height:900});
 	await page.goto('/');
-	await page.getByRole('button',{name:'Import from Jiten',exact:true}).click();
+	await openJiten(page);
 	const modal=page.getByRole('dialog',{name:'Import from Jiten'});
 	expect((await modal.boundingBox())!.width).toBeGreaterThan(800);
 	await page.getByRole('button',{name:'Paste URL',exact:true}).click();
@@ -167,9 +173,39 @@ test('Jiten parent detail allows selected subdecks and saves permitted covers lo
 	await expect(labels).toHaveText(['Volume 1','Volume 10']);
 	const mobileCover=(await header.locator('.series-header-cover').boundingBox())!;
 	const mobileInfo=(await header.locator('.series-header-info').boundingBox())!;
-	expect(mobileInfo.y).toBeGreaterThanOrEqual(mobileCover.y+mobileCover.height);
-	expect(Math.abs((mobileCover.x+mobileCover.width/2)-(mobileInfo.x+mobileInfo.width/2))).toBeLessThan(2);
+	expect(mobileInfo.x).toBeGreaterThanOrEqual(mobileCover.x + mobileCover.width);
+	expect(mobileInfo.y).toBeGreaterThanOrEqual(mobileCover.y);
 	expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+	const volumeSearch = page.getByRole('searchbox', { name: 'Search volumes' });
+	await volumeSearch.fill('missing volume');
+	await expect(page.getByText('No matching volumes.', { exact: true })).toBeVisible();
+	await expect(header.getByText('2 imported collections', { exact: true })).toBeVisible();
+	await volumeSearch.fill('Volume 10');
+	await expect(labels).toHaveText(['Volume 10']);
+	await page.getByRole('button', { name: 'Select', exact: true }).click();
+	await page.getByRole('button', { name: 'Select all visible', exact: true }).click();
+	await page.getByRole('button', { name: 'Back to library', exact: true }).click();
+	const series = page.getByRole('button', { name: 'Open series ' + seriesName, exact: true });
+	await expect(series).toBeFocused();
+	const seriesCheckbox = page.getByRole('checkbox', { name: 'Select visible collections in ' + seriesName, exact: true });
+	await expect(seriesCheckbox).toHaveJSProperty('indeterminate', true);
+	await expect(page.getByText('1 of 2 selected', { exact: true })).toBeVisible();
+	const shelfSearch = page.getByRole('searchbox', { name: 'Search collections' });
+	await shelfSearch.fill('Volume 10');
+	await seriesCheckbox.click();
+	await expect(seriesCheckbox).not.toBeChecked();
+	await expect(seriesCheckbox).toHaveJSProperty('indeterminate', false);
+	await seriesCheckbox.click();
+	await expect(seriesCheckbox).toHaveJSProperty('indeterminate', true);
+	await series.click();
+	await expect(volumeSearch).toHaveValue('');
+	await expect(page.getByRole('checkbox', { name: 'Select ' + lastTitle, exact: true })).toBeChecked();
+	await expect(page.getByRole('checkbox', { name: 'Select ' + firstTitle, exact: true })).not.toBeChecked();
+	await page.getByRole('button', { name: 'Done selecting', exact: true }).click();
+	await page.getByRole('button', { name: 'Back to library', exact: true }).click();
+	await expect(shelfSearch).toHaveValue('Volume 10');
+
 	await page.setViewportSize({width:1440,height:900});
 	await expect(page.getByText(/Cover unavailable/)).toHaveCount(0);
 	await page.reload();
@@ -180,11 +216,31 @@ test('Jiten parent detail allows selected subdecks and saves permitted covers lo
 	await expect.poll(()=>page.getByRole('img',{name:'Custom cover preview'}).evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBe(32);
 	await expect(page.getByRole('link',{name:'Jiten',exact:true})).toHaveAttribute('href','https://jiten.moe/decks/media/502/detail');
 	await page.getByRole('button',{name:'Close collection settings',exact:true}).click();
-	await page.getByRole('checkbox',{name:'Group series',exact:true}).uncheck();
+	const back = page.getByRole('button', { name: 'Back to library', exact: true });
+	await back.click();
+	const grouping = page.getByRole('button', { name: /^(Grouped series|Flat library)$/ });
+	await grouping.press('ArrowDown');
+	await expect(page.getByRole('menuitemradio', { name: 'Grouped by series', exact: true })).toBeChecked();
+	const flat = page.getByRole('menuitemradio', { name: 'Flat library', exact: true });
+	await page.keyboard.press('ArrowDown');
+	await expect(flat).toBeFocused();
+	await page.keyboard.press('Enter');
 	await expect(page.getByRole('link',{name:firstTitle,exact:true})).toBeVisible();
 	await expect(page.getByRole('link',{name:firstTitle,exact:true}).locator('.book-title')).toHaveText(firstTitle);
 	await expect(page.getByRole('link',{name:firstTitle,exact:true}).locator('[data-cover]')).toHaveAttribute('data-cover','custom');
 	await page.reload();
-	await expect(page.getByRole('checkbox',{name:'Group series',exact:true})).not.toBeChecked();
+	await grouping.click();
+	await expect(flat).toBeChecked();
+	await page.keyboard.press('Escape');
 	await expect(page.getByRole('link',{name:lastTitle,exact:true})).toBeVisible();
+
+	await grouping.click();
+	await page.getByRole('menuitemradio', { name: 'Grouped by series', exact: true }).click();
+	await series.click();
+	await page.getByRole('button', { name: 'Manage ' + lastTitle, exact: true }).click();
+	await page.getByRole('button', { name: 'Delete collection', exact: true }).click();
+	await page.getByRole('button', { name: 'Permanently delete', exact: true }).click();
+	await expect(volumeSearch).toBeFocused();
+	await expect(page.getByRole('link', { name: firstTitle, exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: lastTitle, exact: true })).toHaveCount(0);
 });

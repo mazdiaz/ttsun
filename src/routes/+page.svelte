@@ -23,7 +23,7 @@
 	.library-page { min-height: 100dvh; }
 	.fixtures {
 		box-sizing: border-box;
-		max-width: var(--content-width);
+		max-width: calc(var(--content-width) + var(--gutter) * 2);
 		margin: 1rem auto 0;
 		padding: 0 var(--gutter) 2rem;
 		font-size: 0.82rem;

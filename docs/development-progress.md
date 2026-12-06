@@ -196,3 +196,10 @@ ChatGPT applied an initial Figma-based correction on the existing branch, commit
 - Verified main at `2a232f8` after design documentation PR #30. Its application matches `e956dca`. The baseline passed 92 application tests and four Wrangler-local tests.
 - Shared control size, radius and focus styles and fixed selected styling during hover and press. The 13.8a build `1796538717733` passed the frozen install, static build, Svelte check with zero diagnostics, 93 application tests, four Wrangler-local tests and a Wrangler dry run.
 - Baseline and candidate captures use synthetic imports. The review records the Figma comparisons, local reader-ready timings and remaining visual differences. Real Migaku and live Jiten testing are pending. Phase 13.8b and hosted deployment are outside this candidate. [Phase 13.8a review](phase-13-review/README.md)
+
+## Phase 13.8b · Library and series
+
+- Implemented Library Option C from the approved Figma frames. The unified Import menu opens the existing Jiten dialog or CSV picker. A series keeps its representative cover, full title and source labels, with a separate volume search and responsive grid and list views.
+- Selection spans searches and series. A mixed checkbox shows partial series selection, and deletion confirms the exact chosen titles through the existing atomic transaction.
+- Build `1796540278866` passed the frozen install, Svelte check with zero diagnostics, static build, 95 application tests, four Wrangler-local tests and the Wrangler dry run. A 200% Chromium zoom check and synthetic same-origin update check passed. [Phase 13.8b review and screenshots](phase-13-review/library.md)
+- Live Migaku, live Jiten and hosted acceptance remain pending. The next stage is the dedicated Jiten import page. No hosted deployment was run.
