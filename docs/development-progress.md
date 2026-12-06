@@ -210,3 +210,9 @@ ChatGPT applied an initial Figma-based correction on the existing branch, commit
 - Cancellation and a storage connection change wait for any active save to settle before stopping the rest of the batch. Duplicate decisions and partial failures report per-file outcomes.
 - Build `1796542072999` passed the frozen install, Svelte check with zero diagnostics, production build, 103 application tests, four Wrangler-local tests and Wrangler dry run. Chromium zoom at 200% and a synthetic same-origin duplicate check passed. [Phase 13.8c review and screenshots](phase-13-review/jiten.md)
 - Live Migaku, live Jiten and hosted acceptance remain pending. Phase 13.8d is Compact Study. No hosted deployment was run.
+
+## Phase 13.8d · Compact Study candidate
+
+- Candidate based on main `12dc9ae`, after completed 13.8a–c. Reviewed approved Figma compact desktop, settings, filtered and narrow frames. Reuses current Icon and dynamic PitchGraph, native ruby and CSS highlights.
+- Refines flexible card hierarchy, occurrence/frequency distinction, field visibility panel, active filter summary, individual clear actions, combined reset to saved unfiltered position, and empty state. Retains existing data, preferences, filters, bookmark semantics and pagination. Adds focused regression coverage for filter reset and responsive fit.
+- Local build/browser verification is unavailable in this chat environment (GitHub DNS/network and pinned dependencies unavailable). CI and rendered comparison pending; no claim of passing tests or live Migaku compatibility. No deployment. Stage 13.8e–g remain pending.
