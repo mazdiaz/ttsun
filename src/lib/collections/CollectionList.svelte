@@ -211,6 +211,7 @@
 	</div>
 	{#if selected}
 		<div class="manage-panel">
+			{#if selected.jitenDeckId}<p class="muted">Source: <a href={"https://jiten.moe/decks/media/"+selected.jitenDeckId+"/detail"} target="_blank" rel="noopener noreferrer">Jiten</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></p>{/if}
 			<form onsubmit={(event) => { event.preventDefault(); saveTitle(); }}>
 				<label for="collection-title">Collection title</label>
 				<div class="actions">

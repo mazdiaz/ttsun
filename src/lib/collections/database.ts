@@ -26,6 +26,7 @@ export interface Collection {
 	coverRevision?: number;
 	bookmarks?: Bookmark[];
 	studyPosition?: { index: number; updatedAt: number };
+	jitenDeckId?: number;
 }
 
 export interface CoverImage {
@@ -119,7 +120,8 @@ export async function commitImport(
 	result: ParsedImport,
 	filename: string,
 	fingerprint: string,
-	allowCopy: boolean
+	allowCopy: boolean,
+	jitenDeckId?: number
 ): Promise<{ type: 'saved' | 'duplicate'; collection: Collection }> {
 	const importedAt = Date.now();
 	const id = crypto.randomUUID();
@@ -134,7 +136,8 @@ export async function commitImport(
 		processingVersion: 1,
 		rowCount: result.rows.length,
 		counts,
-		lastMode: counts.sentence > 0 ? 'sentence' : 'vocabulary'
+		lastMode: counts.sentence > 0 ? 'sentence' : 'vocabulary',
+		...(jitenDeckId !== undefined ? {jitenDeckId} : {})
 	};
 
 	const transaction = database.transaction(['collections', 'sourceRows', 'sentences', 'vocabulary', 'positions'], 'readwrite');
