@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Brand from '$lib/ui/Brand.svelte';
+	import JitenImportDialog from './JitenImportDialog.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
@@ -17,6 +18,7 @@
 		fingerprint?: string;
 		parsed?: ParsedImport;
 		allowCopy: boolean;
+		jitenDeckId?: number;
 	}
 
 	let database = $state.raw<CollectionsDatabase>();
@@ -107,7 +109,7 @@
 		}
 	}
 
-	function beginImport(files: File[]) {
+	function beginImport(files: File[], jitenDeckId?: number) {
 		if (!database || job || !files.length) return;
 		bulkErrors = [];
 		bulkWarnings = [];
@@ -115,7 +117,7 @@
 		bulkTotal = files.length > 1 ? files.length : 0;
 		bulkIndex = bulkTotal ? 1 : 0;
 		pendingFiles = files.slice(1);
-		start(files[0]);
+		start(files[0],jitenDeckId);
 	}
 
 	function skipDuplicate() {
@@ -151,7 +153,7 @@
 		duplicate = undefined;
 		const data = current.parsed;
 		try {
-			const result = await commitImport(database, data, current.filename, current.fingerprint, current.allowCopy);
+			const result = await commitImport(database, data, current.filename, current.fingerprint, current.allowCopy, current.jitenDeckId);
 			if (job !== current) return;
 			if (result.type === 'duplicate') {
 				showDuplicate(result.collection);
@@ -205,7 +207,7 @@
 		activeFilename = '';
 	}
 
-	function start(file: File) {
+	function start(file: File, jitenDeckId?: number) {
 		if (!database || job) return;
 		const connection = database;
 		activeFilename = file.name;
@@ -220,7 +222,7 @@
 			bulkTotal = bulkIndex = 0;
 			return;
 		}
-		const current: Job = { filename: file.name, worker, allowCopy: false };
+		const current: Job = { filename: file.name, worker, allowCopy: false, jitenDeckId };
 		job = current;
 		phase = 'checking';
 		worker.onerror = (event) => {
@@ -322,6 +324,7 @@
 		<h1><Brand /></h1>
 		<div class="library-actions">
 		<a class="control quiet settings-link" href="{base}/settings/" data-sveltekit-reload><Icon name="settings" size={18} /> Settings</a>
+		<JitenImportDialog disabled={!available || phase !== undefined} onImport={(file,deckId)=>beginImport([file],deckId)} />
 		<div role="group" aria-label="Import Jiten CSV" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
 			<button id="import-jiten-csv" class="primary import-button" type="button" disabled={!available || phase !== undefined} onclick={() => picker.click()}>
 				<Icon name="plus" size={18} /> Import CSV

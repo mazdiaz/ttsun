@@ -97,6 +97,7 @@ export async function readBackup(file: File): Promise<Backup> {
 			(c.lastOpenedAt === undefined || timestamp(c.lastOpenedAt)) &&
 			(c.lastActivityAt === undefined || timestamp(c.lastActivityAt)) &&
 			(c.coverRevision === undefined || integer(c.coverRevision)) && (c.hasCover === undefined || c.hasCover === true));
+		if (c.jitenDeckId !== undefined) requireValid(integer(c.jitenDeckId) && c.jitenDeckId > 0 && c.jitenDeckId <= 2147483647, 'Invalid Jiten deck ID.');
 		if (c.studyPosition !== undefined) requireValid(object(c.studyPosition) && integer(c.studyPosition.index) && c.studyPosition.index < c.counts.vocabulary && timestamp(c.studyPosition.updatedAt), 'Invalid study position.');
 		if (c.bookmarks !== undefined) {
 			requireValid(Array.isArray(c.bookmarks) && c.bookmarks.length <= MAX_BOOKMARKS, 'Invalid collection bookmarks.');
