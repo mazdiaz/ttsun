@@ -330,3 +330,36 @@ test('refresh remains usable at narrow widths', async ({ page }) => {
 	await expect(refresh).toBeInViewport();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+
+test('reader counters remain paint-only and update on in-place page turns after parser mutation', async ({page}) => {
+	await page.goto('/reader/?mode=sentence&page=1');
+	await expect(page.locator('#sentence-0')).toBeVisible();
+	const jump = page.locator('button[aria-controls="page-jump"]');
+	const position = page.locator('.saved-position .reader-counter');
+	await expect(jump).toHaveAttribute('data-counter','Page 1 of 2');
+	await expect(position).toHaveAttribute('data-counter',/^Entry 1 of /);
+	// Simulate a parser that removes and replaces text nodes, not attributes.
+	await page.evaluate(() => {
+		for (const element of document.querySelectorAll('.batch-navigation button[aria-controls="page-jump"], .saved-position span')) {
+			for (const node of Array.from(element.childNodes)) {
+				if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue;
+				const replacement = document.createElement('span');
+				replacement.className = 'test-migaku';
+				replacement.textContent = node.textContent;
+				node.replaceWith(replacement);
+			}
+		}
+	});
+	await page.getByRole('link',{name:'Next',exact:true}).click();
+	await expect(page.locator('#sentence-24')).toBeVisible();
+	await expect(jump).toHaveAttribute('data-counter','Page 2 of 2');
+	await expect(position).toHaveAttribute('data-counter',/^Entry 25 of /);
+	await expect(jump).toHaveAccessibleName('Page 2 of 2');
+	expect(await jump.evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"Page 2 of 2"');
+	expect(await position.evaluate(node=>getComputedStyle(node,'::before').content)).toMatch(/^"Entry 25 of /);
+	await expect(page.locator('.batch-navigation .test-migaku, .saved-position .test-migaku')).toHaveCount(0);
+	await page.getByRole('link',{name:'Previous',exact:true}).click();
+	await expect(jump).toHaveAttribute('data-counter','Page 1 of 2');
+	await expect(position).toHaveAttribute('data-counter',/^Entry 1 of /);
+});

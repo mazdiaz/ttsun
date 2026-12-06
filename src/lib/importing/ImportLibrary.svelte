@@ -5,6 +5,7 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
+	import { goto } from '$app/navigation';
 	import { BLOCKED_STORAGE, CLOSED_STORAGE, openCollections, storageError, type Collection, type CollectionsDatabase } from '$lib/collections/database';
 	import CollectionList from '$lib/collections/CollectionList.svelte';
 	import StorageStatus from '$lib/collections/StorageStatus.svelte';
@@ -144,10 +145,10 @@
 	<div class="library-bar-inner">
 		<h1><Brand /></h1>
 		<div class="library-actions">
-			<a class="control quiet settings-link" aria-label="Settings" href="{base}/settings/" data-sveltekit-reload><Icon name="settings" /> <span>Settings</span></a>
+			<a class="control quiet settings-link" aria-label="Settings" href="{base}/settings/"><Icon name="settings" /> <span>Settings</span></a>
 			<div role="group" aria-label="Import collections" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
 			<ActionMenu id="library-import" label="Import" primary disabled={!available || phase !== undefined} items={[
-				{ label: 'Import from Jiten', description: 'Search titles or paste a URL', action: () => window.location.assign(base + '/import/jiten/') },
+				{ label: 'Import from Jiten', description: 'Search titles or paste a URL', action: () => { void goto(base + '/import/jiten/'); } },
 				{ label: 'Import CSV', description: 'Choose one or more local files', action: () => picker.click() }
 			]} />
 			<input

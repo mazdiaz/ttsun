@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { base } from '$app/paths';
-	import { pushState, replaceState } from '$app/navigation';
+	import { goto, pushState, replaceState } from '$app/navigation';
 	import Icon from '$lib/ui/Icon.svelte';
 	import QuickSettings from '$lib/reader/QuickSettings.svelte';
 	import CollectionSearch from '$lib/reader/CollectionSearch.svelte';
@@ -409,8 +409,14 @@
 		window.clearTimeout(saveTimer);
 		saveTimer = undefined;
 		captureAnchor();
-		if (await savePosition(anchor) || allowUnsaved) window.location.assign(destination);
-		else navigating = false;
+		if (!(await savePosition(anchor)) && !allowUnsaved) { navigating = false; return; }
+		const url = new URL(destination, window.location.href);
+		// Leaving the reader for the library need not restart Migaku's document.
+		// Entering another reading mode deliberately retains a fresh document.
+		if (url.origin === window.location.origin && url.pathname === base + '/') {
+			try { await goto(url); }
+			catch { pageNavigationError = 'Could not open the library. Try again.'; navigating = false; }
+		} else window.location.assign(destination);
 	}
 
 	function navigate(event: MouseEvent & { currentTarget: HTMLAnchorElement }, allowUnsaved = false) {
@@ -756,7 +762,7 @@
 <div class="reader-chrome" bind:this={chrome}>
 	<div class="reader-controls-shell" class:expanded={controlsOpen} class:docked={settingsOpen}>
 	<header class="reader-actions toolbar-actions" data-reader-controls>
-			<a hidden={focusMode} class="control reader-home" href="{base}/" aria-label="Library" title="Back to library" data-sveltekit-reload onclick={(event) => navigate(event, true)}>
+			<a hidden={focusMode} class="control reader-home" href="{base}/" aria-label="Library" title="Back to library" onclick={(event) => navigate(event, true)}>
 				<Icon name="back" size={17} />
 				<span>Library</span>
 			</a>
@@ -799,7 +805,7 @@
 			{/if}
 		</nav>
 		<p class="saved-position reader-position muted" aria-label="Reading position">
-			<span>Entry {anchor + 1} of {counts[mode]}</span>
+			<span class="reader-counter" data-counter={`Entry ${anchor + 1} of ${counts[mode]}`} role="group" aria-label={`Entry ${anchor + 1} of ${counts[mode]}`}></span>
 			<progress aria-label="Reading position" value={anchor + 1} max={counts[mode] || 1}></progress>
 		</p>
 		<nav class="batch-navigation reader-pager" class:vertical-navigation={appearance.orientation === 'vertical'} aria-label="Batch navigation" data-sveltekit-reload>
@@ -809,11 +815,11 @@
 				</a>
 			{/if}
 			{#if pageCount > 1}
-				<button bind:this={jumpButton} type="button" aria-expanded={jumpOpen} aria-controls="page-jump" disabled={navigating} onclick={toggleJump}>
-					Page {page} of {pageCount}<Icon name="chevron" size={14} />
+				<button bind:this={jumpButton} type="button" class="reader-counter" data-counter={`Page ${page} of ${pageCount}`} aria-label={`Page ${page} of ${pageCount}`} aria-expanded={jumpOpen} aria-controls="page-jump" disabled={navigating} onclick={toggleJump}>
+					<Icon name="chevron" size={14} />
 				</button>
 			{:else}
-				<span>Page {page} of {pageCount}</span>
+				<span class="reader-counter" data-counter={`Page ${page} of ${pageCount}`} role="group" aria-label={`Page ${page} of ${pageCount}`}></span>
 			{/if}
 			{#if page < pageCount}
 				<a class="control icon-button" aria-disabled={navigating} aria-label="Next" title={appearance.orientation === 'vertical' ? 'Next (←)' : 'Next (→)'} href={readerUrl(mode, page + 1)} onclick={navigate}>

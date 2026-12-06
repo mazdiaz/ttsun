@@ -315,3 +315,8 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 .reader-pager > .icon-button:not(:disabled):not([aria-disabled='true']) { color:var(--link); border-color:transparent; }
 .reader-position progress { width:100%; height:4px; }
 @media (pointer:coarse) { .reader-mode-tabs > :is(a,span) { min-height:var(--touch-target); } }
+
+/* The parser can replace ordinary text nodes in reader controls. Render
+ * dynamic counters from attributes just like the existing mode tabs and
+ * native reader gutters, keeping accessible labels on their real elements. */
+.reader-counter::before { content: attr(data-counter); font-variant-numeric: tabular-nums; pointer-events: none; }
