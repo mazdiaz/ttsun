@@ -146,3 +146,44 @@ test('shows saved reading position and sorts opened collections first', async ({
 	await page.getByRole('link', { name: 'Observatory', exact: true }).click();
 	await expect.poll(async () => Math.round((await anchor.boundingBox())?.y ?? -1)).toBe(68);
 });
+
+
+test('batch deletion reviews explicit selection across filters and removes only selected data', async ({page})=>{
+	await page.setViewportSize({width:390,height:844});
+	await page.goto('/');
+	await addBook(page,'Delete A',['月']);
+	await addBook(page,'Delete B',['星']);
+	await addBook(page,'Keep C',['空']);
+	await page.getByRole('button',{name:'Manage Delete A',exact:true}).click();
+	await page.getByLabel('Custom cover').setInputFiles(await coverFile(page));
+	await expect(page.getByText('Cover saved.',{exact:true})).toBeVisible();
+	await page.getByRole('button',{name:'Close collection settings'}).click();
+	await page.getByRole('button',{name:'Select',exact:true}).click();
+	await page.getByRole('checkbox',{name:'Select Delete A',exact:true}).check();
+	await page.getByRole('searchbox',{name:'Search collections'}).fill('Delete B');
+	await page.getByRole('button',{name:'Select all visible',exact:true}).click();
+	await expect(page.getByText('2 selected',{exact:true})).toBeVisible();
+	await page.getByRole('button',{name:'Delete selected',exact:true}).click();
+	const confirm=page.getByRole('dialog',{name:'Delete selected collections?'});
+	await expect(confirm.getByRole('listitem')).toHaveCount(2);
+	await expect(confirm.getByText('Delete A',{exact:true})).toBeVisible();
+	await expect(confirm.getByText('Delete B',{exact:true})).toBeVisible();
+	await expect(confirm.getByRole('button',{name:'Cancel deletion'})).toBeFocused();
+	await confirm.getByRole('button',{name:'Cancel deletion'}).click();
+	await expect(page.getByRole('button',{name:'Delete selected',exact:true})).toBeFocused();
+	await page.getByRole('button',{name:'Delete selected',exact:true}).click();
+	await confirm.getByRole('button',{name:'Permanently delete 2',exact:true}).click();
+	await expect(page.getByText('Deleted 2 collections.',{exact:true})).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole('link',{name:'Keep C',exact:true})).toBeVisible();
+	await expect(page.getByRole('list',{name:'Collections'}).getByRole('link')).toHaveCount(1);
+	const counts=await page.evaluate(async()=>{
+		const db=await new Promise<IDBDatabase>((resolve,reject)=>{const req=indexedDB.open('ttsun');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+		const names=['collections','sourceRows','sentences','vocabulary','positions','covers'];
+		const tx=db.transaction(names);
+		const counts=await Promise.all(names.map(name=>new Promise<number>((resolve,reject)=>{const req=tx.objectStore(name).count();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);})));
+		db.close();return counts;
+	});
+	expect(counts).toEqual([1,1,1,1,2,0]);
+	expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

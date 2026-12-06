@@ -15,16 +15,26 @@ export function renameCollection(database: CollectionsDatabase, id: string, titl
 }
 
 export function deleteCollection(database: CollectionsDatabase, id: string) {
+	return deleteCollections(database,[id]);
+}
+
+/** One transaction: either all selected collections and their associated
+ * records are deleted, or none are. */
+export function deleteCollections(database: CollectionsDatabase, ids: readonly string[]) {
+	const unique = [...new Set(ids)];
+	if (!unique.length) return Promise.resolve();
 	const tx = database.transaction(['collections', 'sourceRows', 'sentences', 'vocabulary', 'positions', 'covers'], 'readwrite');
 	return finishTransaction(tx, () => {
-		// All compound keys for this collection sort between these two prefixes.
-		const range = IDBKeyRange.bound([id], [id, []], false, true);
-		unwrap(tx.objectStore('collections')).delete(id);
-		unwrap(tx.objectStore('sourceRows')).delete(range);
-		unwrap(tx.objectStore('sentences')).delete(range);
-		unwrap(tx.objectStore('vocabulary')).delete(range);
-		unwrap(tx.objectStore('positions')).delete(range);
-		unwrap(tx.objectStore('covers')).delete(id);
+		for (const id of unique) {
+			// All compound keys for this collection sort between these two prefixes.
+			const range = IDBKeyRange.bound([id], [id, []], false, true);
+			unwrap(tx.objectStore('collections')).delete(id);
+			unwrap(tx.objectStore('sourceRows')).delete(range);
+			unwrap(tx.objectStore('sentences')).delete(range);
+			unwrap(tx.objectStore('vocabulary')).delete(range);
+			unwrap(tx.objectStore('positions')).delete(range);
+			unwrap(tx.objectStore('covers')).delete(id);
+		}
 	});
 }
 

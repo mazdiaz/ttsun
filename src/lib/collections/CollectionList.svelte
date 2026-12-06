@@ -7,13 +7,14 @@
 	import { storageError, type Collection, type CollectionsDatabase } from './database';
 	import { filterLibrary, groupLibrary, readingProgress, readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS, type LibraryCollection, type LibrarySort, type LibraryView } from './library';
 	import { loadJitenDetail, preferredCover, seriesMetadata, seriesTitle } from '$lib/importing/jiten';
-	import { deleteCollection, renameCollection, setCover, updateJitenDetails } from './management';
+	import { deleteCollection, deleteCollections, renameCollection, setCover, updateJitenDetails } from './management';
 
-	let { database, collections, lastImportedId, onChange }: {
+	let { database, collections, lastImportedId, onChange, onBatchDelete }: {
 		database: CollectionsDatabase;
 		collections: LibraryCollection[];
 		lastImportedId?: string;
 		onChange: (id: string, collection?: Collection) => void;
+		onBatchDelete: (ids: string[]) => void;
 	} = $props();
 
 	let search = $state('');
@@ -25,6 +26,58 @@
 	let shelfItems = $derived(groupLibrary(visibleCollections));
 	let activeSeries = $derived(shelfItems.find(item=>item.kind==='series' && item.id===activeSeriesId));
 	let displayedCollections = $derived(activeSeries?.kind==='series'?activeSeries.members:visibleCollections);
+	let selecting = $state(false);
+	let chosen = $state.raw<Set<string>>(new Set());
+	let selectedBooks = $derived(collections.filter(book=>chosen.has(book.id)));
+	let visibleIds = $derived(displayedCollections.map(book=>book.id));
+	let batchDialog = $state<HTMLDialogElement>();
+	let selectButton = $state<HTMLButtonElement>();
+	let batchDeleteButton = $state<HTMLButtonElement>();
+	let batchCancelButton = $state<HTMLButtonElement>();
+	let confirmedBooks = $state.raw<{id:string;title:string}[]>([]);
+	let batchBusy = $state(false);
+	let batchError = $state('');
+	let batchNotice = $state('');
+	function setChosen(ids:readonly string[],checked:boolean) {
+		const next=new Set(chosen);
+		for(const id of ids) { if(checked) next.add(id); else next.delete(id); }
+		chosen=next;
+	}
+	function leaveSelection() { selecting=false; chosen=new Set(); batchError=''; }
+	function toggleSelection() {
+		if(selecting) leaveSelection();
+		else {selecting=true;batchNotice='';batchError='';}
+	}
+	async function reviewBatch() {
+		if(!selectedBooks.length || batchBusy) return;
+		confirmedBooks=selectedBooks.map(({id,title})=>({id,title}));
+		batchError='';
+		batchDialog?.showModal();
+		await tick();batchCancelButton?.focus();
+	}
+	function closeBatch() {
+		confirmedBooks=[];
+		batchError='';
+		if(batchDeleteButton?.isConnected) batchDeleteButton.focus();
+		else selectButton?.focus();
+	}
+	async function removeBatch() {
+		if(batchBusy || !confirmedBooks.length) return;
+		const ids=confirmedBooks.map(book=>book.id);
+		batchBusy=true;batchError='';
+		try {
+			await deleteCollections(database,ids);
+			if(recentCover && ids.includes(recentCover.id)) recentCover=undefined;
+			onBatchDelete(ids);
+			leaveSelection();
+			batchNotice='Deleted '+ids.length+' '+(ids.length===1?'collection.':'collections.');
+			batchDialog?.close();
+			await tick();
+			if(selectButton?.isConnected) selectButton.focus();
+			else document.getElementById('import-jiten-csv')?.focus();
+		} catch(cause) {batchError=storageError(cause,'Could not delete the selected collections. Nothing was deleted.');}
+		finally {batchBusy=false;}
+	}
 	let refreshRequest:AbortController|undefined;
 	onDestroy(()=>refreshRequest?.abort());
 	function changeGrouping(value:boolean) {
@@ -198,6 +251,7 @@
 			<input id="collection-search" type="search" placeholder="Search collections" bind:value={search} bind:this={searchInput} />
 		</div>
 		<div class="display-tools">
+			<button type="button" bind:this={selectButton} aria-pressed={selecting} disabled={busy || batchBusy} onclick={toggleSelection}>{selecting?'Done selecting':'Select'}</button>
 			<label class="group-control"><input type="checkbox" checked={groupSeries} onchange={event=>changeGrouping(event.currentTarget.checked)}/> Group series</label>
 			<label class="visually-hidden" for="collection-sort">Sort collections</label>
 			<select id="collection-sort" value={sort} onchange={(event) => changeSort(event.currentTarget.value)}>
@@ -210,11 +264,23 @@
 		</div>
 	</div>
 
+	{#if selecting}
+		<div class="batch-toolbar" role="group" aria-label="Batch actions">
+			<span role="status">{selectedBooks.length} selected</span>
+			<button type="button" disabled={!visibleIds.length || visibleIds.every(id=>chosen.has(id)) || batchBusy} onclick={()=>setChosen(visibleIds,true)}>Select all visible</button>
+			<button type="button" disabled={!chosen.size || batchBusy} onclick={()=>{chosen=new Set();}}>Clear selection</button>
+			<button type="button" class="danger" bind:this={batchDeleteButton} disabled={!selectedBooks.length || batchBusy} onclick={reviewBatch}>Delete selected</button>
+		</div>
+		<p class="batch-hint muted">Selection stays when you change filters or open a series. Only selected collections will be deleted.</p>
+	{/if}
 	{#if !visibleCollections.length}<p class="empty-search" role="status">No matching collections.</p>{/if}
 	{#snippet book(collection:LibraryCollection)}
 			{@const progress = readingProgress(collection)}
-			<li>
-				<a class="book-link" href="{base}/reader/?{new URLSearchParams({ id: collection.id })}" aria-label={collection.title}>
+			<li class:batch-selected={selecting && chosen.has(collection.id)}>
+				{#if selecting}
+					<label class="select-book"><input type="checkbox" aria-label={'Select '+collection.title} checked={chosen.has(collection.id)} onchange={event=>setChosen([collection.id],event.currentTarget.checked)}/> Select</label>
+				{/if}
+				<a class="book-link" href="{base}/reader/?{new URLSearchParams({ id: collection.id })}" aria-label={collection.title} onclick={event=>{if(selecting){event.preventDefault();setChosen([collection.id],!chosen.has(collection.id));}}}>
 					<div class="cover-frame"><BookCover {database} {collection} localCover={recentCover?.id === collection.id ? recentCover : undefined} /></div>
 					<span class="book-title" dir="auto">{collection.title}</span>
 				</a>
@@ -229,7 +295,7 @@
 							<small>Not started</small>
 						{/if}
 					</div>
-					<button class="book-menu icon-button" type="button" aria-label="Manage {collection.title}" aria-haspopup="dialog" title="Manage collection" disabled={busy} onclick={(event) => openManager(collection, event.currentTarget)}><Icon name="more" size={20} /></button>
+					<button class="book-menu icon-button" type="button" aria-label="Manage {collection.title}" aria-haspopup="dialog" title="Manage collection" disabled={busy || selecting} onclick={(event) => openManager(collection, event.currentTarget)}><Icon name="more" size={20} /></button>
 				</div>
 			</li>
 	{/snippet}
@@ -246,7 +312,8 @@
 				{#if item.kind==='book'}
 					{@render book(item.collection)}
 				{:else}
-					<li class="series-card">
+					<li class="series-card" class:batch-selected={selecting && item.members.some(book=>chosen.has(book.id))}>
+						{#if selecting}<label class="select-book"><input type="checkbox" aria-label={'Select visible collections in '+item.title} checked={item.members.every(book=>chosen.has(book.id))} indeterminate={item.members.some(book=>chosen.has(book.id)) && !item.members.every(book=>chosen.has(book.id))} onchange={event=>setChosen(item.members.map(book=>book.id),event.currentTarget.checked)}/> Select {item.members.length}</label>{/if}
 						<button type="button" class="series-link" aria-label={'Open series '+item.title} onclick={()=>{activeSeriesId=item.id;}}>
 							<div class="cover-frame"><BookCover {database} collection={{...item.cover,title:item.title}} /></div>
 							<span class="book-title" dir="auto">{item.title}</span>
@@ -260,6 +327,19 @@
 		{/if}
 	</ul>
 {/if}
+
+{#if batchNotice}<p role="status" class="muted">{batchNotice}</p>{/if}
+<dialog bind:this={batchDialog} aria-labelledby="batch-delete-heading" onclose={closeBatch} oncancel={event=>{if(batchBusy)event.preventDefault();}}>
+	<h3 id="batch-delete-heading">Delete selected collections?</h3>
+	<p>Permanently delete these {confirmedBooks.length} collections, including their vocabulary, sentences, covers, bookmarks and reading progress, from this browser?</p>
+	<ul class="delete-review">{#each confirmedBooks as book (book.id)}<li dir="auto">{book.title}</li>{/each}</ul>
+	<p class="muted">This cannot be undone without a backup. Other collections are not affected.</p>
+	{#if batchError}<p role="alert">{batchError}</p>{/if}
+	<div class="actions">
+		<button type="button" bind:this={batchCancelButton} disabled={batchBusy} onclick={()=>batchDialog?.close()}>Cancel deletion</button>
+		<button type="button" class="danger" disabled={batchBusy} onclick={removeBatch}>{batchBusy?'Deleting…':'Permanently delete '+confirmedBooks.length}</button>
+	</div>
+</dialog>
 
 <dialog bind:this={dialog} aria-labelledby="manage-heading" onclose={restoreFocus} oncancel={(event) => { if (busy) event.preventDefault(); }}>
 	<div class="manage-header">
@@ -307,6 +387,13 @@
 </dialog>
 
 <style>
+	.batch-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:12px; border:1px solid var(--border); border-radius:8px; }
+	.batch-toolbar span { margin-inline-end:auto; font-weight:600; }
+	.batch-hint { font-size:13px; margin:8px 0 16px; }
+	.select-book { display:flex; align-items:center; gap:8px; min-height:44px; font-size:13px; }
+	.batch-selected .cover-frame { outline:2px solid var(--link); outline-offset:3px; border-radius:4px; }
+	.list-view .select-book { grid-column:1/-1; }
+	.delete-review { max-height:35dvh; overflow:auto; overflow-wrap:anywhere; padding-inline-start:24px; }
 	.shelf-tools, .display-tools, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
 	.shelf-tools { justify-content: space-between; margin-bottom: 1.4rem; }
 	.search-field { flex: 0 1 19rem; min-width: 0; }
