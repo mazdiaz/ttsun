@@ -575,7 +575,6 @@
 	.field-visibility input { flex:none; }
 	.panel-body :is(select, input[type=search], .primary) { min-height:var(--touch-target); }
 	.panel-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 16px; border-top:1px solid var(--border); }
-	.panel-footer button { min-width:44px; min-height:44px; }
 	fieldset { display:grid; gap:8px; border:0; padding:0; margin:0; min-width:0; }
 	legend { font-weight:600; font-size:13px; margin-bottom:6px; }
 	fieldset label { display:flex; align-items:center; gap:8px; font-size:14px; min-height:36px; }
