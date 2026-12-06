@@ -36,6 +36,9 @@ jobs:
       - name: Build and test the static site
         run: pnpm test
 
+      - name: Verify private Jiten handler
+        run: pnpm test:worker
+
       - name: Verify Cloudflare asset routing and cache policy
         run: |
           pnpm test:cloudflare

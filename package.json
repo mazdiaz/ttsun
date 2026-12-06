@@ -14,7 +14,8 @@
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "playwright test",
-    "test:cloudflare": "playwright test --config playwright.cloudflare.config.ts"
+    "test:cloudflare": "playwright test --config playwright.cloudflare.config.ts",
+		"test:worker": "node --test worker/jiten.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.61.1",

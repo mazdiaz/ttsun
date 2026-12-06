@@ -5,11 +5,49 @@
 	"workers_dev": true,
 	"preview_urls": true,
 	"send_metrics": false,
-	"observability": { "enabled": false },
+	"observability": {
+		"enabled": false
+	},
 	"assets": {
 		"directory": "./build",
 		"html_handling": "force-trailing-slash",
-		"not_found_handling": "none"
+		"not_found_handling": "none",
+		"binding": "ASSETS",
+		"run_worker_first": [
+			"/api/jiten/*"
+		]
 	},
-	"previews": {}
+	"previews": {
+		"vars": {
+			"POLICY_AUD": "9d853ff32fab084e044298f57f32cbaecb634a083201f7d4f0e05795fec7a7fd"
+		},
+		"durable_objects": {
+			"bindings": [
+				{
+					"name": "JITEN_QUOTA",
+					"class_name": "JitenQuota"
+				}
+			]
+		}
+	},
+	"main": "worker/index.mjs",
+	"vars": {
+		"POLICY_AUD": "9d853ff32fab084e044298f57f32cbaecb634a083201f7d4f0e05795fec7a7fd"
+	},
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "JITEN_QUOTA",
+				"class_name": "JitenQuota"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "jiten-quota-v1",
+			"new_sqlite_classes": [
+				"JitenQuota"
+			]
+		}
+	]
 }

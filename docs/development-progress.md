@@ -228,3 +228,8 @@ ChatGPT applied an initial Figma-based correction on the existing branch, commit
 
 - Page and position counters use attribute-backed generated text with accessible labels, matching existing reader mode tabs and entry gutters. This avoids stale detached text nodes if a parser rewrites chrome. Native Japanese content and paging/position logic are unchanged.
 - Library ↔ Settings and Library → Jiten use client-side navigation; reader/Study exit to library and Study appearance settings avoid full reload. Opening reading documents, cross-mode reading, explicit refresh and required batch reloads retain existing behavior. Added regression coverage; actual Migaku behavior requires live owner testing.
+
+## Phase 14.1–14.2
+
+- Zero Trust activated, team domain ttsun-private.cloudflareaccess.com, owner-only Worker Access policy covers both existing Ttsun Workers including previews. Owner confirmed login via browser; production remains disabled. No library migration.
+- Private Jiten handler candidate: verified Access context/audience, same-origin intent header, strict endpoint/body/query allowlist, streamed bounded responses, SQLite-backed rolling quota, no cache or credentials. Local direct imports preserved. Added Node handler tests and actual local Wrangler unauthorized-path test. CI and hosted authenticated/unauthenticated verification pending; no new deployment.

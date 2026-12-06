@@ -1,8 +1,9 @@
 import { prepareCover } from '$lib/collections/cover-image';
 import type { CoverImage, JitenSeries } from '$lib/collections/database';
 
-// Public Jiten API, one user-selected deck at a time. No key, relay,
-// automatic retries, background fetching, or original media files.
+// Public Jiten API, explicitly selected titles only. Local development uses
+// direct requests; Cloudflare-hosted Ttsun uses its owner-authenticated handler.
+// No API key, automatic retries, background fetching, or original media files.
 const API = 'https://api.jiten.moe/api/media-deck';
 const MAX_BYTES = 10 * 1024 * 1024;
 export const JITEN_MEDIA_TYPES = [
@@ -40,13 +41,15 @@ export function parseJitenId(input:string):number {
 async function request(path:string, signal:AbortSignal, body?:object) {
 	let response:Response;
 	try {
-		response=await fetch(API+path,{
-			method:body?'POST':'GET', credentials:'omit', redirect:'error', cache:'no-store', signal,
-			...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+		const hosted=location.protocol==='https:' && location.hostname.endsWith('.workers.dev');
+		response=await fetch((hosted?'/api/jiten':API)+path,{
+			method:body?'POST':'GET', credentials:hosted?'same-origin':'omit', redirect:'error', cache:'no-store', signal,
+			headers:{...(hosted?{'X-Ttsun-Request':'1'}:{}),...(body?{'Content-Type':'application/json'}:{})},
+			...(body?{body:JSON.stringify(body)}:{})
 		});
 	} catch (error) {
 		if (signal.aborted) throw error;
-		throw new Error('Could not connect to Jiten. Its browser access policy may block this Ttsun address. Try localhost or download the CSV from Jiten manually.');
+		throw new Error('Could not connect to Jiten. If using private hosted Ttsun, reload to renew your login. Otherwise try localhost or download the CSV manually.');
 	}
 	if (response.status===429) throw new Error('Jiten has limited downloads or requests. Respect its limit and try again later.');
 	if (response.status===404) throw new Error('Jiten could not find this title.');
