@@ -101,12 +101,17 @@ export async function handleJiten(request, env, ctx, upstreamFetch=fetch, keyFet
 		const quota=await env.JITEN_QUOTA.getByName('owner').reserve(plan.heavy);
 		if(!quota.allowed) return failure(429,'Private import rate limit reached. Try again later.',quota.retryAfter);
 	} catch {return failure(503,'Import rate limiter unavailable. Try again later.');}
+	// Optional personal Jiten credential is a server-only preview secret.
+	// Attach only to the fixed, validated CSV export operation. Never accept
+	// a caller-supplied API key or forward it to other hosts or redirects.
+	const apiKey=plan.heavy?env.JITEN_API_KEY:undefined;
+	if(apiKey!==undefined && (typeof apiKey!=='string' || !/^ak_[\x21-\x7e]+$/.test(apiKey) || apiKey.length>1024)) return failure(503,'Private Jiten service credential is misconfigured.');
 	let response;
 	try {
 		response=await upstreamFetch(plan.url,{
 			method:plan.body?'POST':'GET',redirect:'manual',cache:'no-store',
 			signal:AbortSignal.any([request.signal,AbortSignal.timeout(90000)]),
-			headers:{Accept:plan.heavy?'text/csv':'application/json',...(plan.body?{'Content-Type':'application/json'}:{})},
+			headers:{Accept:plan.heavy?'text/csv':'application/json',...(plan.body?{'Content-Type':'application/json'}:{}),...(apiKey?{'X-Api-Key':apiKey}:{})},
 			...(plan.body?{body:JSON.stringify(plan.body)}:{})
 		});
 	} catch(error) {
@@ -120,6 +125,7 @@ export async function handleJiten(request, env, ctx, upstreamFetch=fetch, keyFet
 			return failure(429,'Jiten rate limit reached. Try again later.',retry && /^\d+$/.test(retry)?retry:60);
 		}
 		if([401,403,404].includes(response.status)) return failure(response.status,'Jiten did not allow or find this request.');
+		if(response.status===418) return failure(502,'Jiten declined this download request. Contact Jiten support or use its manual CSV export.',undefined,'upstream-http',418);
 		return failure(502,'Jiten returned an error. Try again or import a CSV manually.',undefined,response.status>=300&&response.status<400?'upstream-redirect':'upstream-http',response.status);
 	}
 	const type=response.headers.get('Content-Type')??'';

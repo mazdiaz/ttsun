@@ -154,3 +154,40 @@ test('download errors retain safe diagnostic codes without leaking upstream cont
 		assert.doesNotMatch(await result.text(),/internal details/);
 	}
 });
+
+
+test('optional server-only Jiten API key is confined to authenticated validated CSV exports',async()=>{
+	const s=setup();
+	const secret='ak_test_fixture_only';
+	const env={...s.env,JITEN_API_KEY:secret};
+	const req=()=>request('/123/download',{method:'POST',headers:{'Content-Type':'application/json','X-Api-Key':'caller-supplied','Authorization':'Bearer caller-token','Cookie':'caller-cookie'},body:JSON.stringify(csv)});
+	const calls=[];
+	const upstream=async(url,init)=>{calls.push({url,init});return new Response(init.method==='POST'?'Word\\n猫':'{"data":{}}',{headers:{'Content-Type':init.method==='POST'?'text/csv':'application/json'}});};
+	const run=(r,context=ctx,configuration=env,fetcher=upstream)=>handleJiten(r,configuration,context,fetcher);
+	assert.equal((await run(req(),{})).status,403);
+	assert.equal((await run(request('/123/unapproved',{headers:{'X-Api-Key':'caller'}}))).status,400);
+	assert.equal(calls.length,0);
+	assert.equal((await run(request('/123/detail',{headers:{'X-Api-Key':'caller'}}))).status,200);
+	assert.equal(calls[0].init.headers['X-Api-Key'],undefined);
+	const result=await run(req());
+	assert.equal(result.status,200);
+	assert.doesNotMatch(await result.text(),/ak_test_fixture_only|caller-supplied/);
+	assert.equal(calls[1].url,'https://api.jiten.moe/api/media-deck/123/download');
+	assert.equal(calls[1].init.headers['X-Api-Key'],secret);
+	assert.equal(calls[1].init.headers.Authorization,undefined);
+	assert.equal(calls[1].init.headers.Cookie,undefined);
+	assert.equal(calls[1].init.redirect,'manual');
+	assert.equal(result.headers.get('X-Api-Key'),null);
+	assert.equal((await run(req(),ctx,{...env,JITEN_API_KEY:'invalid'})).status,503);
+	assert.equal(calls.length,2);
+	assert.equal((await run(req(),ctx,s.env)).status,200);
+	assert.equal(calls[2].init.headers['X-Api-Key'],undefined);
+	for(const status of [307,418,429]) {
+		let count=0;
+		const rejected=await run(req(),ctx,env,async(url,init)=>{count++;assert.equal(init.headers['X-Api-Key'],secret);assert.equal(init.redirect,'manual');return new Response(secret,{status,headers:{Location:'https://untrusted.example/'}});});
+		assert.equal(rejected.status,status===429?429:502);
+		assert.equal(count,1);
+		assert.equal(rejected.headers.get('Location'),null);
+		assert.doesNotMatch(await rejected.text(),/ak_test_fixture_only/);
+	}
+});
