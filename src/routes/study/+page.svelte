@@ -7,7 +7,7 @@
 	import { rubyParts, pitchPatterns } from '$lib/collections/pronunciation';
 	import { openCollections, storageError, BLOCKED_STORAGE, CLOSED_STORAGE, type Collection, type CollectionsDatabase } from '$lib/collections/database';
 	import { openReaderSource, type ReaderSource } from '$lib/collections/reader-source';
-	import { readStudyEntries, searchStudy, saveStudyPosition, meaningPreview, studyColumns, STUDY_PAGE_SIZE, readOccurrenceCounts, orderStudyIndices, shuffledRanks, STUDY_ORDERS, MINIMUM_OCCURRENCES, type StudyOrder, type StudyEntry } from '$lib/collections/study';
+	import { readStudyEntries, searchStudy, saveStudyPosition, meaningPreview, studyColumns, STUDY_PAGE_SIZE, readOccurrenceCounts, readKanaOnlyIndices, orderStudyIndices, shuffledRanks, STUDY_ORDERS, MINIMUM_OCCURRENCES, type StudyOrder, type StudyEntry } from '$lib/collections/study';
 
 	const VISIBILITY_KEY = 'ttsun:study-visibility-v1';
 	let collection = $state.raw<Collection | undefined>(undefined);
@@ -40,6 +40,8 @@
 	let error = $state('');
 	let notice = $state('');
 	let showReading = $state(true);
+	let showKanaOnly = $state(true);
+	let kanaOnlyIndices: Set<number> | undefined;
 	let showMeaning = $state(true);
 	let showSentence = $state(true);
 	let highlightStyle = $state<StudyHighlightStyle>('background');
@@ -63,7 +65,7 @@
 	let active = true;
 	let region = $state<HTMLElement | undefined>(undefined);
 	let columns = $derived(collection ? studyColumns(collection.headers) : undefined);
-	let filtered = $derived(matches !== undefined || onlySaved || order !== 'original' || minimum > 0);
+	let filtered = $derived(matches !== undefined || onlySaved || order !== 'original' || minimum > 0 || !showKanaOnly);
 
 	function toggleMeaning(index: number) {
 		const next = new Set(expandedMeanings);
@@ -126,13 +128,14 @@
 		} catch { notice = 'Study progress could not be saved. Try again.'; }
 	}
 	function visibility() {
-		try { localStorage.setItem(VISIBILITY_KEY,JSON.stringify({reading:showReading,meaning:showMeaning,sentence:showSentence,occurrences:showOccurrences,furigana:showFurigana,pitch:showPitch,frequency:showFrequency,highlightStyle})); }
+		try { localStorage.setItem(VISIBILITY_KEY,JSON.stringify({reading:showReading,meaning:showMeaning,sentence:showSentence,occurrences:showOccurrences,furigana:showFurigana,pitch:showPitch,frequency:showFrequency,highlightStyle,showKanaOnly})); }
 		catch { notice = 'Field visibility could not be saved.'; }
 	}
 	function readVisibility() {
 		try {
 			const saved = JSON.parse(localStorage.getItem(VISIBILITY_KEY) ?? 'null');
 			showReading = saved?.reading !== false;
+			showKanaOnly = saved?.showKanaOnly !== false;
 			showMeaning = saved?.meaning !== false;
 			showSentence = saved?.sentence !== false;
 			showOccurrences = saved?.occurrences !== false;
@@ -144,8 +147,36 @@
 	}
 	function rebuildList() {
 		const all = matches ?? Array.from({length:collection?.counts.vocabulary ?? 0},(_,i)=>i);
-		const selected = onlySaved ? all.filter(index=>bookmarks.has(index)) : all;
+		const selected = all.filter(index=>(!onlySaved || bookmarks.has(index)) && (showKanaOnly || !kanaOnlyIndices?.has(index)));
 		list = orderStudyIndices(selected,order,minimum,counts,ranks);
+	}
+	// Restore the ordinary reading anchor or its next visible entry when only
+	// the script filter is active; never rewrite saved unfiltered progress.
+	async function resumeNormal() {
+		const next = list.find(index=>index>=normalIndex) ?? list.at(-1);
+		await loadPage(next === undefined ? 1 : Math.floor(list.indexOf(next)/STUDY_PAGE_SIZE)+1,next);
+	}
+	async function changeKanaVisibility(checked: boolean) {
+		if (!ready || busy || savingBookmark || !database || !collection || checked === showKanaOnly) return;
+		leave();
+		const job = ++generation;
+		busy = true; error = '';
+		try {
+			if (!checked && !kanaOnlyIndices) {
+				const found = await readKanaOnlyIndices(database,collection,()=>!active || generation !== job);
+				if (!found || !active || generation !== job) return;
+				kanaOnlyIndices = found;
+			}
+			showKanaOnly = checked;
+			visibility();
+			rebuildList();
+			if (matches !== undefined || onlySaved || order !== 'original' || minimum > 0) await loadPage(1);
+			else await resumeNormal();
+		} catch (cause) {
+			if (active && generation === job) error = storageError(cause,'Could not filter kana-only words. Try again.');
+		} finally {
+			if (active && generation === job) busy = false;
+		}
 	}
 	async function applyOrder() {
 		if (!ready || busy || savingBookmark || !database || !collection) return;
@@ -166,7 +197,8 @@
 			order = nextOrder; minimum = nextMinimum;
 			rebuildList();
 			indexing = false;
-			await loadPage(filtered ? 1 : Math.floor(normalIndex/STUDY_PAGE_SIZE)+1,filtered ? undefined : normalIndex);
+			if (matches !== undefined || onlySaved || order !== 'original' || minimum > 0) await loadPage(1);
+			else await resumeNormal();
 			if (!error) closePanel();
 		} catch (cause) {
 			if (active && generation === job) error = storageError(cause,'Could not load word occurrences. Try again.');
@@ -252,13 +284,15 @@
 		if (busy || savingBookmark) return;
 		query = ''; submittedQuery = ''; matches = undefined;
 		rebuildList();
-		await loadPage(filtered ? 1 : Math.floor(normalIndex/STUDY_PAGE_SIZE)+1,filtered ? undefined : normalIndex);
+		if (matches !== undefined || onlySaved || order !== 'original' || minimum > 0) await loadPage(1);
+			else await resumeNormal();
 		closePanel();
 	}
 	async function filterSaved(checked: boolean) {
 		if (busy || savingBookmark) return;
 		leave(); onlySaved = checked; rebuildList();
-		await loadPage(filtered ? 1 : Math.floor(normalIndex/STUDY_PAGE_SIZE)+1,filtered ? undefined : normalIndex);
+		if (matches !== undefined || onlySaved || order !== 'original' || minimum > 0) await loadPage(1);
+			else await resumeNormal();
 	}
 	async function toggleBookmark(index: number) {
 		if (!source?.setBookmark || savingBookmark || busy) return;
@@ -293,9 +327,15 @@
 				normalIndex = Math.min(record.counts.vocabulary-1,Math.max(0,record.studyPosition?.index ?? 0));
 				savedIndex = normalIndex;
 				visibleIndex = normalIndex;
+				if (!showKanaOnly) {
+					const found = await readKanaOnlyIndices(db,record,()=>!active);
+					if (!found || !active) return;
+					kanaOnlyIndices = found;
+				}
 				rebuildList();
 				ready = true;
-				await loadPage(Math.floor(normalIndex/STUDY_PAGE_SIZE)+1,normalIndex > 0 ? normalIndex : undefined);
+				if (!showKanaOnly) await resumeNormal();
+				else await loadPage(Math.floor(normalIndex/STUDY_PAGE_SIZE)+1,normalIndex > 0 ? normalIndex : undefined);
 			} catch (cause) { if(active) { error = cause instanceof Error ? cause.message : 'Could not open Study.'; busy = false; } }
 		}
 		void init();
@@ -382,6 +422,10 @@
 						<option value="underline">Underline</option>
 					</select>
 				</div>
+				<div class="kana-setting">
+					<label><input type="checkbox" checked={showKanaOnly} disabled={!ready || busy || savingBookmark} onchange={event=>{void changeKanaVisibility(event.currentTarget.checked);}}/> Show kana-only words</label>
+					<p class="muted missing">Turn off to skip hiragana- and katakana-only entries, including particles.</p>
+				</div>
 				<form class="order-settings" onsubmit={event=>{event.preventDefault();void applyOrder();}}>
 					<label for="study-order">Study order</label>
 					<select id="study-order" bind:value={draftOrder} disabled={busy || savingBookmark}>
@@ -420,7 +464,7 @@
 		</aside>
 		<main class="study-main" bind:this={region}>
 			{#if submittedQuery}<p class="muted">Search: {submittedQuery}</p>{/if}
-			{#if order !== 'original' || minimum > 0}<p class="study-order-summary muted">{STUDY_ORDERS.find(option=>option.value===order)?.label}{minimum > 0 ? ' · '+minimum+' or more occurrences' : ''}</p>{/if}
+			{#if order !== 'original' || minimum > 0 || !showKanaOnly}<p class="study-order-summary muted">{STUDY_ORDERS.find(option=>option.value===order)?.label}{minimum > 0 ? ' · '+minimum+' or more occurrences' : ''}{!showKanaOnly ? ' · Kana-only words hidden' : ''}</p>{/if}
 			{#if busy}<p role="status">Loading study entries…</p>{/if}
 			{#if error && !panel}<p role="alert">{error}</p>{/if}
 			{#if notice}<p role="status" class="notice">{notice}</p>{/if}
@@ -504,6 +548,8 @@
 	legend { font-weight:600; font-size:13px; margin-bottom:6px; }
 	fieldset label { display:flex; align-items:center; gap:8px; font-size:14px; min-height:36px; }
 	input[type=checkbox] { width:18px; height:18px; }
+	.kana-setting { display:grid; gap:6px; border-top:1px solid var(--border); padding-top:16px; }
+	.kana-setting label { display:flex; align-items:center; gap:8px; min-height:36px; font-size:14px; }
 	.order-settings { display:grid; gap:8px; border-top:1px solid var(--border); padding-top:16px; }
 	.order-settings select { width:100%; min-width:0; }
 	.order-settings label { font-weight:500; font-size:13px; }

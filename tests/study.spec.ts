@@ -392,3 +392,59 @@ test('study target highlights track parser-mutated surface text without wrapping
 	await page.getByLabel('Target word highlight',{exact:true}).selectOption('background');
 	await expect.poll(()=>first.evaluate(node=>getComputedStyle(node,'::highlight(ttsun-study-target)').textDecorationLine)).toBe('none');
 });
+
+
+test('study kana-only filter is persistent, uses written words and preserves source indices', async ({page})=>{
+	await page.setViewportSize({width:390,height:844});
+	await page.goto('/');
+	const input=page.getByLabel('Jiten CSV file');
+	await expect(input).toBeEnabled();
+	const csv=['Word,ReadingKana,Occurences,Definitions',
+		'は,は,50,particle','を,を,40,particle','スーパー,スーパー,12,supermarket',
+		'ﾃｽﾄ,テスト,2,test','食べる,たべる,8,eat','お金,おかね,15,money',
+		'ＡＢＣ,えーびーしー,1,letters','々,くりかえし,1,mark','ー,ー,1,long mark',
+		...Array.from({length:26},(_,i)=>`星${i},ほし,5,star ${i}`)].join('\n');
+	await input.setInputFiles({name:'Kana filter.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+	await page.getByRole('link',{name:'Kana filter',exact:true}).click();
+	await page.getByRole('link',{name:'Study',exact:true}).click();
+	const numbers=page.locator('.entry-number');
+	await expect(numbers).toHaveCount(25);
+	await page.getByRole('button',{name:'Bookmark entry 1',exact:true}).click();
+	await expect(page.getByRole('button',{name:'Remove bookmark for entry 1',exact:true})).toBeEnabled();
+	const settings=page.getByRole('button',{name:'Quick settings',exact:true});
+	const close=page.getByRole('button',{name:'Close quick settings',exact:true});
+	const toggle=page.getByRole('checkbox',{name:'Show kana-only words',exact:true});
+	await settings.click();
+	await expect(toggle).toBeChecked();
+	await toggle.uncheck();
+	await expect(numbers.first()).toHaveText('#5');
+	await expect(numbers).toHaveCount(25);
+	await expect(numbers.nth(1)).toHaveText('#6');
+	await expect(numbers.nth(2)).toHaveText('#7');
+	await expect(numbers.nth(4)).toHaveText('#9');
+	await close.click();
+	await expect(page.getByText('Original CSV order · Kana-only words hidden')).toBeVisible();
+	await page.getByRole('button',{name:'Next study page',exact:true}).click();
+	await expect(numbers).toHaveCount(6);
+	await expect(numbers.last()).toHaveText('#35');
+	await page.reload();
+	await expect(numbers.first()).toHaveText('#5');
+	await settings.click();
+	await expect(toggle).not.toBeChecked();
+	await page.getByLabel('Minimum occurrences',{exact:true}).selectOption('10');
+	await page.getByRole('button',{name:'Apply study order',exact:true}).click();
+	await expect(numbers).toHaveText(['#6']);
+	await expect(settings).toHaveAttribute('aria-expanded','false');
+	await page.getByRole('button',{name:'Search collection',exact:true}).click();
+	await page.getByLabel('Search study vocabulary').fill('particle');
+	await page.getByRole('button',{name:'Search',exact:true}).click();
+	await expect(page.getByRole('article')).toHaveCount(0);
+	await expect(page.getByText('No matching entries.',{exact:true})).toBeVisible();
+	await settings.click();
+	await toggle.check();
+	await expect(numbers).toHaveText(['#1','#2']);
+	await close.click();
+	await page.getByRole('button',{name:'Bookmarked only',exact:true}).click();
+	await expect(numbers).toHaveText(['#1']);
+	await expect(page.getByRole('button',{name:'Remove bookmark for entry 1',exact:true})).toBeVisible();
+});
