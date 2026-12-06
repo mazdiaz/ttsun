@@ -490,13 +490,20 @@
 				</fieldset>
 			</form>
 		{:else if attempt}
-			<h2 class="stage-heading" tabindex="-1" bind:this={importHeading}>{resultHeading}</h2>
+			<!-- Remount changing status elements if an extension replaced their text nodes. -->
+			{#key resultHeading}
+				<h2 class="stage-heading" tabindex="-1" bind:this={importHeading}>{resultHeading}</h2>
+			{/key}
 			{#if attempt === 'downloading'}
-				<p class="muted" role="status">Downloading {downloadIndex + 1} of {rows.length} · {rows[downloadIndex]?.title}</p>
+				{#key downloadIndex}
+					<p class="muted" role="status">Downloading {downloadIndex + 1} of {rows.length} · {rows[downloadIndex]?.title}</p>
+				{/key}
 			{:else if attempt === 'download-error'}
 				<p class="muted">No downloaded files from this attempt were saved.</p>
 			{:else if importer.phase}
-				<p class="muted" role="status">File {importer.index + 1} of {rows.length} · {rows[importer.index]?.title}</p>
+				{#key importer.index}
+					<p class="muted" role="status">File {importer.index + 1} of {rows.length} · {rows[importer.index]?.title}</p>
+				{/key}
 			{:else}
 				<p class="muted" role="status">Imported {savedCount} of {rows.length} {rows.length === 1 ? 'collection' : 'collections'}{skippedCount ? ' · ' + skippedCount + ' skipped' : ''}{failedCount ? ' · ' + failedCount + ' failed' : ''}{cancelled ? ' · Remaining collections were not saved' : ''}</p>
 			{/if}
@@ -508,8 +515,8 @@
 							{#each rows as row, index (row.key)}
 								{@const display = rowStatus(row, index)}
 								<li>
-									<div><strong dir="auto">{row.title}</strong>{#if display.message}<small>{display.message}</small>{/if}</div>
-									<span class:danger={row.state === 'failed'}>{display.label}</span>
+									<div><strong dir="auto">{row.title}</strong>{#if display.message}{#key display.message}<small>{display.message}</small>{/key}{/if}</div>
+									{#key display.label}<span class:danger={row.state === 'failed'}>{display.label}</span>{/key}
 								</li>
 							{/each}
 						</ul>
@@ -541,12 +548,12 @@
 		{/if}
 		{#if busy && attempt !== 'downloading'}
 			<div class="panel find-panel">
-				<p role="status">{status}</p>
+				{#key status}<p role="status">{status}</p>{/key}
 				<progress aria-label="Jiten request progress"></progress>
 				{#if step === 1}<button type="button" onclick={cancelRequest}>Cancel request</button>{/if}
 			</div>
 		{/if}
-		{#if error}<p class="notice" role="alert">{error}</p>{/if}
+		{#if error}{#key error}<p class="notice" role="alert">{error}</p>{/key}{/if}
 		{#if attempt === 'download-error' || (error && !attempt)}{@render manualFallback()}{/if}
 	</main>
 

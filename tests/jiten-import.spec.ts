@@ -485,3 +485,41 @@ test('Jiten parent detail allows selected subdecks and saves permitted covers lo
 	await expect(page.getByRole('link', { name: firstTitle, exact: true })).toBeVisible();
 	await expect(page.getByRole('link', { name: lastTitle, exact: true })).toHaveCount(0);
 });
+
+
+test('import completion and row labels update after a parser replaces their text nodes', async ({page}) => {
+	let release!: () => void;
+	const hold = new Promise<void>(resolve => { release = resolve; });
+	await mockSeries(page, 2, async id => {
+		if (id === 701) await hold;
+		return 'Word,ExampleSentence\n橋' + id + ',橋を渡った。';
+	});
+	await page.goto('/import/jiten/');
+	try {
+		await chooseParts(page);
+		for (const part of [1, 2]) await page.getByRole('checkbox', { name: 'Volume ' + part, exact: true }).check();
+		await page.getByRole('button', { name: 'Import 2 selected', exact: true }).click();
+		await expect(page.getByRole('heading', { name: 'Downloading vocabulary', exact: true })).toBeVisible();
+		await expect(page.locator('.progress-rows li').first()).toContainText('In progress');
+		await page.evaluate(() => {
+			for (const element of document.querySelectorAll('.stage-heading, .progress-rows li > span, .progress-rows small')) {
+				for (const node of Array.from(element.childNodes)) {
+					if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue;
+					const parsed = document.createElement('span');
+					parsed.className = 'test-migaku';
+					parsed.textContent = node.textContent;
+					node.replaceWith(parsed);
+				}
+			}
+		});
+	} finally { release(); }
+	await expect(page.getByRole('heading', { name: 'Import complete', exact: true })).toBeVisible();
+	await expect(page.getByRole('status')).toContainText('Imported 2 of 2 collections');
+	const files = page.getByRole('list', { name: 'Import files' });
+	await expect(files.getByRole('listitem').filter({ hasText: 'Imported' })).toHaveCount(2);
+	await expect(files.getByRole('listitem').filter({ hasText: 'In progress' })).toHaveCount(0);
+	await expect(page.locator('.stage-heading .test-migaku, .progress-rows .test-migaku')).toHaveCount(0);
+	await returnAfterImport(page);
+	await page.getByRole('button', {name:'Open series Bridge notes',exact:true}).click();
+	await expect(page.getByRole('list',{name:'Collections'}).locator('.book-title')).toHaveText(['Volume 1','Volume 2']);
+});
