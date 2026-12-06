@@ -10,7 +10,10 @@ function parse(value) {
 	return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(decode(value)));
 }
 async function boundedKeys(response) {
-	if(!response.ok || !response.body || Number(response.headers.get('Content-Length'))>65536) throw new Error('Signing keys unavailable');
+	if(!response.ok || !response.body || Number(response.headers.get('Content-Length'))>65536) {
+		await response.body?.cancel().catch(()=>{});
+		throw new Error('Signing keys unavailable');
+	}
 	const reader=response.body.getReader(), decoder=new TextDecoder('utf-8',{fatal:true});
 	let text='', total=0;
 	try {
@@ -68,7 +71,10 @@ export async function checkAccess(request,env,ctx,keyFetch=fetch) {
 		(claims.type!==undefined && claims.type!=='app')) return 'invalid-identity';
 	let jwks;
 	try {
-		const response=await keyFetch(issuer+'/cdn-cgi/access/certs',{redirect:'error',signal:AbortSignal.timeout(5000),headers:{Accept:'application/json'}});
+		// Workers without fetch_redirect_error reject redirect:'error' before
+		// making a request. Manual mode never follows redirects; boundedKeys
+		// rejects every non-2xx response, including all redirect statuses.
+		const response=await keyFetch(issuer+'/cdn-cgi/access/certs',{redirect:'manual',signal:AbortSignal.timeout(5000),headers:{Accept:'application/json'}});
 		jwks=await boundedKeys(response);
 	} catch {return 'keys-unavailable';}
 	const matching=Array.isArray(jwks?.keys)?jwks.keys.filter(key=>key?.kid===header.kid && key.kty==='RSA' && (!key.alg||key.alg==='RS256') && (!key.use||key.use==='sig')):[];
