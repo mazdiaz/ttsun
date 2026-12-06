@@ -66,6 +66,7 @@
 	let region = $state<HTMLElement | undefined>(undefined);
 	let columns = $derived(collection ? studyColumns(collection.headers) : undefined);
 	let filtered = $derived(matches !== undefined || onlySaved || order !== 'original' || minimum > 0 || !showKanaOnly);
+	let positionLabel = $derived(filtered ? (list.length ? (list.indexOf(visibleIndex)+1)+' of '+list.length : '0 matching entries') : (visibleIndex+1)+' of '+(collection?.counts.vocabulary ?? 0));
 
 	function toggleMeaning(index: number) {
 		const next = new Set(expandedMeanings);
@@ -371,7 +372,7 @@
 <div class="study-shell" class:focusMode class:panelOpen={!!panel} data-study-highlight={highlightStyle}>
 	<div class="study-controls-shell" class:expanded={controlsOpen && !!collection}>
 		<header class="study-actions toolbar-actions" data-reader-controls>
-			<a hidden={focusMode} class="control study-home" href="{base}/" aria-label="Library" title="Back to library" data-sveltekit-reload onclick={leave}><Icon name="back" size={17}/> <span>Library</span></a>
+			<a hidden={focusMode} class="control study-home" href="{base}/" aria-label="Library" title="Back to library" onclick={leave}><Icon name="back" size={17}/> <span>Library</span></a>
 			{#if collection}
 				<h1 hidden={!controlsOpen} dir="auto" title={collection.title}>{collection.title}</h1>
 				<div class="header-actions" hidden={!controlsOpen}>
@@ -394,12 +395,12 @@
 				</nav>
 				<nav class="pager reader-pager" aria-label="Study navigation">
 					<button type="button" class="icon-button" aria-label="Previous study page" title="Previous page" disabled={busy || savingBookmark || page===1} onclick={()=>go(page-1)}><Icon name="previous" size={17}/></button>
-					<button type="button" bind:this={jumpButton} aria-expanded={jumpOpen} aria-controls="study-jump" disabled={busy || pageCount===1} onclick={toggleJump}>Page {page} of {pageCount}<Icon name="chevron" size={14}/></button>
+					<button type="button" class="reader-counter" data-counter={`Page ${page} of ${pageCount}`} aria-label={`Page ${page} of ${pageCount}`} bind:this={jumpButton} aria-expanded={jumpOpen} aria-controls="study-jump" disabled={busy || pageCount===1} onclick={toggleJump}><Icon name="chevron" size={14}/></button>
 					<button type="button" class="icon-button" aria-label="Next study page" title="Next page" disabled={busy || savingBookmark || page>=pageCount} onclick={()=>go(page+1)}><Icon name="next" size={17}/></button>
 					<button type="button" class="icon-button" aria-label="Refresh page" title="Refresh page for fresh Migaku analysis" disabled={busy || savingBookmark} onclick={refresh}><Icon name="refresh" size={17}/></button>
 				</nav>
 				<div class="page-readout reader-position muted">
-					<span>{filtered ? (list.length ? (list.indexOf(visibleIndex)+1)+' of '+list.length : '0 matching entries') : (visibleIndex+1)+' of '+collection.counts.vocabulary}</span>
+					<span class="reader-counter" data-counter={positionLabel} role="group" aria-label={positionLabel}></span>
 					{#if !filtered}<progress value={visibleIndex+1} max={collection.counts.vocabulary} aria-label="Study position"></progress>{/if}
 				</div>
 				<form id="study-jump" class="notice page-jump" aria-label="Jump to page" hidden={!jumpOpen} onsubmit={event=>{
@@ -455,7 +456,7 @@
 					{#if error}<p role="alert">{error}</p>{/if}
 				</form>
 				{#if columns?.meaning === -1}<p class="muted missing">This CSV has no recognized meaning column.</p>{/if}
-				<a class="control quiet" href="{base}/settings/" data-sveltekit-reload onclick={leave}>Appearance settings</a>
+				<a class="control quiet" href="{base}/settings/" onclick={leave}>Appearance settings</a>
 			</div>
 			<div class="panel-footer"><small>Field visibility saves automatically</small></div>
 		</aside>

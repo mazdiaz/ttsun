@@ -46,9 +46,9 @@ test('study uses original vocabulary rows and CSV context, supports search, fiel
 	await page.getByRole('button',{name:'Clear search',exact:true}).click();
 	await expect(page.getByRole('article')).toHaveCount(25);
 	await page.getByRole('button',{name:'Next study page',exact:true}).click();
-	await expect(page.getByText('Page 2 of 2',{exact:true})).toBeVisible();
+	await expect(page.getByRole('button',{name:'Page 2 of 2',exact:true})).toBeVisible();
 	await page.reload();
-	await expect(page.getByText('Page 2 of 2',{exact:true})).toBeVisible();
+	await expect(page.getByRole('button',{name:'Page 2 of 2',exact:true})).toBeVisible();
 	expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	await page.getByRole('link',{name:'Vocabulary',exact:true}).click();
 	await expect(page.locator('#vocabulary-0')).toHaveAttribute('data-bookmarked','true');
@@ -485,4 +485,25 @@ test('Phase 13 compact Study exposes active filters, resets to the original posi
 	}
 	await page.reload();
 	await expect(page.locator('.entry-number').first()).toHaveText('#26');
+});
+
+
+test('Study page and position counters are parser-independent across page changes', async ({page}) => {
+	await page.goto('/');
+	const input=page.getByLabel('Jiten CSV file');
+	await expect(input).toBeEnabled();
+	await input.setInputFiles({name:'Counter sample.csv',mimeType:'text/csv',buffer:Buffer.from(['Word',...Array.from({length:30},(_,i)=>'星'+i)].join('\n'))});
+	await page.getByRole('link',{name:'Counter sample',exact:true}).click();
+	await page.getByRole('link',{name:'Study',exact:true}).click();
+	const jump=page.locator('button[aria-controls="study-jump"]');
+	const position=page.locator('.page-readout .reader-counter');
+	await expect(jump).toHaveAttribute('data-counter','Page 1 of 2');
+	await expect(position).toHaveAttribute('data-counter','1 of 30');
+	await expect(jump).toHaveText('');
+	await expect(position).toHaveText('');
+	await page.getByRole('button',{name:'Next study page',exact:true}).click();
+	await expect(jump).toHaveAttribute('data-counter','Page 2 of 2');
+	await expect(position).toHaveAttribute('data-counter','26 of 30');
+	await expect(page.locator('.entry-number').first()).toHaveText('#26');
+	expect(await jump.evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"Page 2 of 2"');
 });

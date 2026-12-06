@@ -92,7 +92,7 @@
 <svelte:head><title>Settings · Ttsun</title></svelte:head>
 
 <header class="reader-bar settings-header">
-	<a class="control quiet" href="{base}/" aria-label="Library" title="Back to library" data-sveltekit-reload>
+	<a class="control quiet" href="{base}/" aria-label="Library" title="Back to library">
 		<Icon name="back" size={20} /> Library
 	</a>
 	<span class="settings-wordmark">Ttsun</span>

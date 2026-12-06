@@ -449,3 +449,23 @@ test('Phase 13 unavailable storage estimate is explained without invented quota'
 	await expect(page.getByText(/Storage estimate unavailable/)).toBeVisible();
 	await expect(page.getByRole('progressbar',{name:'Estimated browser storage usage'})).toHaveCount(0);
 });
+
+
+test('library, settings and Jiten navigation preserve the document', async ({page}) => {
+	await page.goto('/');
+	await expect(page.getByLabel('Jiten CSV file')).toBeEnabled();
+	await page.evaluate(()=>{document.documentElement.dataset.navigationProbe='same-document';});
+	await page.getByRole('link',{name:'Settings',exact:true}).click();
+	await expect(page).toHaveURL(/\/settings\//);
+	await expect(page.locator('html')).toHaveAttribute('data-navigation-probe','same-document');
+	await page.getByRole('link',{name:'Library',exact:true}).click();
+	await expect(page.getByLabel('Jiten CSV file')).toBeEnabled();
+	await expect(page.locator('html')).toHaveAttribute('data-navigation-probe','same-document');
+	await page.getByRole('button',{name:'Import',exact:true}).click();
+	await page.getByText('Import from Jiten',{exact:true}).click();
+	await expect(page).toHaveURL(/\/import\/jiten\//);
+	await expect(page.locator('html')).toHaveAttribute('data-navigation-probe','same-document');
+	await page.getByRole('link',{name:'Back to library',exact:true}).first().click();
+	await expect(page.getByLabel('Jiten CSV file')).toBeEnabled();
+	await expect(page.locator('html')).toHaveAttribute('data-navigation-probe','same-document');
+});

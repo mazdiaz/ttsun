@@ -41,13 +41,13 @@ test('vertical orientation keeps native nodes, reads right-to-left, and restores
 	await page.mouse.move(600,300);
 	await page.mouse.wheel(0,300);
 	await expect.poll(()=>region.evaluate(node=>node.scrollLeft)).toBeLessThan(before);
-	const current=await page.locator('.saved-position span').textContent();
+	const current=await page.locator('.saved-position span').getAttribute('data-counter');
 	await page.getByRole('button',{name:'Refresh page',exact:true}).click();
 	await expect(region).toHaveCSS('writing-mode','vertical-rl');
-	await expect(page.locator('.saved-position span')).toHaveText(current!);
+	await expect(page.locator('.saved-position span')).toHaveAttribute('data-counter',current!);
 	await orientation(page,'Horizontal');
 	await expect(region).toHaveCSS('writing-mode','horizontal-tb');
-	await expect(page.locator('.saved-position span')).toHaveText(current!);
+	await expect(page.locator('.saved-position span')).toHaveAttribute('data-counter',current!);
 });
 
 test('vertical search, page arrows and quick bookmark preserve precise entries', async ({page})=>{
