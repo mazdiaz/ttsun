@@ -35,7 +35,7 @@
 		try { pending = await readBackup(file); filename = file.name; }
 		catch (cause) { error = true; message = cause instanceof Error ? cause.message : 'Could not read backup.'; }
 		finally { busy = false; }
-		if (pending) { await tick(); confirmation.showModal(); }
+		if (pending) { await tick(); if (confirmation?.isConnected) confirmation.showModal(); }
 	}
 	async function restore() {
 		if (busy || !pending) return;
@@ -52,7 +52,7 @@
 			console.warn('Ttsun backup restore failed:', cause instanceof Error ? cause.name : 'UnknownError');
 			message = storageError(cause, 'Could not restore backup. No collections were changed.');
 		}
-		finally { busy = false; if (!pending) fileInput?.focus({preventScroll:true}); }
+		finally { busy = false; if (!pending) { await tick(); fileInput?.focus({preventScroll:true}); } }
 	}
 </script>
 

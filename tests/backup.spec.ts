@@ -54,6 +54,13 @@ test('backup exports library and preferences and restores without overwriting ex
 		await other.getByRole('button',{name:'Data & storage',exact:true}).click();
 		const input = other.getByLabel('Restore backup file');
 		await input.setInputFiles({name:'backup.json',mimeType:'application/json',buffer:restoreBytes});
+		const confirm = other.getByRole('dialog',{name:'Restore backup?',exact:true});
+		await expect(confirm).toBeVisible();
+		await expect(confirm.getByRole('checkbox')).not.toBeChecked();
+		await confirm.getByRole('button',{name:'Cancel',exact:true}).click();
+		await expect(confirm).toBeHidden();
+		await input.setInputFiles({name:'backup.json',mimeType:'application/json',buffer:restoreBytes});
+		await expect(confirm).toBeVisible();
 		await other.getByLabel('Restore appearance, mining and library preferences too').check();
 		await other.getByRole('button',{name:'Restore collections',exact:true}).click();
 		await expect(other.locator('.backup [role="status"], .backup [role="alert"]')).toHaveText('Restored 1 collection(s). Skipped 0 existing collection(s).');

@@ -92,3 +92,18 @@ test('vertical search, page arrows and quick bookmark preserve precise entries',
 	await aligned(page,200);
 	expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+
+test('Phase 13 vertical paging places next left of previous and refresh last', async ({page})=>{
+	await fixture(page,401);
+	await orientation(page,'Vertical');
+	await page.getByRole('link',{name:'Next',exact:true}).click();
+	await expect(page).toHaveURL(/page=2/);
+	const next=page.getByRole('link',{name:'Next',exact:true});
+	const previous=page.getByRole('link',{name:'Previous',exact:true});
+	const refresh=page.getByRole('button',{name:'Refresh page',exact:true});
+	await expect(next).toBeVisible();
+	await expect(previous).toBeVisible();
+	expect((await next.boundingBox())!.x).toBeLessThan((await previous.boundingBox())!.x);
+	expect((await previous.boundingBox())!.x).toBeLessThan((await refresh.boundingBox())!.x);
+});
