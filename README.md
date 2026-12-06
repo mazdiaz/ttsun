@@ -39,6 +39,14 @@ The current importer accepts UTF-8 comma-separated files with a `Word` header an
 
 Use Node.js 24 LTS and pnpm 11.25.0.
 
+### Windows one-click launcher
+
+After cloning Ttsun and installing Git, Node.js and pnpm, double-click [Start Ttsun.bat](Start%20Ttsun.bat) in the repository root. You can create a desktop shortcut to it (keep the actual file in the repository). It checks that you are on a clean `main` branch, pulls with `--ff-only`, installs dependencies from the pinned lockfile, and starts the development server at [http://localhost:5173/](http://localhost:5173/) with the default browser opened after startup.
+
+Keep the terminal open while reading; press Ctrl+C to stop. The launcher stops on update/install errors, local changes, or a port conflict. It does not reset/stash files, upload anything, deploy Cloudflare, change ports, or modify the browser library. Use your usual browser/profile and exactly the same localhost address and port to retain access to your IndexedDB data. A different browser, profile, hostname or port has separate storage.
+
+### Manual startup
+
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev --host 127.0.0.1 --port 5173 --strictPort
