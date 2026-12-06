@@ -121,7 +121,8 @@ export async function commitImport(
 	filename: string,
 	fingerprint: string,
 	allowCopy: boolean,
-	jitenDeckId?: number
+	jitenDeckId?: number,
+	cover?: CoverImage
 ): Promise<{ type: 'saved' | 'duplicate'; collection: Collection }> {
 	const importedAt = Date.now();
 	const id = crypto.randomUUID();
@@ -137,10 +138,11 @@ export async function commitImport(
 		rowCount: result.rows.length,
 		counts,
 		lastMode: counts.sentence > 0 ? 'sentence' : 'vocabulary',
-		...(jitenDeckId !== undefined ? {jitenDeckId} : {})
+		...(jitenDeckId !== undefined ? {jitenDeckId} : {}),
+		...(cover ? {hasCover:true as const,coverRevision:importedAt} : {})
 	};
 
-	const transaction = database.transaction(['collections', 'sourceRows', 'sentences', 'vocabulary', 'positions'], 'readwrite');
+	const transaction = database.transaction(['collections', 'sourceRows', 'sentences', 'vocabulary', 'positions', 'covers'], 'readwrite');
 	return finishTransaction(transaction, async () => {
 		const collections = transaction.objectStore('collections');
 		// Recheck within the write transaction so simultaneous imports cannot both save silently.
@@ -151,6 +153,7 @@ export async function commitImport(
 
 		// Let request errors bubble to the transaction without allocating a promise for every row.
 		unwrap(collections).add(collection);
+		if (cover) unwrap(transaction.objectStore('covers')).add({...cover,collectionId:id});
 		const rows = unwrap(transaction.objectStore('sourceRows'));
 		const sentences = unwrap(transaction.objectStore('sentences'));
 		const vocabulary = unwrap(transaction.objectStore('vocabulary'));
