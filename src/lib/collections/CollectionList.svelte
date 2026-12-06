@@ -303,8 +303,13 @@
 	{#if groupSeries && activeSeries?.kind==='series'}
 		<div class="series-heading">
 			<button type="button" onclick={()=>{activeSeriesId=undefined;}}>Back to library</button>
-			<h3 class="section-heading" dir="auto">{activeSeries.title}</h3>
-			<small class="muted">{activeSeries.members.length} imported collections</small>
+			<div class="series-identity">
+				<div class="series-header-cover"><BookCover {database} collection={{...activeSeries.cover,title:activeSeries.title}} localCover={recentCover?.id===activeSeries.cover.id ? recentCover : undefined} /></div>
+				<div class="series-header-info">
+					<h3 class="section-heading" dir="auto">{activeSeries.title}</h3>
+					<small class="muted">{activeSeries.members.length} imported {activeSeries.members.length===1?'collection':'collections'}</small>
+				</div>
+			</div>
 		</div>
 	{/if}
 	<ul class="collections" class:list-view={view === 'list'} aria-label="Collections" data-sveltekit-reload>
@@ -417,8 +422,16 @@
 	.collections li { min-width: 0; }
 	.book-link { display: grid; gap: 0.52rem; color: var(--text); text-decoration: none; }
 	.group-control { display:flex; align-items:center; gap:6px; font-size:13px; white-space:nowrap; }
-	.series-heading { display:grid; justify-items:start; gap:8px; margin-bottom:20px; }
+	.series-heading { display:grid; justify-items:start; gap:16px; margin-bottom:24px; }
+	.series-identity { display:flex; align-items:center; gap:24px; width:100%; min-width:0; padding-bottom:24px; border-bottom:1px solid var(--border); }
+	.series-header-cover { flex:0 0 120px; width:120px; min-width:0; }
+	.series-header-info { display:grid; gap:8px; flex:1; min-width:0; }
 	.series-heading h3 { margin:0; overflow-wrap:anywhere; }
+	@media (max-width:30rem) {
+		.series-identity { flex-direction:column; gap:12px; text-align:center; }
+		.series-header-cover { flex:none; width:96px; }
+		.series-header-info { width:100%; }
+	}
 	.series-link { display:grid; gap:0.52rem; width:100%; min-width:0; padding:0; border:0; background:none; text-align:start; color:var(--text); }
 	.series-link .cover-frame { margin-inline-end:5px; box-shadow:3px 3px 0 var(--border),6px 6px 0 var(--control-border); border-radius:4px; }
 	.series-card small { display:block; margin-top:6px; font-size:0.78rem; }
