@@ -30,7 +30,9 @@ test('jumps to a page in place and updates position', async ({ page }) => {
 	await expect(page.locator('[data-reader-text] > p')).toHaveText(['星400を見た。']);
 	await expect(page.locator('html')).toHaveAttribute('data-test-document', 'original');
 	await showControls(page);
-	await expect(page.getByText('Entry 401 of 401', { exact: true })).toBeVisible();
+	const position = page.getByRole('group', { name: 'Entry 401 of 401', exact: true });
+	await expect(position).toBeVisible();
+	expect(await position.evaluate(node => getComputedStyle(node, '::before').content)).toBe('"Entry 401 of 401"');
 });
 
 test('changing batch size restores the same entry, and display-all requires an apply action', async ({ page }) => {

@@ -41,7 +41,8 @@ test('rapid appearance input preserves a parsed descendant and the final value',
 	await expect(entry).toHaveCSS('font-size', '31px');
 	await page.setViewportSize({ width: 768, height: 650 });
 	await range.press('Escape');
-	await expect(page.getByText('Entry 8 of 48')).toBeVisible();
+	await expect(page.getByRole('group', { name: 'Entry 8 of 48', exact: true })).toBeVisible();
+	expect(await page.getByRole('group', { name: 'Entry 8 of 48', exact: true }).evaluate(node => getComputedStyle(node, '::before').content)).toBe('"Entry 8 of 48"');
 	expect(await entry.locator('span').evaluate((current, original) => current === original, parsed)).toBe(true);
 	await page.reload();
 	await expect(entry).toHaveCSS('font-size', '31px');
@@ -92,7 +93,9 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
 		await last.evaluate((entry) => entry.scrollIntoView({ block: 'start' }));
 		await expect(page.getByRole('button', { name: 'Hide reader controls' })).toBeEnabled();
 		const nav = page.getByRole('contentinfo', { name: 'Reader controls' });
-		await expect(nav.getByText('Entry 400 of 425')).toBeVisible();
+		const position = nav.getByRole('group', { name: 'Entry 400 of 425', exact: true });
+		await expect(position).toBeVisible();
+		expect(await position.evaluate(node => getComputedStyle(node, '::before').content)).toBe('"Entry 400 of 425"');
 		expect((await last.boundingBox())!.y + (await last.boundingBox())!.height).toBeLessThan((await nav.boundingBox())!.y);
 		await expectNoHorizontalOverflow(page, 'expanded reader');
 		const jump = page.getByRole('button', { name: 'Page 2 of 3', exact: true });
@@ -462,7 +465,7 @@ test('library, settings and Jiten navigation preserve the document', async ({pag
 	await expect(page.getByLabel('Jiten CSV file')).toBeEnabled();
 	await expect(page.locator('html')).toHaveAttribute('data-navigation-probe','same-document');
 	await page.getByRole('button',{name:'Import',exact:true}).click();
-	await page.getByText('Import from Jiten',{exact:true}).click();
+	await page.getByRole('menuitem',{name:'Import from Jiten',exact:true}).click();
 	await expect(page).toHaveURL(/\/import\/jiten\//);
 	await expect(page.locator('html')).toHaveAttribute('data-navigation-probe','same-document');
 	await page.getByRole('link',{name:'Back to library',exact:true}).first().click();
