@@ -91,3 +91,11 @@ test('serves the license and upstream notices alongside the site', async ({ requ
 		expect(notices).toContain(holder);
 	}
 });
+
+
+test('private Jiten routes fail closed without Cloudflare Access context', async ({request}) => {
+	const response=await request.get('/api/jiten/123/detail',{headers:{'X-Ttsun-Request':'1','Cf-Access-Authenticated-User-Email':'fake@example.com','Cf-Access-Jwt-Assertion':'fake.token.value'}});
+	expect(response.status()).toBe(403);
+	expect(response.headers()['cache-control']).toBe('no-store');
+	expect(response.headers()['access-control-allow-origin']).toBeUndefined();
+});

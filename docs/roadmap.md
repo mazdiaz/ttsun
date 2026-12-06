@@ -105,3 +105,7 @@ Phase 13.8b implements the Library and series refinement with the hybrid toolbar
 Phase 13.8c implements the dedicated Jiten import page and shares the Library CSV save pipeline. The candidate passed 103 application tests, four Wrangler-local tests and a Wrangler deployment dry run. [Jiten captures and verification](phase-13-review/jiten.md)
 
 Phase 13.8d covers compact Study. Subsequent stages cover Reader, Settings and integration. Rendered acceptance and live Migaku verification are pending. Hosted deployment requires separate approval.
+
+## Phase 14 — Private multi-device access
+
+14.1 Cloudflare Access: configured and owner login confirmed. 14.2 authenticated Jiten integration: candidate implementation and CI pending; protected preview verification required. 14.3 multi-device acceptance (including existing local storage, manual backup transfer, live Migaku). 14.4 optional synchronization only after separate architecture/owner approval.
