@@ -19,7 +19,6 @@
 	let message = $state('');
 	let failure = $state(false);
 	const categories = ['Appearance', 'Mining', 'Library', 'Data & storage', 'About'] as const;
-	const categoryIcons = { Appearance: 'settings', Mining: 'controls', Library: 'grid', 'Data & storage': 'list', About: 'controls' } as const;
 	let category = $state<(typeof categories)[number]>('Appearance');
 	let resetDialog: HTMLDialogElement;
 	let resetButton = $state<HTMLButtonElement>();
@@ -103,14 +102,21 @@
 	<h1 class="heading">Settings</h1>
 	{#if ready}
 		<div class="settings-layout">
+			<div class="category-column">
 			<nav aria-label="Settings categories">
 				{#each categories as item (item)}
 					<button class="quiet" type="button" aria-pressed={category === item} onclick={() => {
 						appearanceUpdates.flush();
 						category = item;
-					}}><Icon name={categoryIcons[item]} size={20} /> {item}</button>
+					}}>{item}</button>
 				{/each}
 			</nav>
+				<label class="category-picker"><span class="visually-hidden">Settings category</span><select value={category} onchange={(event) => {
+					appearanceUpdates.flush();
+					const next = categories.find(item => item === event.currentTarget.value);
+					if (next) category = next;
+				}}>{#each categories as item}<option value={item}>{item}</option>{/each}</select></label>
+			</div>
 			<div class="settings-content">
 				{#if category === 'Appearance'}
 					<section aria-labelledby="appearance-title">
@@ -143,6 +149,7 @@
 				{:else if category === 'Library'}
 						<section aria-labelledby="library-title">
 							<h2 class="section-heading" id="library-title">Library</h2>
+							<p class="muted">Choose how your collections are displayed.</p>
 							<label>
 								<span>Library view</span>
 								<select value={library.view} onchange={(event) => changeLibrary({ view: event.currentTarget.value === 'list' ? 'list' : 'grid' })}>
@@ -164,6 +171,7 @@
 				{:else if category === 'Data & storage'}
 					<section aria-labelledby="storage-title">
 						<h2 class="section-heading" id="storage-title">Data &amp; storage</h2>
+						<p class="muted">Your collections are stored in this browser profile, on this site only.</p>
 						<StorageStatus expanded />
 						<BackupPanel onRestored={() => {
 							reader = readReaderPreferences();
@@ -171,6 +179,7 @@
 							library = readLibraryPreferences();
 							paintReaderAppearance(reader.appearance);
 						}} />
+						<p class="storage-reminder muted">Clearing site data may remove your library. Persistent storage is not a backup.</p>
 					</section>
 				{:else}
 					<section aria-labelledby="about-title">
@@ -214,6 +223,10 @@
 	.settings-layout { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: 32px; align-items: start; }
 	nav { display: grid; gap: 8px; }
 	nav button { justify-content: start; text-align: start; min-height: var(--touch-target); gap: 12px; }
+	.category-picker { display:none; }
+	.category-picker select { width:100%; min-height:var(--touch-target); }
+	.storage-reminder { margin-top:16px !important; font-size:12px !important; }
+	.reset button, section > label select { min-height:var(--touch-target); }
 	nav button[aria-pressed='true'] { border-color: transparent; background: var(--selected); color: var(--link); }
 	.settings-content { min-width: 0; border-inline-start: 1px solid var(--border); padding-inline-start: 32px; }
 	section { box-sizing: border-box; min-width: 0; }
@@ -222,7 +235,7 @@
 	section > label, .reset, dialog form { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem; }
 	section > label + label { margin-top: 0.6rem; }
 	section ul { display: grid; gap: 0.6rem; padding-inline-start: 1.2rem; }
-	.typography-heading { margin: 28px 0 20px; padding-top: 24px; border-top: 1px solid var(--border); font-size: 18px; font-weight: 600; }
+	.typography-heading { margin: 28px 0 20px; padding-top: 24px; border-top: 1px solid var(--border); font:500 1.4rem/1.25 var(--serif); }
 	.typography-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 	.typography-controls { min-width: 0; }
 	.preview { padding: 24px; border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--surface); min-width: 0; }
@@ -243,7 +256,10 @@
 		main { padding-block-start: 24px; }
 		.settings-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 		.settings-content { border: 0; padding: 0; }
-		nav { display: flex; flex-wrap: wrap; gap: 4px; }
-		nav button { gap: 6px; font-size: 13px; }
+		nav { display:none; }
+		.category-picker { display:block; }
+		h1 { margin-bottom:20px; }
+		section > label { display:grid; }
+		section > label select { width:100%; }
 	}
 </style>

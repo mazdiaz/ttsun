@@ -216,3 +216,10 @@ ChatGPT applied an initial Figma-based correction on the existing branch, commit
 - Candidate based on main `12dc9ae`, after completed 13.8a–c. Reviewed approved Figma compact desktop, settings, filtered and narrow frames. Reuses current Icon and dynamic PitchGraph, native ruby and CSS highlights.
 - Refines flexible card hierarchy, occurrence/frequency distinction, field visibility panel, active filter summary, individual clear actions, combined reset to saved unfiltered position, and empty state. Retains existing data, preferences, filters, bookmark semantics and pagination. Adds focused regression coverage for filter reset and responsive fit.
 - Local build/browser verification is unavailable in this chat environment (GitHub DNS/network and pinned dependencies unavailable). CI and rendered comparison pending; no claim of passing tests or live Migaku compatibility. No deployment. Stage 13.8e–g remain pending.
+
+## Phase 13.8e–g · Reader, settings and integration candidate
+
+- Study PR #34 (`4a2307e`) passed GitHub Actions run 47624980121 and was merged; current baseline is `b98d8b4`.
+- Reader: shared generated mode-label, pager and position styling across native reader and Study; vertical next/previous ordering and refresh placement; quick settings typography and mining feedback. Preserve current actual startup chrome (existing tests require expanded), original scroll/anchor mechanics and mineable DOM. Mobile quick settings retain the existing full-height overlay to preserve access and extension clearance.
+- Global settings: responsive category selector, storage usage and unavailable states, themed backup controls, native modal restore confirmation with opt-in preferences and existing merge semantics. Added narrow settings and storage API coverage. No new storage schema, dependencies or remote services.
+- Integration candidate: existing full CI and new tests required; owner visual review, real Migaku/Jiten, same-origin upgrade, zoom, accessibility and performance verification remain pending. Local clone/install unavailable in chat (DNS and pnpm unavailable); no claim of rendered fidelity. No hosted deployment.

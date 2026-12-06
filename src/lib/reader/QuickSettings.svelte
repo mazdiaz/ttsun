@@ -71,7 +71,7 @@
 	</div>
 	</div>
 	<div class="panel-footer">
-		{#if !appearanceError}<small>Appearance changes save automatically</small>{:else}<small>Preferences not saved</small>{/if}
+		{#if !appearanceError}<small>{selected === 'Mining' ? 'Apply to save batch changes' : 'Appearance changes save automatically'}</small>{:else}<small>Preferences not saved</small>{/if}
 		<button class="icon-button" type="button" aria-label="Close quick settings" title="Close quick settings" onclick={onClose}><Icon name="close" /></button>
 	</div>
 </aside>
@@ -81,6 +81,9 @@
 	aside :global(button) { transition: none; }
 	.panel-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px; }
 	.panel-heading { display: flex; align-items: center; margin-bottom: 16px; }
+	.panel-heading h2 { font:500 1.5rem/1.2 var(--serif); }
+	.tabs button { min-height:var(--touch-target); }
+	aside :global(select) { min-height:var(--touch-target); }
 	.tabs { display: flex; gap: 2px; margin: 0 0 24px; padding: 3px; border-radius: 8px; background: var(--track); }
 	.tabs button { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--link); font-size: 13px; }
 	.tabs button[aria-selected='true'] { background: var(--link); color: var(--on-accent); }

@@ -37,4 +37,7 @@
 	select { min-width: min(100%, 7rem); }
 	button { justify-self: start; }
 	p { margin: 0; font-size: 0.85em; }
+	form :is(select,button) { min-height:var(--touch-target); }
+	form .notice { background:var(--selected); }
+	@media (max-width:42rem) { label { display:grid; } select, button { width:100%; } }
 </style>
