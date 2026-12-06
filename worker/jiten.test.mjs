@@ -131,3 +131,26 @@ test('Static Assets path verifies real RSA-signed Access assertions without ctx.
 	assert.equal(fetched,2);
 	assert.deepEqual(s.quotas,[false,false]);
 });
+
+
+test('download errors retain safe diagnostic codes without leaking upstream content',async()=>{
+	const s=setup();
+	const req=()=>request('/123/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(csv)});
+	for(const [upstream,code,status] of [[new Response('private upstream error',{status:400}),'upstream-http','400'],[new Response('private upstream error',{status:500}),'upstream-http','500'],[new Response(null,{status:307,headers:{Location:'https://untrusted.example/file'}}),'upstream-redirect','307'],[new Response('<html>private content</html>',{headers:{'Content-Type':'text/html'}}),'unexpected-format','200'],[new Response(null,{headers:{'Content-Type':'text/csv'}}),'empty-response','200'],[new Response('Word',{headers:{'Content-Type':'text/csv','Content-Length':'10485761'}}),'response-too-large','200']]) {
+		let calls=0;
+		const result=await handleJiten(req(),s.env,ctx,async()=>{calls++;return upstream;});
+		assert.equal(result.status,502);
+		assert.equal(result.headers.get('X-Ttsun-Jiten-Code'),code);
+		assert.equal(result.headers.get('X-Ttsun-Upstream-Status'),status);
+		assert.equal(result.headers.get('Cache-Control'),'no-store');
+		assert.equal(result.headers.get('Location'),null);
+		assert.doesNotMatch(await result.text(),/private upstream|private content/);
+		assert.equal(calls,1);
+	}
+	for(const [error,code] of [[new DOMException('internal details','TimeoutError'),'upstream-timeout'],[new DOMException('internal details','AbortError'),'upstream-aborted'],[new TypeError('internal details'),'upstream-connection']]) {
+		const result=await handleJiten(req(),s.env,ctx,async()=>{throw error;});
+		assert.equal(result.status,502);
+		assert.equal(result.headers.get('X-Ttsun-Jiten-Code'),code);
+		assert.doesNotMatch(await result.text(),/internal details/);
+	}
+});

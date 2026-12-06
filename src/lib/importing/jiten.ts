@@ -62,6 +62,23 @@ async function request(path:string, signal:AbortSignal, body?:object) {
 	}
 	if (hosted && response.status===503) throw new Error('The private Jiten service is temporarily unavailable. Try again later or download the CSV manually.');
 	if (response.status===401 || response.status===403) throw new Error('Jiten did not allow this request. Download the CSV on Jiten instead.');
+	if (hosted && response.status===502) {
+		const code=response.headers.get('X-Ttsun-Jiten-Code');
+		const status=response.headers.get('X-Ttsun-Upstream-Status');
+		const upstream=status && /^\d{3}$/.test(status)?' (Jiten HTTP '+status+')':'';
+		const operation=path.endsWith('/download')?'download':path.includes('/detail')?'title details':'search';
+		const messages:Record<string,string> = {
+			'upstream-timeout':'Jiten did not respond in time.',
+			'upstream-aborted':'The upstream request was interrupted.',
+			'upstream-connection':'The private Worker could not connect to Jiten.',
+			'upstream-redirect':'Jiten returned a redirect that Ttsun cannot follow.',
+			'upstream-http':'Jiten rejected the request or encountered an upstream error.',
+			'unexpected-format':'Jiten returned an unexpected response format.',
+			'empty-response':'Jiten returned no response body.',
+			'response-too-large':'The Jiten response exceeds Ttsun’s size limit. Select a smaller export.'
+		};
+		if(code && Object.hasOwn(messages,code)) throw new Error('Jiten '+operation+': '+messages[code]+upstream+' ['+code+']');
+	}
 	if (!response.ok) throw new Error('Jiten returned an error ('+response.status+'). Check the title or import options.');
 	return response;
 }
