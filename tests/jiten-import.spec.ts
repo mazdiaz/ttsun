@@ -19,6 +19,7 @@ test('Jiten URL import uses the existing CSV pipeline and preserves source attri
 	});
 	await page.goto('/');
 	await page.getByRole('button',{name:'Import from Jiten',exact:true}).click();
+	await page.getByRole('button',{name:'Paste URL',exact:true}).click();
 	const field=page.getByLabel('Jiten media URL or deck ID');
 	await field.fill('https://evil.example/decks/media/123/detail');
 	await page.getByRole('button',{name:'Find title',exact:true}).click();
@@ -47,6 +48,7 @@ test('Jiten errors offer manual fallback and never create partial collections',a
 	await page.route('https://api.jiten.moe/api/media-deck/**',route=>route.fulfill({status:429,headers:cors,body:'rate limit'}));
 	await page.goto('/');
 	await page.getByRole('button',{name:'Import from Jiten',exact:true}).click();
+	await page.getByRole('button',{name:'Paste URL',exact:true}).click();
 	await page.getByLabel('Jiten media URL or deck ID').fill('123');
 	await page.getByRole('button',{name:'Find title',exact:true}).click();
 	await expect(page.getByRole('alert')).toContainText('Jiten has limited');
@@ -54,4 +56,53 @@ test('Jiten errors offer manual fallback and never create partial collections',a
 	await page.getByRole('button',{name:'Close Jiten import',exact:true}).click();
 	await expect(page.getByText('0 collections',{exact:true})).toBeVisible();
 	await expect(page.getByRole('button',{name:'Import CSV',exact:true})).toBeEnabled();
+});
+
+
+test('catalogue search uses explicit queries, type filtering, pagination and single-deck import',async({page})=>{
+	const searches:URL[]=[];
+	const downloads:string[]=[];
+	await page.route('https://api.jiten.moe/api/media-deck/**',async route=>{
+		const req=route.request(),url=new URL(req.url());
+		if(req.method()==='OPTIONS') return route.fulfill({status:204,headers:cors});
+		if(url.pathname.endsWith('/get-media-decks')) {
+			searches.push(url);
+			const offset=Number(url.searchParams.get('offset'));
+			const data=offset===20?[{deckId:456,originalTitle:'検索結果 第二巻',englishTitle:'Search result vol. 2',mediaType:4,uniqueWordCount:200}]:
+				Array.from({length:20},(_,i)=>({deckId:100+i,originalTitle:'検索結果 '+(i+1),mediaType:4,uniqueWordCount:150}));
+			return route.fulfill({json:{data,totalItems:21,pageSize:20,currentOffset:offset},headers:cors});
+		}
+		if(url.pathname.endsWith('/456/download')) {
+			downloads.push(url.pathname);
+			return route.fulfill({status:200,headers:{...cors,'content-type':'text/csv'},body:csv});
+		}
+		return route.fulfill({status:404,headers:cors});
+	});
+	await page.setViewportSize({width:390,height:844});
+	await page.goto('/');
+	await page.getByRole('button',{name:'Import from Jiten',exact:true}).click();
+	const query=page.getByLabel('Search Jiten titles');
+	await query.fill('検索');
+	await page.getByLabel('Media type',{exact:true}).selectOption('4');
+	expect(searches).toHaveLength(0);
+	await page.getByRole('button',{name:'Search Jiten',exact:true}).click();
+	await expect(page.getByText('21 matching titles',{exact:true})).toBeVisible();
+	expect(searches[0].searchParams.get('titleFilter')).toBe('検索');
+	expect(searches[0].searchParams.get('sortBy')).toBe('filter');
+	expect(searches[0].searchParams.get('mediaType')).toBe('4');
+	await expect(page.getByRole('list',{name:'Jiten search results'}).getByRole('listitem')).toHaveCount(20);
+	await page.getByRole('button',{name:'Next results',exact:true}).click();
+	await expect(page.getByRole('button',{name:/検索結果 第二巻/})).toBeVisible();
+	expect(searches[1].searchParams.get('offset')).toBe('20');
+	await page.getByRole('button',{name:/検索結果 第二巻/}).click();
+	await expect(page.getByRole('button',{name:'Import to library',exact:true})).toBeVisible();
+	expect(downloads).toHaveLength(0);
+	await page.getByRole('button',{name:'Back to results',exact:true}).click();
+	await expect(page.getByRole('button',{name:/検索結果 第二巻/})).toBeVisible();
+	await page.getByRole('button',{name:/検索結果 第二巻/}).click();
+	await page.getByRole('button',{name:'Import to library',exact:true}).click();
+	await expect(page.getByRole('link',{name:'検索結果 第二巻',exact:true})).toBeVisible();
+	expect(downloads).toEqual(['/api/media-deck/456/download']);
+	expect(searches).toHaveLength(2);
+	expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

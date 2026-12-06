@@ -2,7 +2,18 @@
 // automatic retries, background fetching, or original media files.
 const API = 'https://api.jiten.moe/api/media-deck';
 const MAX_BYTES = 10 * 1024 * 1024;
-export type JitenDeck = { id:number; title:string; uniqueWords?:number };
+export const JITEN_MEDIA_TYPES = [
+	{value:0,label:'All media'}, {value:1,label:'Anime'}, {value:2,label:'Drama'},
+	{value:3,label:'Movie'}, {value:4,label:'Novel'}, {value:5,label:'Non-fiction'},
+	{value:6,label:'Video game'}, {value:7,label:'Visual novel'}, {value:8,label:'Web novel'},
+	{value:9,label:'Manga'}, {value:10,label:'Audio'}, {value:11,label:'YouTube'}
+] as const;
+export type JitenDeck = { id:number; title:string; uniqueWords?:number; alternativeTitle?:string; mediaType?:number; childCount?:number };
+export type JitenSearchPage = { decks:JitenDeck[]; total:number; offset:number; nextOffset?:number };
+const PAGE_SIZE = 20;
+export function mediaTypeLabel(value:number|undefined) {
+	return JITEN_MEDIA_TYPES.find(type=>type.value===value && type.value!==0)?.label;
+}
 export type JitenOptions = { order:1|2|3; excludeKana:boolean; minimum:0|2|5|10 };
 export function jitenUrl(id:number) {
 	return 'https://jiten.moe/decks/media/'+id+'/detail';
@@ -65,17 +76,44 @@ async function boundedBlob(response:Response,signal:AbortSignal,limit:number) {
 	if (!total) throw new Error('Jiten returned an empty response.');
 	return new Blob(chunks);
 }
+function safeInteger(value:unknown): value is number {
+	return typeof value==='number' && Number.isSafeInteger(value) && value>=0;
+}
+function parseDeck(value:unknown):JitenDeck|undefined {
+	if (!value || typeof value!=='object') return;
+	const deck=value as Record<string,unknown>;
+	if (!safeInteger(deck.deckId) || deck.deckId===0 || deck.deckId>2147483647) return;
+	const names=[deck.originalTitle,deck.englishTitle,deck.romajiTitle].filter((v):v is string=>typeof v==='string'&&!!v.trim()).map(v=>v.trim().slice(0,300));
+	if (!names.length) return;
+	return {id:deck.deckId,title:names[0],alternativeTitle:names.find(name=>name!==names[0]),uniqueWords:safeInteger(deck.uniqueWordCount)?deck.uniqueWordCount:undefined,mediaType:safeInteger(deck.mediaType)?deck.mediaType:undefined,childCount:safeInteger(deck.childrenDeckCount)?deck.childrenDeckCount:undefined};
+}
+async function readJson(response:Response,signal:AbortSignal):Promise<unknown> {
+	const blob=await boundedBlob(response,signal,2*1024*1024);
+	try { return JSON.parse(await blob.text()); }
+	catch { throw new Error('Jiten returned unrecognized title data.'); }
+}
 export async function loadJitenDeck(id:number,signal:AbortSignal):Promise<JitenDeck> {
 	const response=await request('/'+id+'/detail',signal);
-	const blob=await boundedBlob(response,signal,2*1024*1024);
-	let data:unknown;
-	try { data=JSON.parse(await blob.text()); } catch { throw new Error('Jiten returned unrecognized title details.'); }
-	const main=(data as {data?:{mainDeck?:Record<string,unknown>}})?.data?.mainDeck;
-	if (!main || main.deckId!==id) throw new Error('Jiten could not find this title.');
-	const title=[main.originalTitle,main.englishTitle,main.romajiTitle].find(v=>typeof v==='string'&&v.trim()) as string|undefined;
-	if (!title) throw new Error('Jiten returned a title without a name.');
-	const uniqueWords=typeof main.uniqueWordCount==='number'&&Number.isSafeInteger(main.uniqueWordCount)&&main.uniqueWordCount>=0?main.uniqueWordCount:undefined;
-	return {id,title:title.trim().slice(0,300),uniqueWords};
+	const data=await readJson(response,signal) as {data?:{mainDeck?:unknown}}|null;
+	const main=parseDeck(data?.data?.mainDeck);
+	if (!main || main.id!==id) throw new Error('Jiten could not find this title.');
+	return main;
+}
+export async function searchJiten(query:string,mediaType:number,offset:number,signal:AbortSignal):Promise<JitenSearchPage> {
+	const title=query.trim();
+	if (!title || title.length>200) throw new Error('Enter a title of 1–200 characters.');
+	if (!safeInteger(offset) || !JITEN_MEDIA_TYPES.some(type=>type.value===mediaType)) throw new Error('Invalid search options.');
+	const params=new URLSearchParams({titleFilter:title,sortBy:'filter',offset:String(offset),limit:String(PAGE_SIZE)});
+	if (mediaType!==0) params.set('mediaType',String(mediaType));
+	const response=await request('/get-media-decks?'+params,signal);
+	const result=await readJson(response,signal) as {data?:unknown;totalItems?:unknown;currentOffset?:unknown;pageSize?:unknown}|null;
+	if (!result || !Array.isArray(result.data) || !safeInteger(result.totalItems) ||
+		result.currentOffset!==offset || !safeInteger(result.pageSize) || result.pageSize<1 || result.pageSize>50 || result.data.length>result.pageSize) {
+		throw new Error('Jiten returned unrecognized search results.');
+	}
+	const decks=result.data.map(parseDeck).filter((deck):deck is JitenDeck=>!!deck);
+	const next=offset+result.pageSize;
+	return {decks,total:result.totalItems,offset,nextOffset:result.data.length && next<result.totalItems?next:undefined};
 }
 export async function downloadJitenCsv(deck:JitenDeck,options:JitenOptions,signal:AbortSignal):Promise<File> {
 	// DeckFormat.Csv=2, DeckDownloadType.Full=1 / OccurrenceCount=6.
