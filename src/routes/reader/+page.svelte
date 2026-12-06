@@ -781,7 +781,7 @@
 	</header>
 
 	<footer id="reader-controls" aria-label="Reader controls" hidden={!controlsOpen} data-reader-controls>
-		<nav class="ttsun-mode-switch" class:with-study={collectionId !== null} aria-label="Reader mode" data-sveltekit-reload>
+		<nav class="ttsun-mode-switch reader-mode-tabs" class:with-study={collectionId !== null} aria-label="Reader mode" data-sveltekit-reload>
 			{#if mode === 'sentence'}
 				<a class="ttsun-mode-tab" aria-current="page" aria-label="Sentences" data-label="Sentences" href={readerUrl('sentence', page)} onclick={(event) => event.preventDefault()}></a>
 			{:else if counts.sentence > 0}
@@ -798,11 +798,11 @@
 				<a class="ttsun-mode-tab" aria-label="Study" data-label="Study" href="{base}/study/?{new URLSearchParams({id:collectionId})}" onclick={navigate}></a>
 			{/if}
 		</nav>
-		<p class="saved-position muted" aria-label="Reading position">
+		<p class="saved-position reader-position muted" aria-label="Reading position">
 			<span>Entry {anchor + 1} of {counts[mode]}</span>
 			<progress aria-label="Reading position" value={anchor + 1} max={counts[mode] || 1}></progress>
 		</p>
-		<nav class="batch-navigation" class:vertical-navigation={appearance.orientation === 'vertical'} aria-label="Batch navigation" data-sveltekit-reload>
+		<nav class="batch-navigation reader-pager" class:vertical-navigation={appearance.orientation === 'vertical'} aria-label="Batch navigation" data-sveltekit-reload>
 			{#if page > 1}
 				<a class="control icon-button" aria-disabled={navigating} aria-label="Previous" title={appearance.orientation === 'vertical' ? 'Previous (→)' : 'Previous (←)'} href={readerUrl(mode, page - 1)} onclick={navigate}>
 					<Icon name={appearance.orientation === 'vertical' ? 'next' : 'previous'} size={17} />
@@ -923,15 +923,13 @@
 	/* Generated chrome labels are not text nodes for an external parser to split or move. */
 	.ttsun-mode-switch { grid-column: 1; grid-row: 1; display: flex; flex-direction: row; flex-wrap: nowrap; justify-self: start; align-items: stretch; gap: 3px; box-sizing: border-box; width: min(226px, 100%); padding: 3px; border-radius: 8px; background: var(--track); }
 	.ttsun-mode-switch.with-study { width: min(312px, 100%); }
-	.ttsun-mode-switch > .ttsun-mode-tab { box-sizing: border-box; display: flex; flex: 1 1 0; align-items: center; justify-content: center; min-width: 0; min-height: 34px; padding: 5px 4px; border: 0; border-radius: 6px; font: 500 13px/1.2 system-ui, sans-serif; text-align: center; white-space: nowrap; text-decoration: none; color: var(--link); background: transparent; }
-	.ttsun-mode-tab::before { content: attr(data-label); display: block; pointer-events: none; }
-	.ttsun-mode-switch > a.ttsun-mode-tab:not([aria-current]):hover { background: var(--hover); }
-	.ttsun-mode-switch > .ttsun-mode-tab[aria-current="page"] { background: var(--link); color: var(--on-accent); cursor: default; }
-	.ttsun-mode-switch > .ttsun-mode-tab[aria-disabled="true"] { white-space: normal; font-size: 11px; color: var(--muted); }
 
 	.batch-navigation { grid-column: 2; grid-row: 1; justify-content: center; }
-	.batch-navigation.vertical-navigation { flex-direction: row-reverse; }
-	.batch-navigation :is(button, a) { min-height: 40px; white-space: nowrap; }
+	.batch-navigation.vertical-navigation { flex-direction: row; }
+	.batch-navigation.vertical-navigation a[aria-label='Next'] { order: -2; }
+	.batch-navigation.vertical-navigation a[aria-label='Previous'] { order: 1; }
+	.batch-navigation.vertical-navigation .reader-refresh { order: 2; }
+	.batch-navigation :is(button, a) { min-height: var(--touch-target); white-space: nowrap; }
 	.batch-navigation a[aria-disabled='true'] { opacity: .6; cursor: default; }
 	.reader-refresh { color: var(--link); flex-shrink: 0; }
 	@media (pointer: coarse) { .batch-navigation .reader-refresh { min-width: 44px; min-height: 44px; } }
@@ -994,7 +992,6 @@
 		.saved-position { order: 1; width: 100%; }
 		.reader-chrome { --reader-bottom-space: calc(225px + env(safe-area-inset-bottom)); }
 	}
-	@media (pointer: coarse) { .ttsun-mode-switch > .ttsun-mode-tab { min-height: 44px; } }
 	@media (max-width: 25rem) {
 		.expanded .reader-actions { padding-inline: 10px; }
 		.reader-actions .reader-home { min-width: var(--touch-target); }

@@ -385,20 +385,20 @@
 		</header>
 		{#if collection}
 			<footer id="study-controls" aria-label="Reader controls" hidden={!controlsOpen} data-reader-controls>
-				<nav class="modes" aria-label="Reader mode">
+				<nav class="modes reader-mode-tabs" aria-label="Reader mode">
 					{#if collection.counts.sentence}
 						<a aria-label="Sentences" data-label="Sentences" href="{base}/reader/?{new URLSearchParams({id:collection.id,mode:'sentence'})}" data-sveltekit-reload onclick={leave}></a>
 					{:else}<span role="link" aria-disabled="true" aria-label="Sentences unavailable" data-label="Sentences unavailable"></span>{/if}
 					<a aria-label="Vocabulary" data-label="Vocabulary" href="{base}/reader/?{new URLSearchParams({id:collection.id,mode:'vocabulary'})}" data-sveltekit-reload onclick={leave}></a>
 					<a aria-label="Study" data-label="Study" href="{base}/study/?{new URLSearchParams({id:collection.id})}" aria-current="page" onclick={event=>event.preventDefault()}></a>
 				</nav>
-				<nav class="pager" aria-label="Study navigation">
+				<nav class="pager reader-pager" aria-label="Study navigation">
 					<button type="button" class="icon-button" aria-label="Previous study page" title="Previous page" disabled={busy || savingBookmark || page===1} onclick={()=>go(page-1)}><Icon name="previous" size={17}/></button>
 					<button type="button" bind:this={jumpButton} aria-expanded={jumpOpen} aria-controls="study-jump" disabled={busy || pageCount===1} onclick={toggleJump}>Page {page} of {pageCount}<Icon name="chevron" size={14}/></button>
 					<button type="button" class="icon-button" aria-label="Next study page" title="Next page" disabled={busy || savingBookmark || page>=pageCount} onclick={()=>go(page+1)}><Icon name="next" size={17}/></button>
 					<button type="button" class="icon-button" aria-label="Refresh page" title="Refresh page for fresh Migaku analysis" disabled={busy || savingBookmark} onclick={refresh}><Icon name="refresh" size={17}/></button>
 				</nav>
-				<div class="page-readout muted">
+				<div class="page-readout reader-position muted">
 					<span>{filtered ? (list.length ? (list.indexOf(visibleIndex)+1)+' of '+list.length : '0 matching entries') : (visibleIndex+1)+' of '+collection.counts.vocabulary}</span>
 					{#if !filtered}<progress value={visibleIndex+1} max={collection.counts.vocabulary} aria-label="Study position"></progress>{/if}
 				</div>
@@ -557,13 +557,9 @@
 	.study-actions h1 { position:absolute; left:50%; transform:translateX(-50%); width:min(56%,calc(100% - 520px)); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center; font:500 1.125rem/1.25 var(--serif); margin:0; }
 	footer { position:relative; pointer-events:auto; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; box-sizing:border-box; min-height:64px; padding:10px 16px max(10px,env(safe-area-inset-bottom)); border-top:1px solid var(--border); background:var(--surface); }
 	.modes { display:flex; gap:3px; background:var(--track); padding:3px; border-radius:8px; width:min(312px,100%); box-sizing:border-box; }
-	.modes > :is(a,span) { box-sizing:border-box; display:flex; flex:1 1 0; align-items:center; justify-content:center; min-width:0; min-height:34px; padding:5px 4px; border-radius:6px; text-decoration:none; white-space:nowrap; color:var(--link); font:500 13px/1.2 system-ui,sans-serif; }
-	.modes > :is(a,span)::before { content:attr(data-label); pointer-events:none; }
-	.modes a[aria-current] { background:var(--link); color:var(--on-accent); }
-	.modes span { opacity:.55; white-space:normal; font-size:11px; }
-	.pager { display:flex; align-items:center; justify-content:center; gap:6px; }
-	.pager button { min-height:40px; white-space:nowrap; }
-	.pager button.icon-button { min-width:36px; }
+	.pager { display:flex; align-items:center; justify-content:center; gap:4px; }
+	.pager button { min-height:var(--touch-target); white-space:nowrap; }
+	.pager button.icon-button { min-width:var(--touch-target); }
 	.page-readout { display:grid; justify-self:end; gap:8px; margin:0; width:min(198px,100%); font-size:12px; font-variant-numeric:tabular-nums; }
 	.page-readout progress { width:100%; height:4px; }
 	.page-jump { position:absolute; bottom:calc(100% + 64px); left:50%; transform:translateX(-50%); width:min(300px,calc(100vw - 32px)); box-sizing:border-box; display:grid; gap:8px; }
@@ -656,5 +652,5 @@
 		.modes { width:min(312px,100%); }
 		.study-panel { width:min(100%,360px); }
 	}
-	@media (pointer:coarse) { .modes > :is(a,span), .meaning-toggle, .pager button { min-height:44px; } }
+	@media (pointer:coarse) { .meaning-toggle, .pager button { min-height:44px; } }
 </style>

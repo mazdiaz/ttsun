@@ -422,3 +422,30 @@ test('arrow paging is disabled while quick settings is visible even with focus o
 	await expect(page).toHaveURL(/page=1$/);
 	await expect(page.locator('#sentence-0')).toBeVisible();
 });
+
+
+test('Phase 13 mobile settings category selector and storage estimate are usable', async ({page}) => {
+	await page.setViewportSize({width:320,height:844});
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:async()=>({usage:48*1024*1024,quota:1024*1024*1024})});
+		Object.defineProperty(navigator.storage,'persisted',{configurable:true,value:async()=>false});
+	});
+	await page.goto('/settings/');
+	const category=page.getByRole('combobox',{name:'Settings category',exact:true});
+	await expect(category).toBeVisible();
+	await category.selectOption('Data & storage');
+	await expect(page.getByText('48 MiB used',{exact:true})).toBeVisible();
+	await expect(page.getByRole('progressbar',{name:'Estimated browser storage usage'})).toHaveAttribute('max',String(1024*1024*1024));
+	await expectNoHorizontalOverflow(page,'mobile data and storage');
+	await category.selectOption('Mining');
+	await expect(page.getByRole('combobox',{name:'Sentence batch size',exact:true})).toBeVisible();
+	await category.selectOption('About');
+	await expect(page.getByRole('link',{name:'MIT License'})).toBeVisible();
+});
+test('Phase 13 unavailable storage estimate is explained without invented quota', async ({page}) => {
+	await page.addInitScript(()=>{Object.defineProperty(navigator.storage,'estimate',{configurable:true,value:async()=>{throw new Error('Unavailable');}});});
+	await page.goto('/settings/');
+	await page.getByRole('button',{name:'Data & storage',exact:true}).click();
+	await expect(page.getByText(/Storage estimate unavailable/)).toBeVisible();
+	await expect(page.getByRole('progressbar',{name:'Estimated browser storage usage'})).toHaveCount(0);
+});
