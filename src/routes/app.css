@@ -234,6 +234,14 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 ::highlight(ttsun-search-match) {
 	background-color: var(--search-match-background);
 }
+.study-shell[data-study-highlight='background'] .example::highlight(ttsun-study-target) {
+	background-color: var(--search-match-background);
+}
+.study-shell[data-study-highlight='underline'] .example::highlight(ttsun-study-target) {
+	text-decoration-line: underline;
+	text-decoration-color: var(--search-match-underline);
+	text-decoration-thickness: 2px;
+}
 
 /* Vertical reader numbers occupy the top gutter, not a Japanese text node.
  * Keep labels horizontal and reserve room for five digits and a marker. */
