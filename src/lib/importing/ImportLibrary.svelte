@@ -80,6 +80,11 @@
 		return refreshLibrary();
 	}
 
+	function collectionsDeleted(ids:string[]) {
+		const removed=new Set(ids);
+		collections=collections.filter(collection=>!removed.has(collection.id));
+		void collectionsChanged();
+	}
 	function collectionManaged(id: string, saved?: Collection) {
 		collections = saved
 			? collections.map((collection) => collection.id === id
@@ -389,7 +394,7 @@
 	{#if bulkErrors.length}<div class="notice" role="alert"><strong>Files that could not be imported</strong><ul>{#each bulkErrors as message}<li>{message}</li>{/each}</ul></div>{/if}
 	{#if storageNotice}<p role="status">{storageNotice}</p>{/if}
 
-	{#if database && available}<CollectionList {database} {collections} {lastImportedId} onChange={collectionManaged} />{/if}
+	{#if database && available}<CollectionList {database} {collections} {lastImportedId} onChange={collectionManaged} onBatchDelete={collectionsDeleted} />{/if}
 	{#if available && !collections.length}
 		<div class="empty-library">
 			<Brand markOnly size={40} />
