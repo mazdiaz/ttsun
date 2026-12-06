@@ -51,7 +51,7 @@
 		if (controller!==request) return;
 		controller=undefined; clearTimeout(timeout); timeout=undefined; busy=false; status='';
 	}
-	function open() {
+	export function open() {
 		if (disabled) return;
 		resetSearch(); url=''; titleQuery=''; mode='search'; error=''; status=''; dialog?.showModal();
 	}
@@ -143,7 +143,6 @@
 	onDestroy(cancelRequest);
 </script>
 
-<button type="button" class="jiten-button" disabled={disabled} onclick={open}>Import from Jiten</button>
 <dialog bind:this={dialog} aria-labelledby="jiten-import-heading" onclose={cancelRequest}>
 	<div class="heading">
 		<h2 id="jiten-import-heading" class="section-heading">Import from Jiten</h2>
@@ -245,7 +244,6 @@
 	<p class="muted attribution">Data from <a href="https://jiten.moe/" target="_blank" rel="noopener noreferrer">Jiten</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Direct browser access depends on Jiten’s allowed origins; localhost is supported by its published configuration.</p>
 </dialog>
 <style>
-	.jiten-button { white-space:nowrap; }
 	dialog { box-sizing:border-box; width:min(880px,calc(100% - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:20px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); }
 	.heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 	.heading h2 { margin:0; }

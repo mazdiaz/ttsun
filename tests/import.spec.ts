@@ -184,7 +184,7 @@ test('cancels a pending worker import and can then import through drag and drop'
 		transfer.items.add(new File(['Word\n緑\n'], 'Dropped.csv', { type: 'text/csv' }));
 		return transfer;
 	});
-	await page.getByRole('group', { name: 'Import Jiten CSV' }).dispatchEvent('drop', { dataTransfer });
+	await page.getByRole('group', { name: 'Import collections' }).dispatchEvent('drop', { dataTransfer });
 	await expect(page.getByRole('link', { name: 'Dropped', exact: true })).toBeVisible();
 	await openCollection(page, 'Dropped');
 	await expect(page.locator('[data-reader-text] > p')).toHaveText(['緑']);

@@ -21,6 +21,45 @@ async function coverFile(page: Page) {
 	return { name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') };
 }
 
+test('the Library import menu supports keyboard dismissal and both existing import paths', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	await page.goto('/');
+	const trigger = page.getByRole('button', { name: 'Import', exact: true });
+	await expect(trigger).toBeEnabled();
+	await trigger.press('ArrowDown');
+	const jiten = page.getByRole('menuitem', { name: 'Import from Jiten' });
+	await expect(jiten).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(trigger).toBeFocused();
+	await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+	await trigger.press('Enter');
+	await jiten.press('Enter');
+	const dialog = page.getByRole('dialog', { name: 'Import from Jiten' });
+	await expect(dialog).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await expect(trigger).toBeFocused();
+	await trigger.press('ArrowUp');
+	const csv = page.getByRole('menuitem', { name: 'Import CSV' });
+	await expect(csv).toBeFocused();
+	const [chooser] = await Promise.all([page.waitForEvent('filechooser'), csv.press('Enter')]);
+	await chooser.setFiles({
+		name: 'Menu import.csv', mimeType: 'text/csv', buffer: Buffer.from('Word,ExampleSentence\n星,星を見た。')
+	});
+	await expect(page.getByRole('link', { name: 'Menu import', exact: true })).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('the grouping menu fits a short viewport when the toolbar is near the bottom edge', async ({ page }) => {
+	await page.setViewportSize({ width: 720, height: 305 });
+	await page.goto('/');
+	await addBook(page, 'Short viewport', ['月']);
+	await page.reload();
+	await page.getByRole('button', { name: 'Grouped series', exact: true }).click();
+	await expect(page.getByRole('menuitemradio', { name: 'Grouped by series' })).toBeInViewport({ ratio: 1 });
+	await expect(page.getByRole('menuitemradio', { name: 'Flat library' })).toBeInViewport({ ratio: 1 });
+});
+
 test('shows generated and custom covers directly on the shelf', async ({ page }) => {
 	await page.goto('/');
 	await addBook(page, '夜空の記録', ['星', '月']);
@@ -164,7 +203,7 @@ test('batch deletion reviews explicit selection across filters and removes only 
 	await page.getByRole('button',{name:'Select all visible',exact:true}).click();
 	await expect(page.getByText('2 selected',{exact:true})).toBeVisible();
 	await page.getByRole('button',{name:'Delete selected',exact:true}).click();
-	const confirm=page.getByRole('dialog',{name:'Delete selected collections?'});
+	const confirm=page.getByRole('dialog',{name:'Delete 2 collections?'});
 	await expect(confirm.getByRole('listitem')).toHaveCount(2);
 	await expect(confirm.getByText('Delete A',{exact:true})).toBeVisible();
 	await expect(confirm.getByText('Delete B',{exact:true})).toBeVisible();
@@ -172,7 +211,7 @@ test('batch deletion reviews explicit selection across filters and removes only 
 	await confirm.getByRole('button',{name:'Cancel deletion'}).click();
 	await expect(page.getByRole('button',{name:'Delete selected',exact:true})).toBeFocused();
 	await page.getByRole('button',{name:'Delete selected',exact:true}).click();
-	await confirm.getByRole('button',{name:'Permanently delete 2',exact:true}).click();
+	await confirm.getByRole('button',{name:'Delete 2 collections',exact:true}).click();
 	await expect(page.getByText('Deleted 2 collections.',{exact:true})).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('link',{name:'Keep C',exact:true})).toBeVisible();

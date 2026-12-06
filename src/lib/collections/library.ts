@@ -17,8 +17,8 @@ export function readLibrary(database: CollectionsDatabase) {
 }
 
 export const SORT_OPTIONS = [
-	['imported', 'Recently imported'],
-	['opened', 'Recently opened'],
+	['imported', 'Last imported'],
+	['opened', 'Last opened'],
 	['title', 'Title A–Z'],
 	['words', 'Most words'],
 	['sentences', 'Most sentences']
@@ -57,13 +57,18 @@ export function saveLibraryPreferences(preferences: LibraryPreferences) {
 	}
 }
 
-export function filterLibrary(collections: LibraryCollection[], search: string, sort: LibrarySort) {
+export function searchLibrary(collections: LibraryCollection[], search: string, includeSeries = true) {
 	const query = search.trim().normalize('NFKC').toLocaleLowerCase();
 	return collections.filter((collection) =>
 		collection.title.normalize('NFKC').toLocaleLowerCase().includes(query) ||
 		collection.filename.normalize('NFKC').toLocaleLowerCase().includes(query) ||
-		(collection.jitenSeries?.title.normalize('NFKC').toLocaleLowerCase().includes(query) ?? false)
-	).sort((a, b) => {
+		(collection.jitenSeries && (includeSeries ? collection.jitenSeries.title : seriesPartLabel(collection))
+			.normalize('NFKC').toLocaleLowerCase().includes(query))
+	);
+}
+
+export function filterLibrary(collections: LibraryCollection[], search: string, sort: LibrarySort) {
+	return searchLibrary(collections, search).sort((a, b) => {
 		let order = 0;
 		switch (sort) {
 			case 'opened': order = (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0); break;
