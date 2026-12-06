@@ -102,4 +102,6 @@ Working direction approved through design consolidation. See [Phase 13 design sp
 
 Phase 13.8b implements the Library and series refinement with the hybrid toolbar, unified Import menu, scoped volume search, list and grid views, and mixed selection. The candidate passed 95 application tests, four Wrangler-local tests and a Wrangler deployment dry run. [Library captures and verification](phase-13-review/library.md)
 
-Phase 13.8c covers dedicated Jiten import. Subsequent stages cover compact Study, Reader, Settings and integration. Rendered acceptance and live Migaku verification are pending. Hosted deployment requires separate approval.
+Phase 13.8c implements the dedicated Jiten import page and shares the Library CSV save pipeline. The candidate passed 103 application tests, four Wrangler-local tests and a Wrangler deployment dry run. [Jiten captures and verification](phase-13-review/jiten.md)
+
+Phase 13.8d covers compact Study. Subsequent stages cover Reader, Settings and integration. Rendered acceptance and live Migaku verification are pending. Hosted deployment requires separate approval.
