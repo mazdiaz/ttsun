@@ -1,10 +1,11 @@
 <script lang="ts">
 	import Brand from '$lib/ui/Brand.svelte';
 	import JitenImportDialog from './JitenImportDialog.svelte';
+	import type { JitenImportFile } from './jiten';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
-	import { BLOCKED_STORAGE, CLOSED_STORAGE, commitImport, findDuplicate, openCollections, storageError, type Collection, type CollectionsDatabase } from '$lib/collections/database';
+	import { BLOCKED_STORAGE, CLOSED_STORAGE, commitImport, findDuplicate, openCollections, storageError, type Collection, type CollectionsDatabase, type CoverImage } from '$lib/collections/database';
 	import CollectionList from '$lib/collections/CollectionList.svelte';
 	import StorageStatus from '$lib/collections/StorageStatus.svelte';
 	import { readLibrary, type LibraryCollection } from '$lib/collections/library';
@@ -19,7 +20,10 @@
 		parsed?: ParsedImport;
 		allowCopy: boolean;
 		jitenDeckId?: number;
+		cover?: CoverImage;
+		coverWarning?: string;
 	}
+	type PendingFile = { file:File; deckId?:number; cover?:CoverImage; coverWarning?:string };
 
 	let database = $state.raw<CollectionsDatabase>();
 	let channel: BroadcastChannel | undefined;
@@ -35,7 +39,7 @@
 	let error = $state('');
 	let notice = $state('');
 	let storageNotice = $state('');
-	let pendingFiles: File[] = [];
+	let pendingFiles: PendingFile[] = [];
 	let bulkTotal = $state(0);
 	let bulkImported = 0;
 	let bulkSkipped = 0;
@@ -97,7 +101,7 @@
 		const next = pendingFiles.shift();
 		if (next && database && available) {
 			bulkIndex++;
-			start(next);
+			start(next.file,next.deckId,next.cover,next.coverWarning);
 		} else {
 			notice = `Imported ${bulkImported} of ${bulkTotal} CSV files.` +
 				(bulkSkipped ? ` ${bulkSkipped} skipped.` : '') +
@@ -109,7 +113,8 @@
 		}
 	}
 
-	function beginImport(files: File[], jitenDeckId?: number) {
+	function beginImport(files: File[]) { beginBatch(files.map(file=>({file}))); }
+	function beginBatch(files: PendingFile[]) {
 		if (!database || job || !files.length) return;
 		bulkErrors = [];
 		bulkWarnings = [];
@@ -117,7 +122,7 @@
 		bulkTotal = files.length > 1 ? files.length : 0;
 		bulkIndex = bulkTotal ? 1 : 0;
 		pendingFiles = files.slice(1);
-		start(files[0],jitenDeckId);
+		start(files[0].file,files[0].deckId,files[0].cover,files[0].coverWarning);
 	}
 
 	function skipDuplicate() {
@@ -153,7 +158,7 @@
 		duplicate = undefined;
 		const data = current.parsed;
 		try {
-			const result = await commitImport(database, data, current.filename, current.fingerprint, current.allowCopy, current.jitenDeckId);
+			const result = await commitImport(database, data, current.filename, current.fingerprint, current.allowCopy, current.jitenDeckId, current.cover);
 			if (job !== current) return;
 			if (result.type === 'duplicate') {
 				showDuplicate(result.collection);
@@ -162,6 +167,7 @@
 			collections = [{ ...result.collection, position: 0 }, ...collections.filter((collection) => collection.id !== result.collection.id)];
 			lastImportedId = result.collection.id;
 			notice = `Imported ${result.collection.title}.`;
+			if(current.coverWarning) { notice += ' '+current.coverWarning; if(bulkTotal) bulkWarnings.push(current.coverWarning); }
 			if (data.unmatchedMarkers > 0) {
 				notice += ` Unmatched Jiten markers were kept in ${data.unmatchedMarkers} source record(s).`;
 			}
@@ -207,7 +213,7 @@
 		activeFilename = '';
 	}
 
-	function start(file: File, jitenDeckId?: number) {
+	function start(file: File, jitenDeckId?: number, cover?:CoverImage, coverWarning?:string) {
 		if (!database || job) return;
 		const connection = database;
 		activeFilename = file.name;
@@ -222,7 +228,7 @@
 			bulkTotal = bulkIndex = 0;
 			return;
 		}
-		const current: Job = { filename: file.name, worker, allowCopy: false, jitenDeckId };
+		const current: Job = { filename: file.name, worker, allowCopy: false, jitenDeckId, cover, coverWarning };
 		job = current;
 		phase = 'checking';
 		worker.onerror = (event) => {
@@ -324,7 +330,7 @@
 		<h1><Brand /></h1>
 		<div class="library-actions">
 		<a class="control quiet settings-link" href="{base}/settings/" data-sveltekit-reload><Icon name="settings" size={18} /> Settings</a>
-		<JitenImportDialog disabled={!available || phase !== undefined} onImport={(file,deckId)=>beginImport([file],deckId)} />
+		<JitenImportDialog disabled={!available || phase !== undefined} onImport={(files:JitenImportFile[])=>beginBatch(files)} />
 		<div role="group" aria-label="Import Jiten CSV" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
 			<button id="import-jiten-csv" class="primary import-button" type="button" disabled={!available || phase !== undefined} onclick={() => picker.click()}>
 				<Icon name="plus" size={18} /> Import CSV

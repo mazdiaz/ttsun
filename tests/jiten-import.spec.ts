@@ -106,3 +106,47 @@ test('catalogue search uses explicit queries, type filtering, pagination and sin
 	expect(searches).toHaveLength(2);
 	expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+
+test('Jiten parent detail allows selected subdecks and saves permitted covers locally',async({page})=>{
+	const downloads:string[]=[];
+	const cover='https://cdn.jiten.moe/501/cover.png';
+	const parent={deckId:500,originalTitle:'Series sample',childrenDeckCount:2,coverName:cover};
+	const children=[{deckId:501,originalTitle:'Volume A',coverName:cover},{deckId:502,originalTitle:'Volume B',coverName:'https://cdn.jiten.moe/502/cover.png'}];
+	// A valid 1px PNG, resized by the normal local cover pipeline.
+	const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4XcAAAAASUVORK5CYII=','base64');
+	await page.route('https://cdn.jiten.moe/**',route=>route.request().url().includes('/502/')?route.fulfill({status:404,headers:cors}):route.fulfill({status:200,headers:{...cors,'content-type':'image/png'},body:png}));
+	await page.route('https://api.jiten.moe/api/media-deck/**',async route=>{
+		const req=route.request(),url=new URL(req.url());
+		if(req.method()==='OPTIONS') return route.fulfill({status:204,headers:cors});
+		if(url.pathname.endsWith('/500/detail')) return route.fulfill({json:{data:{mainDeck:parent,subDecks:children},totalItems:2,pageSize:25,currentOffset:0},headers:cors});
+		if(url.pathname.endsWith('/download')) {
+			downloads.push(url.pathname);
+			const body=url.pathname.includes('/502/')?csv.replaceAll('月','星'):csv;
+			return route.fulfill({status:200,headers:{...cors,'content-type':'text/csv'},body});
+		}
+		return route.fulfill({status:404,headers:cors});
+	});
+	await page.setViewportSize({width:1440,height:900});
+	await page.goto('/');
+	await page.getByRole('button',{name:'Import from Jiten',exact:true}).click();
+	const modal=page.getByRole('dialog',{name:'Import from Jiten'});
+	expect((await modal.boundingBox())!.width).toBeGreaterThan(800);
+	await page.getByRole('button',{name:'Paste URL',exact:true}).click();
+	await page.getByLabel('Jiten media URL or deck ID').fill('500');
+	await page.getByRole('button',{name:'Find title',exact:true}).click();
+	await expect(page.getByText('Series sample',{exact:true})).toBeVisible();
+	await expect(page.getByRole('radio',{name:'Whole title (one collection)',exact:true})).toBeChecked();
+	await page.getByRole('radio',{name:'Select volumes / episodes',exact:true}).check();
+	await page.getByRole('checkbox',{name:'Volume A',exact:true}).check();
+	await page.getByRole('checkbox',{name:'Volume B',exact:true}).check();
+	await page.getByRole('button',{name:'Import 2 selected',exact:true}).click();
+	await expect(page.getByRole('link',{name:'Volume A',exact:true})).toBeVisible();
+	await expect(page.getByRole('link',{name:'Volume B',exact:true})).toBeVisible();
+	expect(downloads).toEqual(['/api/media-deck/501/download','/api/media-deck/502/download']);
+	await expect(page.getByText(/Cover unavailable for Volume B/)).toBeVisible();
+	await page.reload();
+	await page.getByRole('button',{name:'Manage Volume A',exact:true}).click();
+	await expect(page.getByRole('img',{name:'Custom cover preview'})).toBeVisible();
+	await expect(page.getByRole('link',{name:'Jiten',exact:true})).toHaveAttribute('href','https://jiten.moe/decks/media/501/detail');
+});
