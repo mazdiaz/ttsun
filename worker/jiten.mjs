@@ -7,8 +7,8 @@ const JSON_MAX = 2 * 1024 * 1024;
 const CSV_MAX = 10 * 1024 * 1024;
 const BODY_MAX = 2048;
 const NO_STORE = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
-function failure(status, message, retryAfter) {
-	return new Response(message, {status,headers:{...NO_STORE,'Content-Type':'text/plain; charset=utf-8',...(retryAfter ? {'Retry-After':String(retryAfter)} : {})}});
+function failure(status, message, retryAfter, code, upstreamStatus) {
+	return new Response(message, {status,headers:{...NO_STORE,'Content-Type':'text/plain; charset=utf-8',...(retryAfter ? {'Retry-After':String(retryAfter)} : {}),...(code?{'X-Ttsun-Jiten-Code':code}:{}),...(upstreamStatus!==undefined?{'X-Ttsun-Upstream-Status':String(upstreamStatus)}:{})}});
 }
 function validInt(text, min, max) {
 	return typeof text === 'string' && /^\d{1,10}$/.test(text) && Number.isSafeInteger(Number(text)) && Number(text)>=min && Number(text)<=max;
@@ -109,7 +109,10 @@ export async function handleJiten(request, env, ctx, upstreamFetch=fetch, keyFet
 			headers:{Accept:plan.heavy?'text/csv':'application/json',...(plan.body?{'Content-Type':'application/json'}:{})},
 			...(plan.body?{body:JSON.stringify(plan.body)}:{})
 		});
-	} catch {return failure(502,'Could not connect to Jiten. Try again or import a CSV manually.');}
+	} catch(error) {
+		const code=error?.name==='TimeoutError'?'upstream-timeout':error?.name==='AbortError'?'upstream-aborted':'upstream-connection';
+		return failure(502,'Could not connect to Jiten. Try again or import a CSV manually.',undefined,code);
+	}
 	if(!response.ok) {
 		await response.body?.cancel().catch(()=>{});
 		if(response.status===429) {
@@ -117,13 +120,14 @@ export async function handleJiten(request, env, ctx, upstreamFetch=fetch, keyFet
 			return failure(429,'Jiten rate limit reached. Try again later.',retry && /^\d+$/.test(retry)?retry:60);
 		}
 		if([401,403,404].includes(response.status)) return failure(response.status,'Jiten did not allow or find this request.');
-		return failure(502,'Jiten returned an error. Try again or import a CSV manually.');
+		return failure(502,'Jiten returned an error. Try again or import a CSV manually.',undefined,response.status>=300&&response.status<400?'upstream-redirect':'upstream-http',response.status);
 	}
 	const type=response.headers.get('Content-Type')??'';
 	const validType=plan.heavy?/^text\/csv(?:;|$)/i.test(type):/^application\/(?:json|[\w.+-]+\+json)(?:;|$)/i.test(type);
-	if(!validType || !response.body || Number(response.headers.get('Content-Length'))>plan.limit) {
+	const invalidResponse=!validType?'unexpected-format':!response.body?'empty-response':Number(response.headers.get('Content-Length'))>plan.limit?'response-too-large':undefined;
+	if(invalidResponse) {
 		await response.body?.cancel().catch(()=>{});
-		return failure(502,'Unexpected or oversized Jiten response.');
+		return failure(502,'Unexpected or oversized Jiten response.',undefined,invalidResponse,response.status);
 	}
 	// Forward only a known content type, never cookies, credentials, redirects,
 	// upstream cache policy, HTML or arbitrary response headers.
