@@ -448,3 +448,41 @@ test('study kana-only filter is persistent, uses written words and preserves sou
 	await expect(numbers).toHaveText(['#1']);
 	await expect(page.getByRole('button',{name:'Remove bookmark for entry 1',exact:true})).toBeVisible();
 });
+
+
+test('Phase 13 compact Study exposes active filters, resets to the original position and fits narrow screens', async ({page})=>{
+	await page.setViewportSize({width:320,height:844});
+	await page.goto('/');
+	const input=page.getByLabel('Jiten CSV file');
+	await expect(input).toBeEnabled();
+	const csv=['Word,ReadingKana,Occurences,ReadingFrequency,Definitions,ExampleSentence',
+		...Array.from({length:30},(_,i)=>`星${i},ほし,${i+1},${i+100},star ${i},星${i}を見た。`)].join('\n');
+	await input.setInputFiles({name:'Compact Study.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+	await page.getByRole('link',{name:'Compact Study',exact:true}).click();
+	await page.getByRole('link',{name:'Study',exact:true}).click();
+	await expect(page.getByRole('article')).toHaveCount(25);
+	await page.getByRole('button',{name:'Next study page',exact:true}).click();
+	await expect(page.locator('.entry-number').first()).toHaveText('#26');
+	await page.getByRole('button',{name:'Search collection',exact:true}).click();
+	await page.getByLabel('Search study vocabulary').fill('star 29');
+	await page.getByRole('button',{name:'Search',exact:true}).click();
+	const filters=page.getByRole('region',{name:'Active study filters'});
+	await expect(filters).toContainText('1 matching entry');
+	await expect(page.locator('.page-readout progress')).toHaveCount(0);
+	await filters.getByRole('button',{name:'Clear search filter'}).click();
+	await expect(filters).toHaveCount(0);
+	await expect(page.locator('.entry-number').first()).toHaveText('#26');
+	await page.getByRole('button',{name:'Quick settings',exact:true}).click();
+	await page.getByLabel('Minimum occurrences',{exact:true}).selectOption('10');
+	await page.getByRole('button',{name:'Apply study order',exact:true}).click();
+	await expect(filters).toContainText('10 or more occurrences');
+	await filters.getByRole('button',{name:'Clear filters',exact:true}).click();
+	await expect(filters).toHaveCount(0);
+	await expect(page.locator('.entry-number').first()).toHaveText('#26');
+	for (const width of [320,390,768,1440]) {
+		await page.setViewportSize({width,height:844});
+		expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+	}
+	await page.reload();
+	await expect(page.locator('.entry-number').first()).toHaveText('#26');
+});

@@ -288,6 +288,17 @@
 			else await resumeNormal();
 		closePanel();
 	}
+	// A single reset returns to the saved unfiltered anchor, not the first
+	// filtered result. Keep visibility preferences and bookmarks intact.
+	async function clearFilters() {
+		if (!ready || busy || savingBookmark) return;
+		leave();
+		query = ''; submittedQuery = ''; matches = undefined; onlySaved = false;
+		order = 'original'; minimum = 0; draftOrder = order; draftMinimum = minimum;
+		if (!showKanaOnly) { showKanaOnly = true; visibility(); }
+		rebuildList();
+		await resumeNormal();
+	}
 	async function filterSaved(checked: boolean) {
 		if (busy || savingBookmark) return;
 		leave(); onlySaved = checked; rebuildList();
@@ -357,7 +368,7 @@
 
 <svelte:head><title>{collection ? collection.title + ' · Study · Ttsun' : 'Study · Ttsun'}</title></svelte:head>
 
-<div class="study-shell" class:focusMode data-study-highlight={highlightStyle}>
+<div class="study-shell" class:focusMode class:panelOpen={!!panel} data-study-highlight={highlightStyle}>
 	<div class="study-controls-shell" class:expanded={controlsOpen && !!collection}>
 		<header class="study-actions toolbar-actions" data-reader-controls>
 			<a hidden={focusMode} class="control study-home" href="{base}/" aria-label="Library" title="Back to library" data-sveltekit-reload onclick={leave}><Icon name="back" size={17}/> <span>Library</span></a>
@@ -404,16 +415,16 @@
 	{#if collection}
 		<aside id="study-settings" class="study-panel" aria-label="Quick settings" bind:this={settingsPanel} hidden={panel!=='settings'}>
 			<div class="panel-body">
-				<h2 class="section-heading">Study settings</h2>
-				<fieldset>
+				<div class="panel-heading"><h2 class="section-heading">Study settings</h2><button type="button" class="icon-button quiet" aria-label="Close quick settings" onclick={closePanel}><Icon name="close"/></button></div>
+				<fieldset class="field-visibility">
 					<legend>Show fields</legend>
 					<label><input type="checkbox" bind:checked={showReading} onchange={visibility} disabled={columns?.reading === -1}/> Reading fallback</label>
-					<label><input type="checkbox" bind:checked={showMeaning} onchange={visibility} disabled={columns?.meaning === -1}/> Meaning</label>
-					<label><input type="checkbox" bind:checked={showSentence} onchange={visibility} disabled={columns?.sentence === -1}/> Sentence</label>
-					<label><input type="checkbox" bind:checked={showOccurrences} onchange={visibility} disabled={columns?.occurrences === -1}/> Occurrences</label>
 					<label><input type="checkbox" bind:checked={showFurigana} onchange={visibility} disabled={columns?.furigana === -1 || columns?.reading === -1}/> Furigana</label>
 					<label><input type="checkbox" bind:checked={showPitch} onchange={visibility} disabled={columns?.pitch === -1 || columns?.reading === -1}/> Pitch accent</label>
+					<label><input type="checkbox" bind:checked={showOccurrences} onchange={visibility} disabled={columns?.occurrences === -1}/> Occurrences</label>
 					<label><input type="checkbox" bind:checked={showFrequency} onchange={visibility} disabled={columns?.frequency === -1}/> Frequency rank</label>
+					<label><input type="checkbox" bind:checked={showMeaning} onchange={visibility} disabled={columns?.meaning === -1}/> Meaning</label>
+					<label><input type="checkbox" bind:checked={showSentence} onchange={visibility} disabled={columns?.sentence === -1}/> Sentence</label>
 				</fieldset>
 				<div class="highlight-setting">
 					<label for="study-highlight-style">Target word highlight</label>
@@ -446,11 +457,11 @@
 				{#if columns?.meaning === -1}<p class="muted missing">This CSV has no recognized meaning column.</p>{/if}
 				<a class="control quiet" href="{base}/settings/" data-sveltekit-reload onclick={leave}>Appearance settings</a>
 			</div>
-			<div class="panel-footer"><small>Field visibility saves automatically</small><button type="button" class="icon-button" aria-label="Close quick settings" onclick={closePanel}><Icon name="close"/></button></div>
+			<div class="panel-footer"><small>Field visibility saves automatically</small></div>
 		</aside>
 		<aside id="study-search-panel" class="study-panel" aria-label="Search collection" hidden={panel!=='search'}>
 			<div class="panel-body">
-				<h2 class="section-heading">Search collection</h2>
+				<div class="panel-heading"><h2 class="section-heading">Search collection</h2><button type="button" class="icon-button quiet" aria-label="Close search" onclick={closePanel}><Icon name="close"/></button></div>
 				<form class="search" onsubmit={event=>{event.preventDefault();void search();}}>
 					<label for="study-search">Search study vocabulary</label>
 					<input id="study-search" type="search" bind:this={searchInput} bind:value={query} placeholder="Word, reading, meaning or sentence…" maxlength="256" disabled={busy}/>
@@ -460,15 +471,33 @@
 				{#if busy}<p role="status">Searching…</p>{/if}
 				{#if error}<p role="alert">{error}</p>{/if}
 			</div>
-			<div class="panel-footer"><small>Search all CSV fields</small><button type="button" class="icon-button" aria-label="Close search" onclick={closePanel}><Icon name="close"/></button></div>
+			<div class="panel-footer"><small>Search all CSV fields</small></div>
 		</aside>
 		<main class="study-main" bind:this={region}>
-			{#if submittedQuery}<p class="muted">Search: {submittedQuery}</p>{/if}
-			{#if order !== 'original' || minimum > 0 || !showKanaOnly}<p class="study-order-summary muted">{STUDY_ORDERS.find(option=>option.value===order)?.label}{minimum > 0 ? ' · '+minimum+' or more occurrences' : ''}{!showKanaOnly ? ' · Kana-only words hidden' : ''}</p>{/if}
+			{#if filtered}
+				<div class="study-filter-summary" role="region" aria-label="Active study filters">
+					<div class="filter-labels">
+						{#if submittedQuery}<p>Search: {submittedQuery}</p>{/if}
+						{#if onlySaved}<p>Bookmarked only</p>{/if}
+						{#if order !== 'original' || minimum > 0 || !showKanaOnly}<p class="study-order-summary">{STUDY_ORDERS.find(option=>option.value===order)?.label}{minimum > 0 ? ' · '+minimum+' or more occurrences' : ''}{!showKanaOnly ? ' · Kana-only words hidden' : ''}</p>{/if}
+						<p class="filter-count muted" aria-live="polite">{busy ? 'Updating matches…' : list.length.toLocaleString() + (list.length === 1 ? ' matching entry' : ' matching entries')}</p>
+					</div>
+					<div class="filter-actions">
+						{#if submittedQuery}<button type="button" class="quiet" aria-label="Clear search filter" disabled={busy || savingBookmark} onclick={clearSearch}>Clear search</button>{/if}
+						{#if onlySaved}<button type="button" class="quiet" aria-label="Show all bookmarks and unbookmarked entries" disabled={busy || savingBookmark} onclick={()=>filterSaved(false)}>Show all</button>{/if}
+						{#if order !== 'original' || minimum > 0 || !showKanaOnly || (submittedQuery && onlySaved)}<button type="button" class="quiet" disabled={busy || savingBookmark} onclick={clearFilters}>Clear filters</button>{/if}
+					</div>
+				</div>
+			{/if}
 			{#if busy}<p role="status">Loading study entries…</p>{/if}
 			{#if error && !panel}<p role="alert">{error}</p>{/if}
 			{#if notice}<p role="status" class="notice">{notice}</p>{/if}
-			{#if !busy && !cards.length && !error}<p role="status">No matching entries.</p>{/if}
+			{#if !busy && !cards.length && !error}
+				<div class="study-empty notice">
+					<p class="section-heading" role="status">No matching entries.</p>
+					<p class="muted">Try a different search or clear your active filters.</p>
+				</div>
+			{/if}
 			<div class="study-list" aria-label="Study entries" aria-busy={busy}>
 				{#each cards as entry (entry.index)}
 					{@const ruby = rubyParts(entry.word,entry.furigana,entry.reading)}
@@ -487,10 +516,12 @@
 								<div class="pitch-block"><PitchGraph reading={entry.reading} positions={entry.pitchPositions}/></div>
 							{/if}
 						</div>
+						{#if (showOccurrences && entry.occurrences !== undefined) || (showFrequency && entry.frequency !== undefined)}
 						<div class="word-stats">
 							{#if showOccurrences && entry.occurrences !== undefined}<p class="occurrences muted" title="Occurrences in this title"><strong>{entry.occurrences.toLocaleString()}</strong> {entry.occurrences === 1 ? 'occurrence' : 'occurrences'}</p>{/if}
 							{#if showFrequency && entry.frequency !== undefined}<p class="frequency muted" title="General Japanese frequency rank (lower is more frequent)"><strong>{entry.frequency.toLocaleString()}</strong> frequency rank</p>{/if}
 						</div>
+						{/if}
 						{#if showMeaning && entry.meaning}
 							{@const preview = meaningPreview(entry.meaning)}
 							{@const expanded = expandedMeanings.has(entry.index)}
@@ -540,7 +571,13 @@
 	.page-jump input { width:5rem; }
 	.study-panel { position:fixed; z-index:3; top:var(--top-clearance); bottom:var(--bottom-space); right:0; width:min(360px,100%); display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--border); box-sizing:border-box; box-shadow:0 4px 24px rgba(0,0,0,.08); }
 	.panel-body { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:16px; padding:20px; }
-	.panel-body h2 { margin:0; }
+	.panel-body h2 { margin:0; font:500 1.5rem/1.2 var(--serif); }
+	.panel-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+	.panel-heading button { min-height:var(--touch-target); min-width:var(--touch-target); color:var(--link); flex:none; }
+	.field-visibility { grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 8px; }
+	.field-visibility label { font-size:13px; overflow-wrap:anywhere; }
+	.field-visibility input { flex:none; }
+	.panel-body :is(select, input[type=search], .primary) { min-height:var(--touch-target); }
 	.panel-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 16px; border-top:1px solid var(--border); }
 	.panel-footer button { min-width:44px; min-height:44px; }
 	fieldset { display:grid; gap:8px; border:0; padding:0; margin:0; min-width:0; }
@@ -552,16 +589,25 @@
 	.order-settings { display:grid; gap:8px; border-top:1px solid var(--border); padding-top:16px; }
 	.order-settings select { width:100%; min-width:0; }
 	.order-settings label { font-weight:500; font-size:13px; }
-	.study-order-summary { font-size:13px; margin:0 0 12px; }
+	.study-filter-summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 16px; background:var(--selected); color:var(--text); border-radius:var(--notice-radius); padding:8px 12px; margin-bottom:12px; overflow-wrap:anywhere; }
+	.filter-labels { flex:1 1 220px; min-width:0; }
+	.filter-labels p { margin:0; font-size:13px; line-height:1.5; }
+	.filter-labels .filter-count { font-size:12px; }
+	.filter-actions { display:flex; flex-wrap:wrap; gap:4px; }
+	.filter-actions button { color:var(--link); min-height:var(--touch-target); font-size:13px; }
+	.study-empty { padding:24px; }
+	.study-empty p { margin:0 0 8px; }
+	.study-empty p:last-child { margin-bottom:0; }
 	.word-stats { display:flex; flex-wrap:wrap; gap:4px 20px; }
 	.occurrences, .frequency { margin:4px 0 8px; font-size:12px; font-variant-numeric:tabular-nums; }
-	.occurrences strong, .frequency strong { color:var(--link); font-size:16px; font-weight:600; }
+	.occurrences strong { color:var(--link); font-size:16px; font-weight:600; }
+	.frequency strong { color:var(--text); font-size:14px; font-weight:500; }
 	.search { display:grid; gap:8px; }
 	.search input { min-width:0; width:100%; box-sizing:border-box; }
 	.search-actions { display:flex; flex-wrap:wrap; gap:8px; }
 	.missing { font-size:13px; margin:0; }
 	.study-list { display:grid; gap:12px; }
-	article { box-sizing:border-box; min-width:0; border:1px solid var(--border); border-radius:12px; background:var(--surface); padding:16px; scroll-margin-top:68px; overflow-wrap:anywhere; }
+	article { box-sizing:border-box; min-width:0; border:1px solid var(--border); border-radius:var(--panel-radius); background:var(--surface); padding:12px 16px 16px; scroll-margin-top:68px; overflow-wrap:anywhere; }
 	.pronunciation-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px; }
 	.word-block { flex:0 1 auto; min-width:0; max-width:100%; overflow-wrap:anywhere; }
 	.pitch-block { flex:0 1 auto; min-width:0; max-width:100%; }
@@ -572,22 +618,30 @@
 		.pronunciation-header { flex-direction:column; align-items:stretch; gap:2px; }
 		.word-block { flex:auto; }
 	}
-	.card-top { display:flex; align-items:center; justify-content:space-between; }
+	.card-top { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+	.card-top .entry-number { padding-top:2px; font-size:12px; }
+	.card-top .bookmark { margin-block:-8px -4px; flex:none; }
+	.pronunciation-header { margin-top:2px; }
 	.entry-number { color:var(--muted); font-variant-numeric:tabular-nums; }
 	.focusMode .card-top { visibility:hidden; }
 	.bookmark { min-width:44px; min-height:44px; border-color:transparent; }
 	.bookmark[aria-pressed=true] { color:var(--link); background:var(--selected); }
 	.reading { font:400 14px/1.6 var(--reader-font); color:var(--muted); margin:0; }
-	.word { margin:0 0 8px; font:var(--reader-font-weight) max(24px,var(--reader-font-size))/1.4 var(--reader-font); }
+	.word { margin:0 0 8px; font:var(--reader-font-weight) max(24px,calc(var(--reader-font-size) * 1.25))/1.4 var(--reader-font); }
 	.word rt { font:400 .48em/1.2 var(--reader-font); color:var(--muted); }
 	.word ruby { ruby-align:center; }
-	.meaning { color:var(--text); font-size:15px; line-height:1.6; white-space:pre-wrap; margin:8px 0 0; }
+	.meaning { color:var(--text); font-size:15px; line-height:1.5; white-space:pre-wrap; margin:4px 0 0; }
 	.meaning-toggle { display:flex; justify-content:start; gap:4px; min-height:36px; margin:3px 0 0; padding:4px 0; color:var(--link); font-size:13px; }
 	.meaning-toggle[aria-expanded=true] :global(svg) { transform:rotate(180deg); }
-	.example { border-top:1px solid var(--border); margin:14px 0 0; padding-top:12px; font:var(--reader-font-weight) var(--reader-font-size)/var(--reader-line-height) var(--reader-font); white-space:pre-wrap; }
+	.example { border-top:1px solid var(--border); margin:10px 0 0; padding-top:10px; font:var(--reader-font-weight) var(--reader-font-size)/var(--reader-line-height) var(--reader-font); white-space:pre-wrap; }
 	.highlight-setting { display:grid; gap:8px; border-top:1px solid var(--border); padding-top:16px; }
 	.highlight-setting label { font-size:13px; font-weight:500; }
 	.highlight-setting select { width:100%; min-width:0; }
+	@media (min-width: 75rem) {
+		.study-main { padding-inline: min(70px, 5vw); }
+		.panelOpen .study-main { margin-right:max(360px,calc((100% - var(--reader-width) + 360px)/2)); margin-left:auto; max-width:min(var(--reader-width),calc(100% - 360px)); }
+		article { padding-inline:20px; }
+	}
 	@media (max-width:62rem) {
 		.study-shell { --bottom-space:calc(225px + env(safe-area-inset-bottom)); }
 		footer { display:flex; flex-wrap:wrap; justify-content:space-between; }
