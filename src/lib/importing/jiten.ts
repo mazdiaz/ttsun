@@ -40,8 +40,8 @@ export function parseJitenId(input:string):number {
 }
 async function request(path:string, signal:AbortSignal, body?:object) {
 	let response:Response;
+	const hosted=location.protocol==='https:' && location.hostname.endsWith('.workers.dev');
 	try {
-		const hosted=location.protocol==='https:' && location.hostname.endsWith('.workers.dev');
 		response=await fetch((hosted?'/api/jiten':API)+path,{
 			method:body?'POST':'GET', credentials:hosted?'same-origin':'omit', redirect:'error', cache:'no-store', signal,
 			headers:{...(hosted?{'X-Ttsun-Request':'1'}:{}),...(body?{'Content-Type':'application/json'}:{})},
@@ -49,7 +49,9 @@ async function request(path:string, signal:AbortSignal, body?:object) {
 		});
 	} catch (error) {
 		if (signal.aborted) throw error;
-		throw new Error('Could not connect to Jiten. If using private hosted Ttsun, reload to renew your login. Otherwise try localhost or download the CSV manually.');
+		throw new Error(hosted
+			? 'Could not connect to Jiten. Reload private Ttsun to renew your login or download the CSV manually.'
+			: 'Could not connect to Jiten. Its browser access policy may block this Ttsun address. Try localhost or download the CSV from Jiten manually.');
 	}
 	if (response.status===429) throw new Error('Jiten has limited downloads or requests. Respect its limit and try again later.');
 	if (response.status===404) throw new Error('Jiten could not find this title.');
