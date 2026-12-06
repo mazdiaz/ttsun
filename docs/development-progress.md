@@ -190,3 +190,9 @@ Owner accepted Figma Revision 4 on 2026-12-05. Continue existing Phase 9 branch 
 ### Phase 9 correction candidate
 
 ChatGPT applied an initial Figma-based correction on the existing branch, commits `67b0d44` and `50405b0`. [Correction notes](phase-9-correction-review.md). The original test results above apply to the previous candidate, not these changes. Draft PR #1 is for verification only. New CI, visual and real Migaku acceptance are pending; no merge to main or deployment authorized.
+
+## Phase 13.8a · Baseline and shared foundations
+
+- Verified main at `2a232f8` after design documentation PR #30. Its application matches `e956dca`. The baseline passed 92 application tests and four Wrangler-local tests.
+- Shared control size, radius and focus styles and fixed selected styling during hover and press. The 13.8a build `1796538717733` passed the frozen install, static build, Svelte check with zero diagnostics, 93 application tests, four Wrangler-local tests and a Wrangler dry run.
+- Baseline and candidate captures use synthetic imports. The review records the Figma comparisons, local reader-ready timings and remaining visual differences. Real Migaku and live Jiten testing are pending. Phase 13.8b and hosted deployment are outside this candidate. [Phase 13.8a review](phase-13-review/README.md)
