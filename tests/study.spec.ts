@@ -21,8 +21,8 @@ test('study uses original vocabulary rows and CSV context, supports search, fiel
 	await expect(first.locator('.entry-number')).toHaveText('#1');
 	await page.getByRole('button',{name:'Quick settings',exact:true}).click();
 	await expect(first).toContainText('observation');
-	await expect(first.locator('mark')).toHaveText('観測');
-	await expect(first.locator('mark')).toHaveCSS('text-decoration-line','none');
+	await expect(first.locator('.example')).toHaveText('観測を続けた。');
+	await expect.poll(()=>first.locator('.example').evaluate(node=>Array.from(CSS.highlights.get('ttsun-study-target') ?? []).filter(range=>node.contains(range.startContainer)).map(range=>range.toString()).join(''))).toBe('観測');
 	await expect(second).toContainText('measurement');
 	await expect(second).toContainText('カンソク');
 	await expect(page.getByRole('article',{name:'Study entry 3',exact:true}).locator('.example')).toHaveCount(0);
@@ -333,4 +333,62 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	}
 	await expect(entry(6).locator('.pitch-block')).toHaveCount(0);
 	await expect(entry(7).locator('.pitch-block')).toHaveCount(0);
+});
+
+
+test('study target highlights track parser-mutated surface text without wrapping or remounting', async ({page})=>{
+	await page.setViewportSize({width:390,height:844});
+	await page.goto('/');
+	const input=page.getByLabel('Jiten CSV file');
+	await expect(input).toBeEnabled();
+	const csv=['Word,ReadingKana,Definitions,ExampleSentence',
+		'食べる,たべる,eat,食べる前に**食べた**。',
+		'星,ほし,star,**星**と**星**を見た。',
+		'月,つき,moon,月を見た。'].join('\n');
+	await input.setInputFiles({name:'Highlight sample.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+	await page.getByRole('link',{name:'Highlight sample',exact:true}).click();
+	await page.getByRole('link',{name:'Study',exact:true}).click();
+	const first=page.getByRole('article',{name:'Study entry 1',exact:true}).locator('.example');
+	const second=page.getByRole('article',{name:'Study entry 2',exact:true}).locator('.example');
+	const targetText=()=>first.evaluate(node=>Array.from(CSS.highlights.get('ttsun-study-target') ?? []).filter(range=>node.contains(range.startContainer)).map(range=>range.toString()).join(''));
+	await expect(first).toHaveText('食べる前に食べた。');
+	await expect(first.locator('mark')).toHaveCount(0);
+	await expect.poll(targetText).toBe('食べた');
+	await expect.poll(()=>second.evaluate(node=>Array.from(CSS.highlights.get('ttsun-study-target') ?? []).filter(range=>node.contains(range.startContainer)).map(range=>range.toString()).join('|'))).toBe('星|星');
+	// The parser may reparent, split and annotate the original text.
+	await first.evaluate(node=>{
+		const ruby=document.createElement('ruby');
+		ruby.append(document.createTextNode('食'));
+		const rt=document.createElement('rt'); rt.textContent='た'; ruby.append(rt);
+		const token=document.createElement('span'); token.dataset.testToken='true'; token.textContent='べた';
+		const gloss=document.createElement('span'); gloss.setAttribute('aria-hidden','true'); gloss.textContent='ate';
+		node.replaceChildren(document.createTextNode('食べる前に'),ruby,token,gloss,document.createTextNode('。'));
+	});
+	await expect.poll(targetText).toBe('食べた');
+	const token=first.locator('[data-test-token]');
+	const original=await token.elementHandle();
+	await page.getByRole('button',{name:'Quick settings',exact:true}).click();
+	await page.getByLabel('Target word highlight',{exact:true}).selectOption('underline');
+	await expect(page.locator('.study-shell')).toHaveAttribute('data-study-highlight','underline');
+	await expect.poll(targetText).toBe('食べた');
+	expect(await token.evaluate((node,previous)=>node===previous,original)).toBe(true);
+	await expect.poll(()=>first.evaluate(node=>getComputedStyle(node,'::highlight(ttsun-study-target)').textDecorationLine)).toBe('underline');
+	await page.getByRole('button',{name:'Close quick settings',exact:true}).click();
+	// Unknown text should not move a highlight onto unrelated Japanese.
+	await token.evaluate(node=>{node.textContent='違う';});
+	await expect.poll(targetText).toBe('');
+	await expect.poll(()=>second.evaluate(node=>Array.from(CSS.highlights.get('ttsun-study-target') ?? []).filter(range=>node.contains(range.startContainer)).map(range=>range.toString()).join('|'))).toBe('星|星');
+	await token.evaluate(node=>{node.textContent='べた';});
+	await expect.poll(targetText).toBe('食べた');
+	await page.reload();
+	await expect(page.locator('.study-shell')).toHaveAttribute('data-study-highlight','underline');
+	await expect.poll(targetText).toBe('食べた');
+	await page.getByRole('button',{name:'Quick settings',exact:true}).click();
+	await page.getByLabel('Sentence',{exact:true}).uncheck();
+	await expect(page.locator('.example')).toHaveCount(0);
+	await expect.poll(()=>page.evaluate(()=>CSS.highlights.has('ttsun-study-target'))).toBe(false);
+	await page.getByLabel('Sentence',{exact:true}).check();
+	await expect.poll(targetText).toBe('食べた');
+	await page.getByLabel('Target word highlight',{exact:true}).selectOption('background');
+	await expect.poll(()=>first.evaluate(node=>getComputedStyle(node,'::highlight(ttsun-study-target)').textDecorationLine)).toBe('none');
 });

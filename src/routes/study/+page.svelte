@@ -3,10 +3,11 @@
 	import { base } from '$app/paths';
 	import Icon from '$lib/ui/Icon.svelte';
 	import PitchGraph from '$lib/reader/PitchGraph.svelte';
+	import { studyExample, type StudyHighlightStyle } from '$lib/reader/study-highlight';
 	import { rubyParts, pitchPatterns } from '$lib/collections/pronunciation';
 	import { openCollections, storageError, BLOCKED_STORAGE, CLOSED_STORAGE, type Collection, type CollectionsDatabase } from '$lib/collections/database';
 	import { openReaderSource, type ReaderSource } from '$lib/collections/reader-source';
-	import { readStudyEntries, searchStudy, saveStudyPosition, sentenceParts, meaningPreview, studyColumns, STUDY_PAGE_SIZE, readOccurrenceCounts, orderStudyIndices, shuffledRanks, STUDY_ORDERS, MINIMUM_OCCURRENCES, type StudyOrder, type StudyEntry } from '$lib/collections/study';
+	import { readStudyEntries, searchStudy, saveStudyPosition, meaningPreview, studyColumns, STUDY_PAGE_SIZE, readOccurrenceCounts, orderStudyIndices, shuffledRanks, STUDY_ORDERS, MINIMUM_OCCURRENCES, type StudyOrder, type StudyEntry } from '$lib/collections/study';
 
 	const VISIBILITY_KEY = 'ttsun:study-visibility-v1';
 	let collection = $state.raw<Collection | undefined>(undefined);
@@ -41,6 +42,7 @@
 	let showReading = $state(true);
 	let showMeaning = $state(true);
 	let showSentence = $state(true);
+	let highlightStyle = $state<StudyHighlightStyle>('background');
 	let showOccurrences = $state(true);
 	let showFurigana = $state(true);
 	let showPitch = $state(true);
@@ -124,7 +126,7 @@
 		} catch { notice = 'Study progress could not be saved. Try again.'; }
 	}
 	function visibility() {
-		try { localStorage.setItem(VISIBILITY_KEY,JSON.stringify({reading:showReading,meaning:showMeaning,sentence:showSentence,occurrences:showOccurrences,furigana:showFurigana,pitch:showPitch,frequency:showFrequency})); }
+		try { localStorage.setItem(VISIBILITY_KEY,JSON.stringify({reading:showReading,meaning:showMeaning,sentence:showSentence,occurrences:showOccurrences,furigana:showFurigana,pitch:showPitch,frequency:showFrequency,highlightStyle})); }
 		catch { notice = 'Field visibility could not be saved.'; }
 	}
 	function readVisibility() {
@@ -137,6 +139,7 @@
 			showFurigana = saved?.furigana !== false;
 			showPitch = saved?.pitch !== false;
 			showFrequency = saved?.frequency !== false;
+			highlightStyle = saved?.highlightStyle === 'underline' ? 'underline' : 'background';
 		} catch { /* Keep defaults. */ }
 	}
 	function rebuildList() {
@@ -314,7 +317,7 @@
 
 <svelte:head><title>{collection ? collection.title + ' · Study · Ttsun' : 'Study · Ttsun'}</title></svelte:head>
 
-<div class="study-shell" class:focusMode>
+<div class="study-shell" class:focusMode data-study-highlight={highlightStyle}>
 	<div class="study-controls-shell" class:expanded={controlsOpen && !!collection}>
 		<header class="study-actions" data-reader-controls>
 			<a hidden={focusMode} class="control study-home" href="{base}/" aria-label="Library" title="Back to library" data-sveltekit-reload onclick={leave}><Icon name="back" size={17}/> <span>Library</span></a>
@@ -372,6 +375,13 @@
 					<label><input type="checkbox" bind:checked={showPitch} onchange={visibility} disabled={columns?.pitch === -1 || columns?.reading === -1}/> Pitch accent</label>
 					<label><input type="checkbox" bind:checked={showFrequency} onchange={visibility} disabled={columns?.frequency === -1}/> Frequency rank</label>
 				</fieldset>
+				<div class="highlight-setting">
+					<label for="study-highlight-style">Target word highlight</label>
+					<select id="study-highlight-style" bind:value={highlightStyle} onchange={visibility} disabled={!showSentence || columns?.sentence === -1}>
+						<option value="background">Background</option>
+						<option value="underline">Underline</option>
+					</select>
+				</div>
 				<form class="order-settings" onsubmit={event=>{event.preventDefault();void applyOrder();}}>
 					<label for="study-order">Study order</label>
 					<select id="study-order" bind:value={draftOrder} disabled={busy || savingBookmark}>
@@ -445,7 +455,7 @@
 								<button type="button" class="meaning-toggle quiet" aria-expanded={expanded} aria-controls={'study-meaning-'+entry.index} onclick={()=>toggleMeaning(entry.index)}>{expanded ? 'Show less' : 'Show all meanings'} <Icon name="chevron" size={14}/></button>
 							{/if}
 						{/if}
-						{#if showSentence && entry.sentence}<p class="example" lang="ja">{#each sentenceParts(entry.sentence,entry.word) as part}{#if part.marked}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</p>{/if}
+						{#if showSentence && entry.sentence}<p class="example" lang="ja" use:studyExample={{sentence:entry.sentence,word:entry.word}}></p>{/if}
 					</article>
 				{/each}
 			</div>
@@ -530,7 +540,9 @@
 	.meaning-toggle { display:flex; justify-content:start; gap:4px; min-height:36px; margin:3px 0 0; padding:4px 0; color:var(--link); font-size:13px; }
 	.meaning-toggle[aria-expanded=true] :global(svg) { transform:rotate(180deg); }
 	.example { border-top:1px solid var(--border); margin:14px 0 0; padding-top:12px; font:var(--reader-font-weight) var(--reader-font-size)/var(--reader-line-height) var(--reader-font); white-space:pre-wrap; }
-	mark { color:var(--text); background:var(--search-match-background); }
+	.highlight-setting { display:grid; gap:8px; border-top:1px solid var(--border); padding-top:16px; }
+	.highlight-setting label { font-size:13px; font-weight:500; }
+	.highlight-setting select { width:100%; min-width:0; }
 	@media (max-width:62rem) {
 		.study-shell { --bottom-space:calc(225px + env(safe-area-inset-bottom)); }
 		footer { display:flex; flex-wrap:wrap; justify-content:space-between; }
