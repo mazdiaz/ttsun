@@ -45,9 +45,13 @@ rem this file safely while the current invocation finishes.
         exit /b 1
     )
 
-    git symbolic-ref --quiet HEAD | findstr /x /c:"refs/heads/main" >nul
-    if errorlevel 1 (
+    rem Read the actual branch instead of relying on a pipe's exit code.
+    set "TTSUN_ON_MAIN="
+    for /f "delims=" %%B in ('git branch --show-current') do if "%%B"=="main" set "TTSUN_ON_MAIN=1"
+    if not defined TTSUN_ON_MAIN (
         echo Please switch the Ttsun repository to main first.
+        echo Current branch, if any:
+        git branch --show-current
         echo This launcher will not switch branches automatically.
         popd
         pause
