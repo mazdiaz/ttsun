@@ -56,3 +56,49 @@ test('respects upstream denials, redirects, content types and size limits',async
 	const oversized=await handleJiten(r,s.env,ctx,async()=>new Response(new Uint8Array(2*1024*1024+1),{headers:{'Content-Type':'application/json'}}));
 	await assert.rejects(()=>oversized.arrayBuffer());
 });
+
+
+test('Static Assets path verifies real RSA-signed Access assertions without ctx.access',async()=>{
+	const s=setup();
+	const issuer='https://test-team.cloudflareaccess.com';
+	const env={...s.env,ACCESS_ISSUER:issuer};
+	const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+	const publicKey={...await crypto.subtle.exportKey('jwk',keys.publicKey),kid:'test-key',alg:'RS256',use:'sig'};
+	const enc=(v)=>Buffer.from(JSON.stringify(v)).toString('base64url');
+	const now=Math.floor(Date.now()/1000);
+	const claims={iss:issuer,aud:['test-aud'],email:'owner@example.com',sub:'owner-id',iat:now-10,exp:now+300,type:'app'};
+	async function sign(payload=claims,header={alg:'RS256',kid:'test-key'}) {
+		const data=enc(header)+'.'+enc(payload);
+		const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(data));
+		return data+'.'+Buffer.from(sig).toString('base64url');
+	}
+	const keyFetch=async(url,init)=>{
+		assert.equal(url,issuer+'/cdn-cgi/access/certs');assert.equal(init.redirect,'error');
+		return Response.json({keys:[publicKey]});
+	};
+	let fetched=0;
+	const upstream=async()=>{fetched++;return Response.json({data:{}});};
+	const run=(token,fetchKeys=keyFetch)=>handleJiten(request('/123/detail',{headers:{'Cf-Access-Jwt-Assertion':token,'Cf-Access-Authenticated-User-Email':'forged@example.com'}}),env,{},upstream,fetchKeys);
+	const valid=await sign();
+	assert.equal((await run(valid)).status,200);
+	const [header,payload,signature]=valid.split('.');
+	const invalid=[
+		'fake.token.value',
+		header+'.'+enc({...claims,sub:'tampered'})+'.'+signature,
+		await sign({...claims,iss:'https://other.cloudflareaccess.com'}),
+		await sign({...claims,aud:['wrong']}),
+		await sign({...claims,exp:now-1}),
+		await sign({...claims,nbf:now+60}),
+		await sign({...claims,iat:now+100}),
+		await sign({...claims,email:''}),
+		await sign(claims,{alg:'none',kid:'test-key'}),
+		await sign(claims,{alg:'RS256',kid:'unknown'})
+	];
+	for(const token of invalid) {
+		const r=await run(token);assert.equal(r.status,403);assert.equal(r.headers.get('X-Ttsun-Error'),'access');
+	}
+	assert.equal((await run(valid,async()=>{throw new Error('key server unavailable');})).status,403);
+	assert.equal((await run(valid,async()=>Response.json({keys:[]}))).status,403);
+	assert.equal(fetched,1);
+	assert.deepEqual(s.quotas,[false]);
+});

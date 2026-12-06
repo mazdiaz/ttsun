@@ -1,5 +1,6 @@
 // Only the three existing Ttsun import operations are exposed. This module
 // has no generic URL forwarding, account API, external cover relay or retries.
+import { verifyAccess } from './access.mjs';
 const PREFIX = '/api/jiten';
 const UPSTREAM = 'https://api.jiten.moe/api/media-deck';
 const JSON_MAX = 2 * 1024 * 1024;
@@ -81,16 +82,11 @@ function boundedStream(body, limit) {
 		controller.enqueue(chunk);
 	}}));
 }
-// The only authority is the runtime-provided, verified Access context.
-// Incoming headers, cookies, spoofed email or unsigned JWTs are never trusted.
-export async function handleJiten(request, env, ctx, upstreamFetch=fetch) {
+// Cloudflare-verified native context or a cryptographically verified Access JWT.
+export async function handleJiten(request, env, ctx, upstreamFetch=fetch, keyFetch=fetch) {
 	const url=new URL(request.url);
 	if(!url.pathname.startsWith(PREFIX+'/')) return failure(404,'Not found');
-	if(!env.POLICY_AUD || !ctx.access || ctx.access.aud!==env.POLICY_AUD) return failure(403,'Private Ttsun login required.');
-	try {
-		const identity=await ctx.access.getIdentity();
-		if(typeof identity?.email!=='string' || !identity.email.trim()) return failure(403,'Private Ttsun login required.');
-	} catch {return failure(403,'Private Ttsun login required.');}
+	if(!await verifyAccess(request,env,ctx,keyFetch)) return new Response('Private Ttsun login required.',{status:403,headers:{...NO_STORE,'Content-Type':'text/plain; charset=utf-8','X-Ttsun-Error':'access'}});
 	// Custom header forces cross-origin browsers to preflight; no CORS headers
 	// are ever issued. Reject cross-site and mismatched Origin explicitly.
 	if(request.headers.get('X-Ttsun-Request')!=='1' ||
