@@ -73,7 +73,11 @@ test('Static Assets path verifies real RSA-signed Access assertions without ctx.
 		return data+'.'+Buffer.from(sig).toString('base64url');
 	}
 	const keyFetch=async(url,init)=>{
-		assert.equal(url,issuer+'/cdn-cgi/access/certs');assert.equal(init.redirect,'error');
+		assert.equal(url,issuer+'/cdn-cgi/access/certs');
+		// Model the deployed Workers runtime, which rejects the error mode
+		// unless fetch_redirect_error is enabled.
+		if(init.redirect==='error') throw new TypeError('Invalid redirect value');
+		assert.equal(init.redirect,'manual');
 		return Response.json({keys:[publicKey]});
 	};
 	let fetched=0;
@@ -99,6 +103,20 @@ test('Static Assets path verifies real RSA-signed Access assertions without ctx.
 	}
 	assert.equal((await run(valid,async()=>{throw new Error('key server unavailable');})).status,403);
 	assert.equal((await run(valid,async()=>Response.json({keys:[]}))).status,403);
+	// Even a redirect containing a valid matching key must never authorize
+	// the request, and its Location must never be fetched.
+	for(const status of [301,302,303,307,308]) {
+		let keyRequests=0;
+		const denied=await run(valid,async(url,init)=>{
+			keyRequests++;
+			assert.equal(url,issuer+'/cdn-cgi/access/certs');
+			assert.equal(init.redirect,'manual');
+			return new Response(JSON.stringify({keys:[publicKey]}),{status,headers:{Location:'https://untrusted.example/keys','Content-Type':'application/json'}});
+		});
+		assert.equal(denied.status,403);
+		assert.equal(denied.headers.get('X-Ttsun-Access-Code'),'keys-unavailable');
+		assert.equal(keyRequests,1);
+	}
 	// The cookie is accepted only when its own signature and claims validate.
 	const cookieRun=(cookie,header)=>handleJiten(request('/123/detail',{headers:{Cookie:cookie,...(header?{'Cf-Access-Jwt-Assertion':header}:{})}}),env,{},upstream,keyFetch);
 	assert.equal((await cookieRun('other=value; CF_Authorization='+valid)).status,200);
