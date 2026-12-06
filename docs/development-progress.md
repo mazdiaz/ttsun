@@ -203,3 +203,10 @@ ChatGPT applied an initial Figma-based correction on the existing branch, commit
 - Selection spans searches and series. A mixed checkbox shows partial series selection, and deletion confirms the exact chosen titles through the existing atomic transaction.
 - Build `1796540278866` passed the frozen install, Svelte check with zero diagnostics, static build, 95 application tests, four Wrangler-local tests and the Wrangler dry run. A 200% Chromium zoom check and synthetic same-origin update check passed. [Phase 13.8b review and screenshots](phase-13-review/library.md)
 - Live Migaku, live Jiten and hosted acceptance remain pending. The next stage is the dedicated Jiten import page. No hosted deployment was run.
+
+## Phase 13.8c · Dedicated Jiten import
+
+- Implemented approved Option B at `/import/jiten/`. The route separates catalogue search, scope and options, download progress, and local save results. Manual CSV and Jiten use the same fingerprint, worker and atomic save pipeline. Jiten request restrictions and storage schema are retained.
+- Cancellation and a storage connection change wait for any active save to settle before stopping the rest of the batch. Duplicate decisions and partial failures report per-file outcomes.
+- Build `1796542072999` passed the frozen install, Svelte check with zero diagnostics, production build, 103 application tests, four Wrangler-local tests and Wrangler dry run. Chromium zoom at 200% and a synthetic same-origin duplicate check passed. [Phase 13.8c review and screenshots](phase-13-review/jiten.md)
+- Live Migaku, live Jiten and hosted acceptance remain pending. Phase 13.8d is Compact Study. No hosted deployment was run.

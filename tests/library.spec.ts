@@ -34,11 +34,9 @@ test('the Library import menu supports keyboard dismissal and both existing impo
 	await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 	await trigger.press('Enter');
 	await jiten.press('Enter');
-	const dialog = page.getByRole('dialog', { name: 'Import from Jiten' });
-	await expect(dialog).toBeVisible();
-	await page.keyboard.press('Escape');
-	await expect(dialog).toBeHidden();
-	await expect(trigger).toBeFocused();
+	await expect(page).toHaveURL(/\/import\/jiten\/$/);
+	await expect(page.getByRole('heading', { name: 'Import from Jiten', exact: true })).toBeVisible();
+	await page.getByRole('link', { name: 'Back to library', exact: true }).click();
 	await trigger.press('ArrowUp');
 	const csv = page.getByRole('menuitem', { name: 'Import CSV' });
 	await expect(csv).toBeFocused();

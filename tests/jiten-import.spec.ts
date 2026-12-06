@@ -7,7 +7,245 @@ const cors={'access-control-allow-origin':'*','access-control-allow-methods':'GE
 async function openJiten(page: Page) {
 	await page.getByRole('button', { name: 'Import', exact: true }).click();
 	await page.getByRole('menuitem', { name: 'Import from Jiten', exact: true }).click();
+	await expect(page).toHaveURL(/\/import\/jiten\/$/);
+	await expect(page.getByRole('heading', { name: 'Import from Jiten', exact: true })).toBeVisible();
 }
+
+async function returnAfterImport(page: Page) {
+	await expect(page.getByRole('heading', { name: 'Import complete', exact: true })).toBeVisible();
+	const library = page.getByRole('contentinfo').getByRole('link', { name: 'Back to library', exact: true });
+	await expect(library).toHaveCSS('color', 'rgb(255, 255, 255)');
+	await library.click();
+	await expect(page.getByRole('heading', { name: 'Your library', exact: true })).toBeVisible();
+}
+
+async function mockSeries(
+	page: Page,
+	count: number,
+	download: (deckId: number) => Promise<string>,
+	pageSize = 25
+) {
+	await page.route('https://api.jiten.moe/api/media-deck/**', async route => {
+		if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+		const url = new URL(route.request().url());
+		if (url.pathname.endsWith('/700/detail')) {
+			const offset = Number(url.searchParams.get('offset') ?? 0);
+			return route.fulfill({ headers: cors, json: {
+				data: {
+					mainDeck: { deckId: 700, originalTitle: 'Bridge notes', childrenDeckCount: count },
+					subDecks: Array.from({ length: Math.min(pageSize, count - offset) }, (_, i) => ({
+						deckId: 701 + offset + i, originalTitle: 'Volume ' + (offset + i + 1)
+					}))
+				},
+				totalItems: count, pageSize, currentOffset: offset
+			} });
+		}
+		const match = /\/(\d+)\/download$/.exec(url.pathname);
+		if (match) {
+			try {
+				const body = await download(Number(match[1]));
+				await route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/csv' }, body });
+			} catch {
+				await route.abort().catch(() => {});
+			}
+			return;
+		}
+		return route.fulfill({ status: 404, headers: cors });
+	});
+}
+
+async function chooseParts(page: Page) {
+	await page.getByRole('button', { name: 'Paste URL', exact: true }).click();
+	await page.getByLabel('Jiten media URL or deck ID').fill('700');
+	await page.getByRole('button', { name: 'Find title', exact: true }).click();
+	await page.getByRole('radio', { name: 'Select volumes / episodes', exact: true }).check();
+}
+
+test('mobile Jiten selection stays explicit across pages and cancellation during downloads saves nothing', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	let release!: () => void;
+	const hold = new Promise<void>(resolve => { release = resolve; });
+	await mockSeries(page, 12, async id => {
+		if (id === 702) await hold;
+		return 'Word,ExampleSentence\n橋' + id + ',橋を渡った。';
+	}, 6);
+	await page.goto('/');
+	try {
+		await openJiten(page);
+		await chooseParts(page);
+		await expect(page.getByRole('button', { name: 'Import 0 selected', exact: true })).toBeDisabled();
+		await page.getByRole('button', { name: 'Load more parts' }).click();
+		await expect(page.getByRole('list', { name: 'Volumes and episodes' }).getByRole('listitem')).toHaveCount(12);
+		for (let i = 1; i <= 10; i++) await page.getByRole('checkbox', { name: 'Volume ' + i, exact: true }).check();
+		await expect(page.getByRole('checkbox', { name: 'Volume 11', exact: true })).toBeDisabled();
+		await expect(page.getByRole('button', { name: 'Import 10 selected', exact: true })).toBeEnabled();
+		await page.getByRole('button', { name: 'Clear', exact: true }).click();
+		await expect(page.getByRole('checkbox', { name: 'Volume 11', exact: true })).toBeEnabled();
+		for (const part of [1, 2]) await page.getByRole('checkbox', { name: 'Volume ' + part, exact: true }).check();
+		await page.getByRole('button', { name: 'Import 2 selected', exact: true }).click();
+		await expect(page.getByRole('progressbar', { name: 'Downloads completed' })).toHaveAttribute('value', '1');
+		await expect(page.getByRole('progressbar', { name: 'Downloads completed' })).toHaveAttribute('max', '2');
+		await expect(page.getByRole('link', { name: 'Back to library', exact: true })).toHaveCount(0);
+		expect(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(false);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+		await page.getByRole('button', { name: 'Cancel request', exact: true }).click();
+		await expect(page.getByRole('heading', { name: 'Import cancelled', exact: true })).toBeVisible();
+		await expect(page.getByRole('status')).toContainText('Imported 0 of 2');
+		expect(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true);
+	} finally { release(); }
+	await page.getByRole('contentinfo').getByRole('link', { name: 'Back to library' }).click();
+	await expect(page.getByText('0 collections', { exact: true })).toBeVisible();
+});
+
+for (const cancel of [false, true]) {
+	test(cancel ? 'cancelling local import keeps the earlier commit and leaves pending files unsaved' :
+		'local import reports an earlier save, a skipped duplicate and an invalid CSV separately', async ({ page }) => {
+		const existing = 'Word,ExampleSentence\n橋,橋を渡った。';
+		await mockSeries(page, 3, async id => id === 702 ? existing : id === 703 ?
+			'WrongHeader\ninvalid' : 'Word,ExampleSentence\n川,川を渡った。');
+		await page.goto('/');
+		await page.getByLabel('Jiten CSV file').setInputFiles({ name: 'Existing bridge.csv', mimeType: 'text/csv', buffer: Buffer.from(existing) });
+		await expect(page.getByRole('link', { name: 'Existing bridge', exact: true })).toBeVisible();
+		await openJiten(page);
+		await chooseParts(page);
+		for (const part of [1, 2, 3]) await page.getByRole('checkbox', { name: 'Volume ' + part, exact: true }).check();
+		await page.getByRole('button', { name: 'Import 3 selected', exact: true }).click();
+		await expect(page.getByRole('heading', { name: 'This collection already exists' })).toBeVisible();
+		const files = page.getByRole('list', { name: 'Import files' });
+		await expect(files.getByRole('listitem').filter({ hasText: 'Volume 1' })).toContainText('Imported');
+		await expect(files.getByRole('listitem').filter({ hasText: 'Volume 2' })).toContainText('Needs decision');
+		if (cancel) {
+			await page.getByRole('button', { name: 'Cancel import', exact: true }).click();
+			await expect(page.getByRole('heading', { name: 'Import cancelled', exact: true })).toBeVisible();
+			await expect(files.getByRole('listitem').filter({ hasText: 'Cancelled' })).toHaveCount(2);
+		} else {
+			await page.getByRole('button', { name: 'Skip duplicate', exact: true }).click();
+			await expect(page.getByRole('heading', { name: 'Import finished with issues' })).toBeVisible();
+			await expect(page.getByRole('status')).toContainText('Imported 1 of 3 collections · 1 skipped · 1 failed');
+			await expect(files.getByRole('listitem').filter({ hasText: 'Volume 3' })).toContainText('Failed');
+		}
+		await page.getByRole('contentinfo').getByRole('link', { name: 'Back to library' }).click();
+		await expect(page.getByRole('link', { name: 'Existing bridge', exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Open series Bridge notes', exact: true }).click();
+		await expect(page.getByRole('list', { name: 'Collections' }).locator('.book-title')).toHaveText(['Volume 1']);
+	});
+}
+
+test('empty search and a failed download offer recovery and use the local CSV picker', async ({ page }) => {
+	await page.route('https://api.jiten.moe/api/media-deck/**', async route => {
+		const path = new URL(route.request().url()).pathname;
+		if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+		if (path.endsWith('/get-media-decks')) return route.fulfill({ json: { data: [], totalItems: 0, currentOffset: 0, pageSize: 20 }, headers: cors });
+		if (path.endsWith('/123/detail')) return route.fulfill({ json: detail, headers: cors });
+		await route.abort();
+	});
+	await page.goto('/import/jiten/');
+	await page.getByRole('searchbox', { name: 'Search Jiten titles' }).fill('No results');
+	await page.getByRole('button', { name: 'Search Jiten', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'No matching titles', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+	await expect(page.getByRole('searchbox', { name: 'Search Jiten titles' })).toBeFocused();
+	await expect(page.getByRole('searchbox', { name: 'Search Jiten titles' })).toHaveValue('');
+	await page.getByRole('button', { name: 'Paste URL' }).click();
+	await page.getByLabel('Jiten media URL or deck ID').fill('123');
+	await page.getByRole('button', { name: 'Find title' }).click();
+	await page.getByRole('button', { name: 'Import to library', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Could not download from Jiten', exact: true })).toBeVisible();
+	await expect(page.getByRole('alert')).toContainText('browser access policy');
+	await expect(page.getByRole('link', { name: 'Open Jiten to download manually' })).toHaveAttribute('href', 'https://jiten.moe/decks/media/123/detail');
+	await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeEnabled();
+	const [chooser] = await Promise.all([
+		page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Import CSV', exact: true }).click()
+	]);
+	await chooser.setFiles({ name: 'Manual recovery.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+	await returnAfterImport(page);
+	await expect(page.getByRole('link', { name: 'Manual recovery', exact: true })).toBeVisible();
+});
+
+test('a single duplicate can keep the original or save a separate copy with explicit approval', async ({ page }) => {
+	await mockSeries(page, 1, async () => csv);
+	await page.goto('/');
+	await page.getByLabel('Jiten CSV file').setInputFiles({ name: 'Existing title.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+	await expect(page.getByRole('link', { name: 'Existing title', exact: true })).toBeVisible();
+	await openJiten(page);
+	for (const action of ['Skip duplicate', 'Import independent copy']) {
+		await chooseParts(page);
+		await page.getByRole('checkbox', { name: 'Volume 1', exact: true }).check();
+		await page.getByRole('button', { name: 'Import 1 selected', exact: true }).click();
+		await expect(page.getByRole('heading', { name: 'This collection already exists' })).toBeVisible();
+		await page.getByRole('button', { name: action, exact: true }).click();
+		await expect(page.getByRole('heading', { name: 'Import complete', exact: true })).toBeVisible();
+		await expect(page.getByRole('status')).toContainText(action === 'Skip duplicate' ? 'Imported 0 of 1 collection · 1 skipped' : 'Imported 1 of 1 collection');
+		if (action === 'Skip duplicate') await page.getByRole('button', { name: 'Import another', exact: true }).click();
+	}
+	await returnAfterImport(page);
+	await expect(page.getByRole('link', { name: 'Existing title', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Open series Bridge notes', exact: true })).toBeVisible();
+});
+
+for (const connectionChange of [true, false]) {
+	test(connectionChange ? 'a storage connection change lets an in-flight save finish and stops the remaining files' :
+		'Cancel remaining waits for the active transaction and skips the rest of the batch', async ({ page }) => {
+		await mockSeries(page, 2, async id => 'Word,ExampleSentence\n道' + id + ',道を歩いた。');
+		await page.goto('/import/jiten/');
+		await chooseParts(page);
+		for (const part of [1, 2]) await page.getByRole('checkbox', { name: 'Volume ' + part, exact: true }).check();
+		await page.evaluate((disconnect) => {
+			const add = IDBObjectStore.prototype.add;
+			IDBObjectStore.prototype.add = function (value, key) {
+				if (this.name === 'collections') {
+					IDBObjectStore.prototype.add = add;
+					if (disconnect) {
+						this.transaction.db.dispatchEvent(new IDBVersionChangeEvent('versionchange'));
+					} else {
+						let hold = true;
+						window.addEventListener('release-test-transaction', () => { hold = false; }, { once: true });
+						// A pending request keeps the real transaction active while the user clicks Cancel.
+						const keepAlive = () => {
+							if (hold) this.get('keep-transaction-open').onsuccess = keepAlive;
+						};
+						keepAlive();
+					}
+				}
+				return add.call(this, value, key);
+			};
+		}, connectionChange);
+		await page.getByRole('button', { name: 'Import 2 selected', exact: true }).click();
+		if (!connectionChange) {
+			await page.getByRole('button', { name: 'Cancel remaining', exact: true }).click();
+			await expect(page.getByRole('button', { name: 'Stopping after this save…', exact: true })).toBeDisabled();
+			await page.evaluate(() => window.dispatchEvent(new Event('release-test-transaction')));
+		}
+		await expect(page.getByRole('heading', { name: 'Import cancelled', exact: true })).toBeVisible();
+		await expect(page.getByRole('status')).toContainText('Imported 1 of 2');
+		const files = page.getByRole('list', { name: 'Import files' });
+		await expect(files.getByRole('listitem').filter({ hasText: 'Volume 1' })).toContainText('Imported');
+		await expect(files.getByRole('listitem').filter({ hasText: 'Volume 2' })).toContainText('Cancelled');
+		await page.getByRole('contentinfo').getByRole('link', { name: 'Back to library' }).click();
+		await page.getByRole('button', { name: 'Open series Bridge notes', exact: true }).click();
+		await expect(page.getByRole('list', { name: 'Collections' }).locator('.book-title')).toHaveText(['Volume 1']);
+	});
+}
+
+test('a stalled Jiten download times out and leaves local storage untouched', async ({ page }) => {
+	let release!: () => void;
+	const hold = new Promise<void>(resolve => { release = resolve; });
+	await mockSeries(page, 1, async () => { await hold; return csv; });
+	await page.goto('/import/jiten/');
+	try {
+		await chooseParts(page);
+		await page.getByRole('checkbox', { name: 'Volume 1', exact: true }).check();
+		await page.clock.install();
+		await page.getByRole('button', { name: 'Import 1 selected', exact: true }).click();
+		await expect(page.getByRole('heading', { name: 'Downloading vocabulary' })).toBeVisible();
+		await page.clock.fastForward(120000);
+		await expect(page.getByRole('heading', { name: 'Could not download from Jiten' })).toBeVisible();
+		await expect(page.getByRole('alert')).toContainText('The download timed out');
+		await expect(page.getByText('No downloaded files from this attempt were saved.')).toBeVisible();
+	} finally { release(); }
+	await page.getByRole('main').getByRole('link', { name: 'Back to library' }).click();
+	await expect(page.getByText('0 collections', { exact: true })).toBeVisible();
+});
 test('Jiten URL import uses the existing CSV pipeline and preserves source attribution',async({page})=>{
 	let body:unknown;
 	let requests=0;
@@ -37,6 +275,7 @@ test('Jiten URL import uses the existing CSV pipeline and preserves source attri
 	await page.getByLabel('Minimum occurrences',{exact:true}).selectOption('2');
 	await page.getByLabel('Exclude kana-only words').check();
 	await page.getByRole('button',{name:'Import to library',exact:true}).click();
+	await returnAfterImport(page);
 	await expect(page.getByRole('link',{name:'Jiten sample',exact:true})).toBeVisible();
 	expect(body).toMatchObject({format:2,downloadType:6,order:2,excludeKana:true,minOccurrences:2,excludeExampleSentences:false,excludeAllTrackedWords:false});
 	expect(requests).toBe(2);
@@ -58,7 +297,8 @@ test('Jiten errors offer manual fallback and never create partial collections',a
 	await page.getByRole('button',{name:'Find title',exact:true}).click();
 	await expect(page.getByRole('alert')).toContainText('Jiten has limited');
 	await expect(page.getByRole('link',{name:'Open Jiten to download manually'})).toHaveAttribute('href','https://jiten.moe/decks/media/123/detail');
-	await page.getByRole('button',{name:'Close Jiten import',exact:true}).click();
+	await expect(page.getByRole('button', { name: 'Import CSV', exact: true })).toBeEnabled();
+	await page.getByRole('link', { name: 'Back to library', exact: true }).click();
 	await expect(page.getByText('0 collections',{exact:true})).toBeVisible();
 	await page.getByRole('button', { name: 'Import', exact: true }).click();
 	await expect(page.getByRole('menuitem', { name: 'Import CSV', exact: true })).toBeEnabled();
@@ -107,6 +347,7 @@ test('catalogue search uses explicit queries, type filtering, pagination and sin
 	await expect(page.getByRole('button',{name:/検索結果 第二巻/})).toBeVisible();
 	await page.getByRole('button',{name:/検索結果 第二巻/}).click();
 	await page.getByRole('button',{name:'Import to library',exact:true}).click();
+	await returnAfterImport(page);
 	await expect(page.getByRole('link',{name:'検索結果 第二巻',exact:true})).toBeVisible();
 	expect(downloads).toEqual(['/api/media-deck/456/download']);
 	expect(searches).toHaveLength(2);
@@ -138,8 +379,7 @@ test('Jiten parent detail allows selected subdecks and saves permitted covers lo
 	await page.setViewportSize({width:1440,height:900});
 	await page.goto('/');
 	await openJiten(page);
-	const modal=page.getByRole('dialog',{name:'Import from Jiten'});
-	expect((await modal.boundingBox())!.width).toBeGreaterThan(800);
+	expect((await page.getByRole('main').boundingBox())!.width).toBeGreaterThan(800);
 	await page.getByRole('button',{name:'Paste URL',exact:true}).click();
 	await page.getByLabel('Jiten media URL or deck ID').fill('500');
 	await page.getByRole('button',{name:'Find title',exact:true}).click();
@@ -149,6 +389,7 @@ test('Jiten parent detail allows selected subdecks and saves permitted covers lo
 	await page.getByRole('checkbox',{name:'Volume 1',exact:true}).check();
 	await page.getByRole('checkbox',{name:lastTitle,exact:true}).check();
 	await page.getByRole('button',{name:'Import 2 selected',exact:true}).click();
+	await returnAfterImport(page);
 	await page.getByRole('button',{name:'Open series '+seriesName,exact:true}).click();
 	await expect(page.getByRole('link',{name:firstTitle,exact:true})).toBeVisible();
 	await expect(page.getByRole('link',{name:lastTitle,exact:true})).toBeVisible();

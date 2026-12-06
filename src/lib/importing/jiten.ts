@@ -12,7 +12,6 @@ export const JITEN_MEDIA_TYPES = [
 	{value:9,label:'Manga'}, {value:10,label:'Audio'}, {value:11,label:'YouTube'}
 ] as const;
 export type JitenDeck = { id:number; title:string; uniqueWords?:number; alternativeTitle?:string; mediaType?:number; childCount?:number; coverUrl?:string };
-export type JitenImportFile = { file:File; deckId:number; cover?:CoverImage; coverWarning?:string; series?:JitenSeries };
 export type JitenDetail = { deck:JitenDeck; parent?:JitenDeck; children:JitenDeck[]; total:number; nextOffset?:number };
 export type JitenSearchPage = { decks:JitenDeck[]; total:number; offset:number; nextOffset?:number };
 const PAGE_SIZE = 20;
