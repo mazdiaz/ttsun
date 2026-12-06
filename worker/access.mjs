@@ -1,6 +1,6 @@
 // Workers with Static Assets do not receive ctx.access from the internal
 // asset router. Verify the Access assertion against the pinned team JWKS.
-// Do not trust a browser cookie, unverified email header or token-supplied key.
+// Never trust an unsigned cookie, unverified email header or token-supplied key.
 function decode(value) {
 	if(!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Invalid base64url');
 	const padded=value.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-value.length%4)%4);
@@ -27,39 +27,55 @@ async function boundedKeys(response) {
 		throw error;
 	} finally {reader.releaseLock();}
 }
-export async function verifyAccess(request,env,ctx,keyFetch=fetch) {
-	if(!env.POLICY_AUD) return false;
+// Access may omit the assertion header behind an internal router. A browser
+// application cookie is an alternative signed JWT, not a trusted identity.
+function applicationCookie(request) {
+	const values=(request.headers.get('Cookie')??'').split(';').map(v=>v.trim()).filter(v=>v.startsWith('CF_Authorization='));
+	return values.length===1?values[0].slice('CF_Authorization='.length):null;
+}
+// Return only fixed non-sensitive diagnostics. Never include claim values,
+// token material, cookies, keys, upstream error text or personal information.
+export async function checkAccess(request,env,ctx,keyFetch=fetch) {
+	if(!env.POLICY_AUD) return 'configuration';
+	if(ctx?.access) {
+		try {
+			if(ctx.access.aud===env.POLICY_AUD) {
+				const identity=await ctx.access.getIdentity();
+				if(typeof identity?.email==='string' && identity.email.trim()) return 'ok';
+			}
+		} catch { /* Independently verify a signed token if native context is incomplete. */ }
+	}
+	const issuer=env.ACCESS_ISSUER;
+	if(typeof issuer!=='string' || !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer)) return 'configuration';
+	const token=request.headers.get('Cf-Access-Jwt-Assertion') || applicationCookie(request);
+	if(!token) return 'missing-token';
+	if(token.length>16384) return 'malformed-token';
+	let h,p,s,header,claims,signature;
 	try {
-		// Native context is already authenticated by Cloudflare when present.
-		if(ctx?.access) {
-			if(ctx.access.aud!==env.POLICY_AUD) return false;
-			const identity=await ctx.access.getIdentity();
-			return typeof identity?.email==='string' && !!identity.email.trim();
-		}
-		// Static Assets fallback: validate the original signed assertion.
-		const issuer=env.ACCESS_ISSUER;
-		if(typeof issuer!=='string' || !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer)) return false;
-		const token=request.headers.get('Cf-Access-Jwt-Assertion');
-		if(!token || token.length>16384) return false;
 		const parts=token.split('.');
-		if(parts.length!==3) return false;
-		const [h,p,s]=parts;
-		const header=parse(h), claims=parse(p);
-		const now=Math.floor(Date.now()/1000);
-		if(header?.alg!=='RS256' || typeof header.kid!=='string' || !header.kid || header.kid.length>200 || header.crit!==undefined ||
-			claims?.iss!==issuer || !Array.isArray(claims.aud) || !claims.aud.includes(env.POLICY_AUD) ||
-			!Number.isSafeInteger(claims.exp) || claims.exp<=now ||
-			!Number.isSafeInteger(claims.iat) || claims.iat>now+30 || claims.iat>=claims.exp ||
-			(claims.nbf!==undefined && (!Number.isSafeInteger(claims.nbf)||claims.nbf>now)) ||
-			typeof claims.email!=='string' || !claims.email.trim() || typeof claims.sub!=='string' || !claims.sub ||
-			(claims.type!==undefined && claims.type!=='app')) return false;
-		const signature=decode(s);
+		if(parts.length!==3) return 'malformed-token';
+		[h,p,s]=parts;
+		header=parse(h);claims=parse(p);signature=decode(s);
+	} catch {return 'malformed-token';}
+	if(header?.alg!=='RS256' || typeof header.kid!=='string' || !header.kid || header.kid.length>200 || header.crit!==undefined) return 'invalid-header';
+	if(claims?.iss!==issuer) return 'issuer-mismatch';
+	if(!Array.isArray(claims.aud) || !claims.aud.includes(env.POLICY_AUD)) return 'audience-mismatch';
+	const now=Math.floor(Date.now()/1000);
+	if(!Number.isSafeInteger(claims.exp) || claims.exp<=now) return 'expired-token';
+	if(!Number.isSafeInteger(claims.iat) || claims.iat>now+30 || claims.iat>=claims.exp ||
+		(claims.nbf!==undefined && (!Number.isSafeInteger(claims.nbf)||claims.nbf>now))) return 'invalid-lifetime';
+	if(typeof claims.email!=='string' || !claims.email.trim() || typeof claims.sub!=='string' || !claims.sub ||
+		(claims.type!==undefined && claims.type!=='app')) return 'invalid-identity';
+	let jwks;
+	try {
 		const response=await keyFetch(issuer+'/cdn-cgi/access/certs',{redirect:'error',signal:AbortSignal.timeout(5000),headers:{Accept:'application/json'}});
-		const jwks=await boundedKeys(response);
-		const matching=Array.isArray(jwks?.keys)?jwks.keys.filter(key=>key?.kid===header.kid && key.kty==='RSA' && (!key.alg||key.alg==='RS256') && (!key.use||key.use==='sig')):[];
-		if(matching.length!==1) return false;
+		jwks=await boundedKeys(response);
+	} catch {return 'keys-unavailable';}
+	const matching=Array.isArray(jwks?.keys)?jwks.keys.filter(key=>key?.kid===header.kid && key.kty==='RSA' && (!key.alg||key.alg==='RS256') && (!key.use||key.use==='sig')):[];
+	if(matching.length!==1) return 'key-not-found';
+	try {
 		const key=await crypto.subtle.importKey('jwk',matching[0],{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
-		if(key.algorithm.modulusLength<2048) return false;
-		return await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,signature,new TextEncoder().encode(h+'.'+p));
-	} catch {return false;}
+		if(key.algorithm.modulusLength<2048) return 'invalid-key';
+		return await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,signature,new TextEncoder().encode(h+'.'+p))?'ok':'invalid-signature';
+	} catch {return 'invalid-signature';}
 }

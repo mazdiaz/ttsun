@@ -1,6 +1,6 @@
 // Only the three existing Ttsun import operations are exposed. This module
 // has no generic URL forwarding, account API, external cover relay or retries.
-import { verifyAccess } from './access.mjs';
+import { checkAccess } from './access.mjs';
 const PREFIX = '/api/jiten';
 const UPSTREAM = 'https://api.jiten.moe/api/media-deck';
 const JSON_MAX = 2 * 1024 * 1024;
@@ -86,7 +86,8 @@ function boundedStream(body, limit) {
 export async function handleJiten(request, env, ctx, upstreamFetch=fetch, keyFetch=fetch) {
 	const url=new URL(request.url);
 	if(!url.pathname.startsWith(PREFIX+'/')) return failure(404,'Not found');
-	if(!await verifyAccess(request,env,ctx,keyFetch)) return new Response('Private Ttsun login required.',{status:403,headers:{...NO_STORE,'Content-Type':'text/plain; charset=utf-8','X-Ttsun-Error':'access'}});
+	const access=await checkAccess(request,env,ctx,keyFetch);
+	if(access!=='ok') return new Response('Private Ttsun login required.',{status:403,headers:{...NO_STORE,'Content-Type':'text/plain; charset=utf-8','X-Ttsun-Error':'access','X-Ttsun-Access-Code':access}});
 	// Custom header forces cross-origin browsers to preflight; no CORS headers
 	// are ever issued. Reject cross-site and mismatched Origin explicitly.
 	if(request.headers.get('X-Ttsun-Request')!=='1' ||
