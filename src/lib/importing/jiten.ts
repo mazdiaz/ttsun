@@ -55,7 +55,11 @@ async function request(path:string, signal:AbortSignal, body?:object) {
 	}
 	if (response.status===429) throw new Error('Jiten has limited downloads or requests. Respect its limit and try again later.');
 	if (response.status===404) throw new Error('Jiten could not find this title.');
-	if (hosted && response.status===403 && response.headers.get('X-Ttsun-Error')==='access') throw new Error('Private Ttsun could not verify your login. Reload the website and sign in again.');
+	if (hosted && response.status===403 && response.headers.get('X-Ttsun-Error')==='access') {
+		const code=response.headers.get('X-Ttsun-Access-Code')??'unknown';
+		const safeCode=/^[a-z-]{1,32}$/.test(code)?code:'unknown';
+		throw new Error('Private Ttsun could not verify your login ('+safeCode+'). Sign out and sign in again. If it persists, report this code.');
+	}
 	if (hosted && response.status===503) throw new Error('The private Jiten service is temporarily unavailable. Try again later or download the CSV manually.');
 	if (response.status===401 || response.status===403) throw new Error('Jiten did not allow this request. Download the CSV on Jiten instead.');
 	if (!response.ok) throw new Error('Jiten returned an error ('+response.status+'). Check the title or import options.');

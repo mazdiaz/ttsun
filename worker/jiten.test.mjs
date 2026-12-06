@@ -99,6 +99,17 @@ test('Static Assets path verifies real RSA-signed Access assertions without ctx.
 	}
 	assert.equal((await run(valid,async()=>{throw new Error('key server unavailable');})).status,403);
 	assert.equal((await run(valid,async()=>Response.json({keys:[]}))).status,403);
-	assert.equal(fetched,1);
-	assert.deepEqual(s.quotas,[false]);
+	// The cookie is accepted only when its own signature and claims validate.
+	const cookieRun=(cookie,header)=>handleJiten(request('/123/detail',{headers:{Cookie:cookie,...(header?{'Cf-Access-Jwt-Assertion':header}:{})}}),env,{},upstream,keyFetch);
+	assert.equal((await cookieRun('other=value; CF_Authorization='+valid)).status,200);
+	const missing=await cookieRun('other=value');
+	assert.equal(missing.headers.get('X-Ttsun-Access-Code'),'missing-token');
+	assert.equal((await cookieRun('CF_Authorization='+valid+'; CF_Authorization='+valid)).status,403);
+	assert.equal((await cookieRun('CF_Authorization=forged.token.value')).status,403);
+	assert.equal((await cookieRun('CF_Authorization='+valid,'invalid.token.value')).status,403);
+	assert.equal((await run(await sign({...claims,iss:'https://wrong.cloudflareaccess.com'}))).headers.get('X-Ttsun-Access-Code'),'issuer-mismatch');
+	assert.equal((await run(await sign({...claims,aud:['wrong']}))).headers.get('X-Ttsun-Access-Code'),'audience-mismatch');
+	assert.equal((await run(valid,async()=>{throw new Error('private error text');})).headers.get('X-Ttsun-Access-Code'),'keys-unavailable');
+	assert.equal(fetched,2);
+	assert.deepEqual(s.quotas,[false,false]);
 });
