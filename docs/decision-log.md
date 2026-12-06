@@ -57,3 +57,7 @@ Update this log for significant decisions; mark superseded decisions rather than
 D31: Owner approved backup/restore, collection search, bookmarks and vertical reading as the next foundational feature set after confirming no problems so far in hosted daily use. Implement incrementally. Proposed ordering and safe restore semantics are documented in the roadmap; no automatic production or preview deployment.
 
 D32: Owner authorized future GitHub merges without individual confirmation. Merge reviewed implementation after CI passes; do not bypass failing checks. Hosted preview and production deployments remain separately authorized. This supersedes the per-merge approval requirement in D27/D30 only.
+
+## Phase 13 decisions (2026-12-06)
+
+D33: Owner selected hybrid library controls (C), dedicated Jiten import (B), compact editorial Study cards (B), and continued reader/settings/design consolidation. [Phase 13 specification](13-design-spec.md) is the working visual implementation baseline, superseding Phase 9 visual targets only where inconsistent. Existing functionality and architecture remain authoritative. Preserve native reader gutters, CSS amber highlights, actual font stacks and data. Consolidated sizing and responsive rules are working implementation choices subject to verified accessibility/performance/Migaku adjustments. Owner authorized preparing the specification and Codex handoff; rendered application acceptance remains outstanding. D32 CI/merge and separate hosted deployment gates still apply.
