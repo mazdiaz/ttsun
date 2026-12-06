@@ -5,7 +5,7 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
-	import { BLOCKED_STORAGE, CLOSED_STORAGE, commitImport, findDuplicate, openCollections, storageError, type Collection, type CollectionsDatabase, type CoverImage } from '$lib/collections/database';
+	import { BLOCKED_STORAGE, CLOSED_STORAGE, commitImport, findDuplicate, openCollections, storageError, type Collection, type CollectionsDatabase, type CoverImage, type JitenSeries } from '$lib/collections/database';
 	import CollectionList from '$lib/collections/CollectionList.svelte';
 	import StorageStatus from '$lib/collections/StorageStatus.svelte';
 	import { readLibrary, type LibraryCollection } from '$lib/collections/library';
@@ -22,8 +22,9 @@
 		jitenDeckId?: number;
 		cover?: CoverImage;
 		coverWarning?: string;
+		series?: JitenSeries;
 	}
-	type PendingFile = { file:File; deckId?:number; cover?:CoverImage; coverWarning?:string };
+	type PendingFile = { file:File; deckId?:number; cover?:CoverImage; coverWarning?:string; series?:JitenSeries };
 
 	let database = $state.raw<CollectionsDatabase>();
 	let channel: BroadcastChannel | undefined;
@@ -101,7 +102,7 @@
 		const next = pendingFiles.shift();
 		if (next && database && available) {
 			bulkIndex++;
-			start(next.file,next.deckId,next.cover,next.coverWarning);
+			start(next.file,next.deckId,next.cover,next.coverWarning,next.series);
 		} else {
 			notice = `Imported ${bulkImported} of ${bulkTotal} CSV files.` +
 				(bulkSkipped ? ` ${bulkSkipped} skipped.` : '') +
@@ -122,7 +123,7 @@
 		bulkTotal = files.length > 1 ? files.length : 0;
 		bulkIndex = bulkTotal ? 1 : 0;
 		pendingFiles = files.slice(1);
-		start(files[0].file,files[0].deckId,files[0].cover,files[0].coverWarning);
+		start(files[0].file,files[0].deckId,files[0].cover,files[0].coverWarning,files[0].series);
 	}
 
 	function skipDuplicate() {
@@ -158,7 +159,7 @@
 		duplicate = undefined;
 		const data = current.parsed;
 		try {
-			const result = await commitImport(database, data, current.filename, current.fingerprint, current.allowCopy, current.jitenDeckId, current.cover);
+			const result = await commitImport(database, data, current.filename, current.fingerprint, current.allowCopy, current.jitenDeckId, current.cover, current.series);
 			if (job !== current) return;
 			if (result.type === 'duplicate') {
 				showDuplicate(result.collection);
@@ -213,7 +214,7 @@
 		activeFilename = '';
 	}
 
-	function start(file: File, jitenDeckId?: number, cover?:CoverImage, coverWarning?:string) {
+	function start(file: File, jitenDeckId?: number, cover?:CoverImage, coverWarning?:string, series?:JitenSeries) {
 		if (!database || job) return;
 		const connection = database;
 		activeFilename = file.name;
@@ -228,7 +229,7 @@
 			bulkTotal = bulkIndex = 0;
 			return;
 		}
-		const current: Job = { filename: file.name, worker, allowCopy: false, jitenDeckId, cover, coverWarning };
+		const current: Job = { filename: file.name, worker, allowCopy: false, jitenDeckId, cover, coverWarning, series };
 		job = current;
 		phase = 'checking';
 		worker.onerror = (event) => {

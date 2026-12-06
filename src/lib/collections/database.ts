@@ -9,6 +9,8 @@ export interface Bookmark {
 }
 export const MAX_BOOKMARKS = 1000;
 
+export interface JitenSeries { id:number; title:string; partTitle?:string; }
+
 export interface Collection {
 	id: string;
 	title: string;
@@ -27,6 +29,7 @@ export interface Collection {
 	bookmarks?: Bookmark[];
 	studyPosition?: { index: number; updatedAt: number };
 	jitenDeckId?: number;
+	jitenSeries?: JitenSeries;
 }
 
 export interface CoverImage {
@@ -122,7 +125,8 @@ export async function commitImport(
 	fingerprint: string,
 	allowCopy: boolean,
 	jitenDeckId?: number,
-	cover?: CoverImage
+	cover?: CoverImage,
+	jitenSeries?: JitenSeries
 ): Promise<{ type: 'saved' | 'duplicate'; collection: Collection }> {
 	const importedAt = Date.now();
 	const id = crypto.randomUUID();
@@ -139,6 +143,7 @@ export async function commitImport(
 		counts,
 		lastMode: counts.sentence > 0 ? 'sentence' : 'vocabulary',
 		...(jitenDeckId !== undefined ? {jitenDeckId} : {}),
+		...(jitenSeries ? {jitenSeries} : {}),
 		...(cover ? {hasCover:true as const,coverRevision:importedAt} : {})
 	};
 

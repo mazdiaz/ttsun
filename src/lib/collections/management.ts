@@ -1,5 +1,5 @@
 import { unwrap } from 'idb';
-import { finishTransaction, type CollectionsDatabase, type CoverImage } from './database';
+import { finishTransaction, type CollectionsDatabase, type CoverImage, type JitenSeries } from './database';
 
 export function renameCollection(database: CollectionsDatabase, id: string, title: string) {
 	const trimmed = title.trim();
@@ -43,6 +43,29 @@ export function setCover(database: CollectionsDatabase, id: string, image?: Cove
 			delete current.hasCover;
 			await Promise.all([covers.delete(id), collections.put(current)]);
 		}
+		return current;
+	});
+}
+
+
+/** Update only source metadata, automatic title and missing cover. Preserve
+ * existing user renames, covers, bookmarks and all derived text/positions. */
+export function updateJitenDetails(database:CollectionsDatabase,id:string,deckId:number,sourceTitle:string,series?:JitenSeries,cover?:CoverImage) {
+	const tx=database.transaction(['collections','covers'],'readwrite');
+	return finishTransaction(tx,async()=>{
+		const store=tx.objectStore('collections');
+		const current=await store.get(id);
+		if(!current || current.jitenDeckId!==deckId) throw new Error('Jiten source no longer matches this collection.');
+		const oldAuto=current.filename.replace(/\.csv$/i,'').trim();
+		if(current.title===oldAuto) current.title=sourceTitle;
+		if(series) current.jitenSeries=series;
+		else delete current.jitenSeries;
+		if(cover && !current.hasCover) {
+			current.hasCover=true;
+			current.coverRevision=(current.coverRevision??0)+1;
+			await tx.objectStore('covers').put({...cover,collectionId:id});
+		}
+		await store.put(current);
 		return current;
 	});
 }

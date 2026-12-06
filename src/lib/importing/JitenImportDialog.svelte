@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { downloadJitenCsv, jitenUrl, loadJitenDetail, downloadJitenCover, parseJitenId, searchJiten, JITEN_MEDIA_TYPES, mediaTypeLabel, type JitenDeck, type JitenOptions, type JitenSearchPage, type JitenDetail, type JitenImportFile } from './jiten';
+	import type { CoverImage } from '$lib/collections/database';
+	import { downloadJitenCsv, jitenUrl, loadJitenDetail, preferredCover, seriesMetadata, seriesTitle, parseJitenId, searchJiten, JITEN_MEDIA_TYPES, mediaTypeLabel, type JitenDeck, type JitenOptions, type JitenSearchPage, type JitenDetail, type JitenImportFile } from './jiten';
 	let { disabled, onImport }: {disabled:boolean;onImport:(files:JitenImportFile[])=>void} = $props();
 	let dialog = $state<HTMLDialogElement>();
 	let url = $state('');
@@ -114,17 +115,20 @@
 		const targets=[...selectedDecks], options={order,excludeKana,minimum}, withCovers=importCovers;
 		const request=begin('Downloading vocabulary CSV…');
 		const files:JitenImportFile[]=[];
+		const parent=scope==='parts'?deck:detail?.parent;
+		const coverCache=new Map<string,CoverImage|undefined>();
 		try {
 			for (const [i,selected] of targets.entries()) {
 				status='Downloading '+(i+1)+' of '+targets.length+' · '+selected.title;
-				const file=await downloadJitenCsv(selected,options,request.signal);
+				const series=seriesMetadata(selected,parent) ?? (detail?.total && selected.id===deck?.id ? {id:selected.id,title:selected.title} : undefined);
+				const title=seriesTitle(series,selected.title);
+				const file=await downloadJitenCsv({...selected,title},options,request.signal);
 				if(controller!==request || disabled) return;
-				const item:JitenImportFile={file,deckId:selected.id};
-				if(withCovers && selected.coverUrl) {
+				const item:JitenImportFile={file,deckId:selected.id,series};
+				if(withCovers && (selected.coverUrl || parent?.coverUrl)) {
 					status='Preparing cover '+(i+1)+' of '+targets.length;
-					const coverSignal=AbortSignal.any([request.signal,AbortSignal.timeout(8000)]);
-					try { item.cover=await downloadJitenCover(selected,coverSignal); }
-					catch { if(request.signal.aborted) throw new Error('Import cancelled.'); item.coverWarning='Cover unavailable for '+selected.title+'.'; }
+					item.cover=await preferredCover(selected,parent,request.signal,coverCache);
+					if(!item.cover) item.coverWarning='Cover unavailable for '+title+'.';
 				}
 				files.push(item);
 			}
