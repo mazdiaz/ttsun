@@ -2,9 +2,11 @@
 	import { onMount } from 'svelte';
 	import type { Collection, CollectionsDatabase } from './database';
 
-	let { database, collection, localCover }: {
+	let { database, collection, localCover, generatedTitle }: {
 		database: CollectionsDatabase;
 		collection: Collection;
+		// Display-only override for parts within a series. Never changes saved art.
+		generatedTitle?: string;
 		localCover?: { id: string; revision: number | undefined; blob: Blob };
 	} = $props();
 
@@ -14,7 +16,7 @@
 	let frame: HTMLElement;
 	let visible = $state(false);
 	let url = $state('');
-	let coverId = $derived(collection.hasCover ? collection.id : undefined);
+	let coverId = $derived(generatedTitle === undefined && collection.hasCover ? collection.id : undefined);
 	let revision = $derived(collection.coverRevision);
 	let palette = $derived(palettes[paletteIndex(collection.id)]);
 
@@ -62,15 +64,15 @@
 <div
 	class="book-cover"
 	aria-hidden="true"
-	data-cover={url ? 'custom' : 'generated'}
+	data-cover={url && generatedTitle === undefined ? 'custom' : 'generated'}
 	style:--book-color={palette[0]}
 	style:--book-trim={palette[1]}
 	bind:this={frame}
 >
-	{#if url}
+	{#if url && generatedTitle === undefined}
 		<img src={url} alt="" decoding="async" />
 	{:else}
-		<div class="binding"><span class="cover-label">COLLECTION</span><span class="cover-rule"></span><span class="cover-title" dir="auto">{collection.title}</span><span class="cover-rule"></span><span class="cover-brand">Ttsun</span></div>
+		<div class="binding"><span class="cover-label">COLLECTION</span><span class="cover-rule"></span><span class="cover-title" dir="auto">{generatedTitle ?? collection.title}</span><span class="cover-rule"></span><span class="cover-brand">Ttsun</span></div>
 	{/if}
 </div>
 

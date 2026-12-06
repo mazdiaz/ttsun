@@ -90,3 +90,5 @@ Add explicit Select mode with per-book checkboxes, visible-member series selecti
 
 ### Series part labels
 Inside an opened series, use persisted Jiten part labels instead of repeating the full parent name on every card. Remove an exact redundant parent prefix when a child already includes it; use Whole title for the parent import. Do not infer volume numbers from shelf order. Sort by the displayed part label using natural numeric comparison. Part labels wrap rather than being clamped; full titles remain in flat view, link accessibility labels, tooltips, and management. No storage changes or reimport. Regression covers a long parent title, both short and parent-prefixed part labels, numeric order and narrow viewport.
+
+Series cover refinement: reuse the original editorial generated Ttsun cover for child collections inside their series, using the same short part label printed on the cover. The parent series card, whole-title collection and flat shelf still display their saved artwork. This is a display-only override; no covers are removed or replaced, and management can still access them. Verify generated child covers and saved art in flat view.

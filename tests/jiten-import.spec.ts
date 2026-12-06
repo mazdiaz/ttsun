@@ -150,6 +150,9 @@ test('Jiten parent detail allows selected subdecks and saves permitted covers lo
 	const labels=page.getByRole('list',{name:'Collections'}).locator('.book-title');
 	await expect(labels).toHaveText(['Volume 1','Volume 10']);
 	await expect(labels.first()).toHaveCSS('display','block');
+	const shelf=page.getByRole('list',{name:'Collections'});
+	await expect(shelf.locator('.cover-title')).toHaveText(['Volume 1','Volume 10']);
+	await expect(shelf.locator('[data-cover="generated"]')).toHaveCount(2);
 	await expect(page.getByRole('link',{name:lastTitle,exact:true})).toHaveAttribute('title',lastTitle);
 	await page.setViewportSize({width:320,height:700});
 	await expect(labels).toHaveText(['Volume 1','Volume 10']);
@@ -166,6 +169,7 @@ test('Jiten parent detail allows selected subdecks and saves permitted covers lo
 	await page.getByRole('checkbox',{name:'Group series',exact:true}).uncheck();
 	await expect(page.getByRole('link',{name:firstTitle,exact:true})).toBeVisible();
 	await expect(page.getByRole('link',{name:firstTitle,exact:true}).locator('.book-title')).toHaveText(firstTitle);
+	await expect(page.getByRole('link',{name:firstTitle,exact:true}).locator('[data-cover]')).toHaveAttribute('data-cover','custom');
 	await page.reload();
 	await expect(page.getByRole('checkbox',{name:'Group series',exact:true})).not.toBeChecked();
 	await expect(page.getByRole('link',{name:lastTitle,exact:true})).toBeVisible();

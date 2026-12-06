@@ -282,7 +282,7 @@
 					<label class="select-book"><input type="checkbox" aria-label={'Select '+collection.title} checked={chosen.has(collection.id)} onchange={event=>setChosen([collection.id],event.currentTarget.checked)}/> Select</label>
 				{/if}
 				<a class="book-link" href="{base}/reader/?{new URLSearchParams({ id: collection.id })}" aria-label={collection.title} title={collection.title} onclick={event=>{if(selecting){event.preventDefault();setChosen([collection.id],!chosen.has(collection.id));}}}>
-					<div class="cover-frame"><BookCover {database} {collection} localCover={recentCover?.id === collection.id ? recentCover : undefined} /></div>
+					<div class="cover-frame"><BookCover {database} {collection} generatedTitle={insideSeries && collection.jitenSeries?.partTitle ? seriesPartLabel(collection) : undefined} localCover={recentCover?.id === collection.id ? recentCover : undefined} /></div>
 					<span class="book-title" class:series-part-title={insideSeries} dir="auto">{insideSeries ? seriesPartLabel(collection) : collection.title}</span>
 				</a>
 				<div class="book-details">
