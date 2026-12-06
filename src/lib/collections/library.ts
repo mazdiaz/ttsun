@@ -99,8 +99,25 @@ export function groupLibrary(collections:LibraryCollection[]):ShelfItem[] {
 		group.members.push(collection);
 	}
 	for(const group of groups.values()) {
-		group.members.sort((a,b)=>Number(!!a.jitenSeries?.partTitle)-Number(!!b.jitenSeries?.partTitle)||collator.compare(a.jitenSeries?.partTitle??a.title,b.jitenSeries?.partTitle??b.title));
+		group.members.sort((a,b)=>Number(!!a.jitenSeries?.partTitle)-Number(!!b.jitenSeries?.partTitle)||collator.compare(seriesPartLabel(a),seriesPartLabel(b)));
 		group.cover=group.members.find(c=>!c.jitenSeries?.partTitle && c.hasCover)??group.members.find(c=>c.hasCover)??group.members[0];
 	}
 	return items;
+}
+
+
+/** A series header already names the work. Show the actual source part,
+ * never an inferred volume number based on its position on the shelf. */
+export function seriesPartLabel(collection: LibraryCollection): string {
+	const series = collection.jitenSeries;
+	if (!series) return collection.title;
+	if (!series.partTitle) return 'Whole title';
+	const part = series.partTitle.trim();
+	const parent = series.title.trim();
+	// Some Jiten child titles already contain the parent title.
+	if (parent && part.startsWith(parent)) {
+		const suffix = part.slice(parent.length).replace(/^[\s:：\-–—・]+/u, '').trim();
+		if (suffix) return suffix;
+	}
+	return part || collection.title;
 }
