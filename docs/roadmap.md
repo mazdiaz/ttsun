@@ -95,3 +95,7 @@ Series cover refinement: reuse the original editorial generated Ttsun cover for 
 
 ### Series identity header
 Above the opened series shelf, show the same locally saved representative cover as the main series card, full unclamped parent title and imported collection count, with Back to library above. Desktop: 120px-wide cover beside title; narrow mobile: centered 96px cover above title. Reuse BookCover and its generated fallback, no new requests or stored metadata. Child volume covers remain generated with short labels. Extend Jiten regression to check header cover decoding, full title, count, desktop/mobile geometry and reload persistence. Previous PR28 merged with passing CI.
+
+## Phase 13 — UI/UX consolidation (2026-12-06)
+
+Working direction approved through design consolidation; implementation and rendered acceptance pending. See [Phase 13 design specification](13-design-spec.md) and [Codex Desktop handoff](13-codex-handoff.md). 13.0 audit; 13.1 hybrid library/series; 13.2 dedicated Jiten import; 13.3 compact Study; 13.4 reader; 13.5 settings; 13.6 shared theme/responsive consolidation; 13.7 documentation; 13.8 incremental implementation and verification. Preserve Phase 10–12 behavior; no hosted deployment without separate approval.
