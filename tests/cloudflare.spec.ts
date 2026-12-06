@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('serves prerendered routes and preserves reader query parameters on redirects', async ({ request }) => {
 	const paths = [
-		'/', '/reader/', '/settings/', '/control/sentence/1/', '/control/sentence/2/',
+		'/', '/reader/', '/settings/', '/import/jiten/', '/control/sentence/1/', '/control/sentence/2/',
 		'/control/vocabulary/1/', '/control/vocabulary/2/'
 	];
 	for (const path of paths) {
@@ -16,6 +16,7 @@ test('serves prerendered routes and preserves reader query parameters on redirec
 		[`/reader${query}`, `/reader/${query}`],
 		[`/reader/index.html${query}`, `/reader/${query}`],
 		['/settings', '/settings/'],
+		['/import/jiten', '/import/jiten/'],
 		['/control/sentence/2', '/control/sentence/2/']
 	]) {
 		const response = await request.get(path, { maxRedirects: 0 });
