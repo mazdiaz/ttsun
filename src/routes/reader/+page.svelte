@@ -755,7 +755,7 @@
 
 <div class="reader-chrome" bind:this={chrome}>
 	<div class="reader-controls-shell" class:expanded={controlsOpen} class:docked={settingsOpen}>
-	<header class="reader-actions" data-reader-controls>
+	<header class="reader-actions toolbar-actions" data-reader-controls>
 			<a hidden={focusMode} class="control reader-home" href="{base}/" aria-label="Library" title="Back to library" data-sveltekit-reload onclick={(event) => navigate(event, true)}>
 				<Icon name="back" size={17} />
 				<span>Library</span>
@@ -897,7 +897,6 @@
 	}
 	.reader-actions > :is(a, button, .header-actions) { pointer-events: auto; }
 	.reader-actions > button:last-child { margin-inline-start: auto; }
-	.reader-actions :is(.control, button) { min-height: 44px; min-width: 44px; border-radius: 8px; color: var(--link); }
 	.reader-actions .reader-home { min-width: 112px; flex: none; font-size: 13px; }
 	.header-actions { display: flex; gap: 8px; }
 	.expanded .reader-actions {
@@ -998,7 +997,7 @@
 	@media (pointer: coarse) { .ttsun-mode-switch > .ttsun-mode-tab { min-height: 44px; } }
 	@media (max-width: 25rem) {
 		.expanded .reader-actions { padding-inline: 10px; }
-		.reader-actions .reader-home { min-width: 44px; }
+		.reader-actions .reader-home { min-width: var(--touch-target); }
 		.expanded .reader-home span { display: none; }
 		footer { gap: 6px; }
 		.batch-navigation { gap: 4px; }

@@ -213,7 +213,7 @@
 	h1 { margin-bottom: 32px; }
 	.settings-layout { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: 32px; align-items: start; }
 	nav { display: grid; gap: 8px; }
-	nav button { justify-content: start; text-align: start; min-height: 44px; gap: 12px; }
+	nav button { justify-content: start; text-align: start; min-height: var(--touch-target); gap: 12px; }
 	nav button[aria-pressed='true'] { border-color: transparent; background: var(--selected); color: var(--link); }
 	.settings-content { min-width: 0; border-inline-start: 1px solid var(--border); padding-inline-start: 32px; }
 	section { box-sizing: border-box; min-width: 0; }
@@ -225,7 +225,7 @@
 	.typography-heading { margin: 28px 0 20px; padding-top: 24px; border-top: 1px solid var(--border); font-size: 18px; font-weight: 600; }
 	.typography-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 	.typography-controls { min-width: 0; }
-	.preview { padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0; }
+	.preview { padding: 24px; border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--surface); min-width: 0; }
 	.preview h3 { margin: 0 0 24px; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 	.sample { max-width: 100%; min-width: 0; box-sizing: border-box; margin: 0.6rem auto 24px; font-family: var(--reader-font); font-size: var(--reader-font-size); font-weight: var(--reader-font-weight); line-height: var(--reader-line-height); overflow-wrap: anywhere; }
 	.sample p { line-height: var(--reader-line-height); }
@@ -244,6 +244,6 @@
 		.settings-layout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 		.settings-content { border: 0; padding: 0; }
 		nav { display: flex; flex-wrap: wrap; gap: 4px; }
-		nav button { min-height: 44px; gap: 6px; font-size: 13px; }
+		nav button { gap: 6px; font-size: 13px; }
 	}
 </style>
