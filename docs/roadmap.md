@@ -100,4 +100,6 @@ Above the opened series shelf, show the same locally saved representative cover 
 
 Working direction approved through design consolidation. See [Phase 13 design specification](13-design-spec.md) and [Codex Desktop handoff](13-codex-handoff.md). Phase 13.8a established the application baseline and implemented shared control sizing, focus and selection styling. The candidate passed 93 application tests, four Wrangler-local tests and a Wrangler deployment dry run. [Baseline, screenshots and results](phase-13-review/README.md)
 
-Phase 13.8b covers Library and series after the foundation review. Subsequent stages cover dedicated Jiten import, compact Study, Reader, Settings and integration. Rendered acceptance and live Migaku verification are pending. Hosted deployment requires separate approval.
+Phase 13.8b implements the Library and series refinement with the hybrid toolbar, unified Import menu, scoped volume search, list and grid views, and mixed selection. The candidate passed 95 application tests, four Wrangler-local tests and a Wrangler deployment dry run. [Library captures and verification](phase-13-review/library.md)
+
+Phase 13.8c covers dedicated Jiten import. Subsequent stages cover compact Study, Reader, Settings and integration. Rendered acceptance and live Migaku verification are pending. Hosted deployment requires separate approval.
