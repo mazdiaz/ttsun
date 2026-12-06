@@ -1,5 +1,5 @@
 import { prepareCover } from '$lib/collections/cover-image';
-import type { CoverImage } from '$lib/collections/database';
+import type { CoverImage, JitenSeries } from '$lib/collections/database';
 
 // Public Jiten API, one user-selected deck at a time. No key, relay,
 // automatic retries, background fetching, or original media files.
@@ -12,8 +12,8 @@ export const JITEN_MEDIA_TYPES = [
 	{value:9,label:'Manga'}, {value:10,label:'Audio'}, {value:11,label:'YouTube'}
 ] as const;
 export type JitenDeck = { id:number; title:string; uniqueWords?:number; alternativeTitle?:string; mediaType?:number; childCount?:number; coverUrl?:string };
-export type JitenImportFile = { file:File; deckId:number; cover?:CoverImage; coverWarning?:string };
-export type JitenDetail = { deck:JitenDeck; children:JitenDeck[]; total:number; nextOffset?:number };
+export type JitenImportFile = { file:File; deckId:number; cover?:CoverImage; coverWarning?:string; series?:JitenSeries };
+export type JitenDetail = { deck:JitenDeck; parent?:JitenDeck; children:JitenDeck[]; total:number; nextOffset?:number };
 export type JitenSearchPage = { decks:JitenDeck[]; total:number; offset:number; nextOffset?:number };
 const PAGE_SIZE = 20;
 export function mediaTypeLabel(value:number|undefined) {
@@ -109,7 +109,7 @@ async function readJson(response:Response,signal:AbortSignal):Promise<unknown> {
 }
 export async function loadJitenDetail(id:number,signal:AbortSignal,offset=0):Promise<JitenDetail> {
 	const response=await request('/'+id+'/detail'+(offset?'?offset='+offset:''),signal);
-	const data=await readJson(response,signal) as {data?:{mainDeck?:unknown;subDecks?:unknown};totalItems?:unknown;currentOffset?:unknown;pageSize?:unknown}|null;
+	const data=await readJson(response,signal) as {data?:{mainDeck?:unknown;parentDeck?:unknown;subDecks?:unknown};totalItems?:unknown;currentOffset?:unknown;pageSize?:unknown}|null;
 	const main=parseDeck(data?.data?.mainDeck);
 	if (!main || main.id!==id) throw new Error('Jiten could not find this title.');
 	const raw=data?.data?.subDecks;
@@ -119,7 +119,7 @@ export async function loadJitenDetail(id:number,signal:AbortSignal,offset=0):Pro
 	const pageSize=safeInteger(data?.pageSize)&&data.pageSize>0&&data.pageSize<=100?data.pageSize:25;
 	if(data?.currentOffset!==undefined && data.currentOffset!==offset) throw new Error('Jiten returned the wrong subdeck page.');
 	const next=offset+pageSize;
-	return {deck:main,children,total,nextOffset:children.length && next<total?next:undefined};
+	return {deck:main,parent:parseDeck(data?.data?.parentDeck),children,total,nextOffset:children.length && next<total?next:undefined};
 }
 export async function searchJiten(query:string,mediaType:number,offset:number,signal:AbortSignal):Promise<JitenSearchPage> {
 	const title=query.trim();
@@ -169,4 +169,30 @@ export async function downloadJitenCover(deck:JitenDeck,signal:AbortSignal):Prom
 	const cover=await prepareCover(new File([blob],'cover',{type}));
 	signal.throwIfAborted();
 	return cover;
+}
+
+
+export function seriesMetadata(deck:JitenDeck,parent?:JitenDeck):JitenSeries|undefined {
+	if(parent && parent.id!==deck.id) return {id:parent.id,title:parent.title,partTitle:deck.title};
+	if(deck.childCount) return {id:deck.id,title:deck.title};
+}
+export function seriesTitle(series:JitenSeries|undefined,original:string) {
+	if(!series?.partTitle) return original;
+	const normal=(value:string)=>value.normalize('NFKC').toLocaleLowerCase();
+	return normal(original).startsWith(normal(series.title)) ? original : series.title+' — '+original;
+}
+/** Try each distinct permitted image once per explicit operation. Parent
+ * artwork is a fallback, not a fabricated volume-specific cover. */
+export async function preferredCover(deck:JitenDeck,parent:JitenDeck|undefined,signal:AbortSignal,cache=new Map<string,CoverImage|undefined>()) {
+	for(const candidate of [deck,parent]) {
+		if(!candidate?.coverUrl) continue;
+		const key=candidate.coverUrl;
+		if(!cache.has(key)) {
+			try { cache.set(key,await downloadJitenCover(candidate,AbortSignal.any([signal,AbortSignal.timeout(8000)]))); }
+			catch { signal.throwIfAborted(); cache.set(key,undefined); }
+		}
+		signal.throwIfAborted();
+		const image=cache.get(key);
+		if(image) return image;
+	}
 }

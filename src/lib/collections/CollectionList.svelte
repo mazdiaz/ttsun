@@ -1,12 +1,13 @@
 <script lang="ts">
 	import Icon from '$lib/ui/Icon.svelte';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, onDestroy } from 'svelte';
 	import { base } from '$app/paths';
 	import BookCover from './BookCover.svelte';
 	import { prepareCover } from './cover-image';
 	import { storageError, type Collection, type CollectionsDatabase } from './database';
-	import { filterLibrary, readingProgress, readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS, type LibraryCollection, type LibrarySort, type LibraryView } from './library';
-	import { deleteCollection, renameCollection, setCover } from './management';
+	import { filterLibrary, groupLibrary, readingProgress, readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS, type LibraryCollection, type LibrarySort, type LibraryView } from './library';
+	import { loadJitenDetail, preferredCover, seriesMetadata, seriesTitle } from '$lib/importing/jiten';
+	import { deleteCollection, renameCollection, setCover, updateJitenDetails } from './management';
 
 	let { database, collections, lastImportedId, onChange }: {
 		database: CollectionsDatabase;
@@ -19,6 +20,18 @@
 	let sort = $state<LibrarySort>('imported');
 	let view = $state<LibraryView>('grid');
 	let visibleCollections = $derived(filterLibrary(collections, search, sort));
+	let groupSeries = $state(true);
+	let activeSeriesId = $state<number>();
+	let shelfItems = $derived(groupLibrary(visibleCollections));
+	let activeSeries = $derived(shelfItems.find(item=>item.kind==='series' && item.id===activeSeriesId));
+	let displayedCollections = $derived(activeSeries?.kind==='series'?activeSeries.members:visibleCollections);
+	let refreshRequest:AbortController|undefined;
+	onDestroy(()=>refreshRequest?.abort());
+	function changeGrouping(value:boolean) {
+		groupSeries=value;activeSeriesId=undefined;
+		try {localStorage.setItem('ttsun:group-series-v1',value?'1':'0');} catch { /* Session fallback. */ }
+	}
+	$effect(()=>{if(activeSeriesId!==undefined && !activeSeries) activeSeriesId=undefined;});
 	let dialog: HTMLDialogElement;
 	let opener: HTMLButtonElement | undefined;
 	let searchInput = $state<HTMLInputElement>();
@@ -40,6 +53,7 @@
 		const saved = readLibraryPreferences();
 		sort = saved.sort;
 		view = saved.view;
+		try {groupSeries=localStorage.getItem('ttsun:group-series-v1')!=='0';} catch { /* Default grouping. */ }
 	});
 
 	function changeView(value: LibraryView) {
@@ -147,6 +161,24 @@
 		void manage((id) => renameCollection(database, id, title), 'Could not rename the collection.', 'Title saved.');
 	}
 
+	function refreshJitenDetails() {
+		const source=selected;
+		if(!source?.jitenDeckId || busy) return;
+		const deckId=source.jitenDeckId;
+		const request=new AbortController();refreshRequest=request;
+		void manage(async id=>{
+			try {
+				const signal=AbortSignal.any([request.signal,AbortSignal.timeout(30000)]);
+				const detail=await loadJitenDetail(deckId,signal);
+				const series=seriesMetadata(detail.deck,detail.parent)??(detail.total?{id:detail.deck.id,title:detail.deck.title}:undefined);
+				const image=source.hasCover?undefined:await preferredCover(detail.deck,detail.parent,signal);
+				signal.throwIfAborted();
+				const saved=await updateJitenDetails(database,id,deckId,seriesTitle(series,detail.deck.title),series,image);
+				title=saved.title;
+				return saved;
+			} finally {if(refreshRequest===request) refreshRequest=undefined;}
+		},cause=>cause instanceof Error?cause.message:'Could not refresh Jiten details.','Jiten details refreshed.');
+	}
 	function chooseCover(file: File) {
 		let prepared = false;
 		void manage(async (id) => {
@@ -166,6 +198,7 @@
 			<input id="collection-search" type="search" placeholder="Search collections" bind:value={search} bind:this={searchInput} />
 		</div>
 		<div class="display-tools">
+			<label class="group-control"><input type="checkbox" checked={groupSeries} onchange={event=>changeGrouping(event.currentTarget.checked)}/> Group series</label>
 			<label class="visually-hidden" for="collection-sort">Sort collections</label>
 			<select id="collection-sort" value={sort} onchange={(event) => changeSort(event.currentTarget.value)}>
 				{#each SORT_OPTIONS as [value, label]}<option {value}>{label}</option>{/each}
@@ -178,8 +211,7 @@
 	</div>
 
 	{#if !visibleCollections.length}<p class="empty-search" role="status">No matching collections.</p>{/if}
-	<ul class="collections" class:list-view={view === 'list'} aria-label="Collections" data-sveltekit-reload>
-		{#each visibleCollections as collection (collection.id)}
+	{#snippet book(collection:LibraryCollection)}
 			{@const progress = readingProgress(collection)}
 			<li>
 				<a class="book-link" href="{base}/reader/?{new URLSearchParams({ id: collection.id })}" aria-label={collection.title}>
@@ -200,7 +232,32 @@
 					<button class="book-menu icon-button" type="button" aria-label="Manage {collection.title}" aria-haspopup="dialog" title="Manage collection" disabled={busy} onclick={(event) => openManager(collection, event.currentTarget)}><Icon name="more" size={20} /></button>
 				</div>
 			</li>
-		{/each}
+	{/snippet}
+	{#if groupSeries && activeSeries?.kind==='series'}
+		<div class="series-heading">
+			<button type="button" onclick={()=>{activeSeriesId=undefined;}}>Back to library</button>
+			<h3 class="section-heading" dir="auto">{activeSeries.title}</h3>
+			<small class="muted">{activeSeries.members.length} imported collections</small>
+		</div>
+	{/if}
+	<ul class="collections" class:list-view={view === 'list'} aria-label="Collections" data-sveltekit-reload>
+		{#if groupSeries && activeSeriesId===undefined}
+			{#each shelfItems as item (item.key)}
+				{#if item.kind==='book'}
+					{@render book(item.collection)}
+				{:else}
+					<li class="series-card">
+						<button type="button" class="series-link" aria-label={'Open series '+item.title} onclick={()=>{activeSeriesId=item.id;}}>
+							<div class="cover-frame"><BookCover {database} collection={{...item.cover,title:item.title}} /></div>
+							<span class="book-title" dir="auto">{item.title}</span>
+						</button>
+						<small class="muted">{item.members.length} imported {item.members.length===1?'collection':'collections'} · Series</small>
+					</li>
+				{/if}
+			{/each}
+		{:else}
+			{#each displayedCollections as collection (collection.id)}{@render book(collection)}{/each}
+		{/if}
 	</ul>
 {/if}
 
@@ -212,6 +269,7 @@
 	{#if selected}
 		<div class="manage-panel">
 			{#if selected.jitenDeckId}<p class="muted">Source: <a href={"https://jiten.moe/decks/media/"+selected.jitenDeckId+"/detail"} target="_blank" rel="noopener noreferrer">Jiten</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></p>{/if}
+			{#if selected.jitenDeckId}<button type="button" disabled={busy} onclick={refreshJitenDetails}>Refresh Jiten details</button>{/if}
 			<form onsubmit={(event) => { event.preventDefault(); saveTitle(); }}>
 				<label for="collection-title">Collection title</label>
 				<div class="actions">
@@ -270,6 +328,13 @@
 	}
 	.collections li { min-width: 0; }
 	.book-link { display: grid; gap: 0.52rem; color: var(--text); text-decoration: none; }
+	.group-control { display:flex; align-items:center; gap:6px; font-size:13px; white-space:nowrap; }
+	.series-heading { display:grid; justify-items:start; gap:8px; margin-bottom:20px; }
+	.series-heading h3 { margin:0; overflow-wrap:anywhere; }
+	.series-link { display:grid; gap:0.52rem; width:100%; min-width:0; padding:0; border:0; background:none; text-align:start; color:var(--text); }
+	.series-link .cover-frame { margin-inline-end:5px; box-shadow:3px 3px 0 var(--border),6px 6px 0 var(--control-border); border-radius:4px; }
+	.series-card small { display:block; margin-top:6px; font-size:0.78rem; }
+	.list-view .series-link { display:flex; align-items:center; gap:0.7rem; }
 	.book-link:hover .book-title { text-decoration: underline; }
 	.book-title {
 		display: -webkit-box;

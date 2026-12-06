@@ -61,7 +61,8 @@ export function filterLibrary(collections: LibraryCollection[], search: string, 
 	const query = search.trim().normalize('NFKC').toLocaleLowerCase();
 	return collections.filter((collection) =>
 		collection.title.normalize('NFKC').toLocaleLowerCase().includes(query) ||
-		collection.filename.normalize('NFKC').toLocaleLowerCase().includes(query)
+		collection.filename.normalize('NFKC').toLocaleLowerCase().includes(query) ||
+		(collection.jitenSeries?.title.normalize('NFKC').toLocaleLowerCase().includes(query) ?? false)
 	).sort((a, b) => {
 		let order = 0;
 		switch (sort) {
@@ -80,4 +81,26 @@ export function readingProgress(collection: LibraryCollection) {
 	if (!count || position === undefined || (position === 0 && lastOpenedAt === undefined)) return undefined;
 	const entry = Math.min(count, position + 1);
 	return { entry, count, label: `${lastMode === 'sentence' ? 'Sentences' : 'Vocabulary'} ${entry} / ${count}` };
+}
+
+
+export type ShelfItem = {kind:'book';key:string;collection:LibraryCollection} | {kind:'series';key:string;id:number;title:string;members:LibraryCollection[];cover:LibraryCollection};
+export function groupLibrary(collections:LibraryCollection[]):ShelfItem[] {
+	const items:ShelfItem[]=[];
+	const groups=new Map<number,Extract<ShelfItem,{kind:'series'}>>();
+	for(const collection of collections) {
+		const series=collection.jitenSeries;
+		if(!series) { items.push({kind:'book',key:collection.id,collection}); continue; }
+		let group=groups.get(series.id);
+		if(!group) {
+			group={kind:'series',key:'series:'+series.id,id:series.id,title:series.title,members:[],cover:collection};
+			groups.set(series.id,group);items.push(group);
+		}
+		group.members.push(collection);
+	}
+	for(const group of groups.values()) {
+		group.members.sort((a,b)=>Number(!!a.jitenSeries?.partTitle)-Number(!!b.jitenSeries?.partTitle)||collator.compare(a.jitenSeries?.partTitle??a.title,b.jitenSeries?.partTitle??b.title));
+		group.cover=group.members.find(c=>!c.jitenSeries?.partTitle && c.hasCover)??group.members.find(c=>c.hasCover)??group.members[0];
+	}
+	return items;
 }
