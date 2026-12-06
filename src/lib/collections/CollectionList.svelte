@@ -5,7 +5,7 @@
 	import BookCover from './BookCover.svelte';
 	import { prepareCover } from './cover-image';
 	import { storageError, type Collection, type CollectionsDatabase } from './database';
-	import { filterLibrary, groupLibrary, readingProgress, readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS, type LibraryCollection, type LibrarySort, type LibraryView } from './library';
+	import { filterLibrary, groupLibrary, seriesPartLabel, readingProgress, readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS, type LibraryCollection, type LibrarySort, type LibraryView } from './library';
 	import { loadJitenDetail, preferredCover, seriesMetadata, seriesTitle } from '$lib/importing/jiten';
 	import { deleteCollection, deleteCollections, renameCollection, setCover, updateJitenDetails } from './management';
 
@@ -276,13 +276,14 @@
 	{#if !visibleCollections.length}<p class="empty-search" role="status">No matching collections.</p>{/if}
 	{#snippet book(collection:LibraryCollection)}
 			{@const progress = readingProgress(collection)}
+			{@const insideSeries = groupSeries && activeSeriesId !== undefined && collection.jitenSeries?.id === activeSeriesId}
 			<li class:batch-selected={selecting && chosen.has(collection.id)}>
 				{#if selecting}
 					<label class="select-book"><input type="checkbox" aria-label={'Select '+collection.title} checked={chosen.has(collection.id)} onchange={event=>setChosen([collection.id],event.currentTarget.checked)}/> Select</label>
 				{/if}
-				<a class="book-link" href="{base}/reader/?{new URLSearchParams({ id: collection.id })}" aria-label={collection.title} onclick={event=>{if(selecting){event.preventDefault();setChosen([collection.id],!chosen.has(collection.id));}}}>
-					<div class="cover-frame"><BookCover {database} {collection} localCover={recentCover?.id === collection.id ? recentCover : undefined} /></div>
-					<span class="book-title" dir="auto">{collection.title}</span>
+				<a class="book-link" href="{base}/reader/?{new URLSearchParams({ id: collection.id })}" aria-label={collection.title} title={collection.title} onclick={event=>{if(selecting){event.preventDefault();setChosen([collection.id],!chosen.has(collection.id));}}}>
+					<div class="cover-frame"><BookCover {database} {collection} generatedTitle={insideSeries && collection.jitenSeries?.partTitle ? seriesPartLabel(collection) : undefined} localCover={recentCover?.id === collection.id ? recentCover : undefined} /></div>
+					<span class="book-title" class:series-part-title={insideSeries} dir="auto">{insideSeries ? seriesPartLabel(collection) : collection.title}</span>
 				</a>
 				<div class="book-details">
 					<div class="book-meta">
@@ -433,6 +434,8 @@
 		font-size: 0.95rem;
 		font-weight: 650;
 	}
+	/* The part label must never disappear behind the two-line shelf clamp. */
+	.book-title.series-part-title { display:block; -webkit-line-clamp:unset; line-clamp:unset; overflow:visible; }
 	.book-details { display: flex; justify-content: space-between; align-items: start; gap: 0.25rem; margin-top: 0.27rem; }
 	.book-meta { display: grid; gap: 0.2rem; min-width: 0; flex: 1; color: var(--muted); }
 	.book-meta small { font-size: 0.78rem; overflow-wrap: anywhere; }
