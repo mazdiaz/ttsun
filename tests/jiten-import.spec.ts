@@ -113,8 +113,8 @@ test('Jiten parent detail allows selected subdecks and saves permitted covers lo
 	const cover='https://cdn.jiten.moe/501/cover.png';
 	const parent={deckId:500,originalTitle:'Series sample',childrenDeckCount:2,coverName:cover};
 	const children=[{deckId:501,originalTitle:'Volume A',coverName:cover},{deckId:502,originalTitle:'Volume B',coverName:'https://cdn.jiten.moe/502/cover.png'}];
-	// A valid 1px PNG, resized by the normal local cover pipeline.
-	const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4XcAAAAASUVORK5CYII=','base64');
+	// A generated 32×48 RGB PNG with valid chunk checksums.
+	const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAwCAIAAAD/zu84AAAAM0lEQVR4nO3NMQEAMAjAsDGJCODHvwFMwJcKaCK73mX/9A4AAAAAAAAAAAAAAAAAAFhuAHD7AXl++YolAAAAAElFTkSuQmCC','base64');
 	await page.route('https://cdn.jiten.moe/**',route=>route.request().url().includes('/502/')?route.fulfill({status:404,headers:cors}):route.fulfill({status:200,headers:{...cors,'content-type':'image/png'},body:png}));
 	await page.route('https://api.jiten.moe/api/media-deck/**',async route=>{
 		const req=route.request(),url=new URL(req.url());
@@ -148,5 +148,6 @@ test('Jiten parent detail allows selected subdecks and saves permitted covers lo
 	await page.reload();
 	await page.getByRole('button',{name:'Manage Volume A',exact:true}).click();
 	await expect(page.getByRole('img',{name:'Custom cover preview'})).toBeVisible();
+	await expect.poll(()=>page.getByRole('img',{name:'Custom cover preview'}).evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBe(32);
 	await expect(page.getByRole('link',{name:'Jiten',exact:true})).toHaveAttribute('href','https://jiten.moe/decks/media/501/detail');
 });
