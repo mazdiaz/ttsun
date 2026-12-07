@@ -278,8 +278,24 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	await expect(entry(2).locator('.pitch-graph')).toHaveCount(2);
 	await expect(entry(2).locator('.pitch-graph[data-position="0"] polyline')).toHaveAttribute('points','18,29 46,10 74,10 102,10');
 	await expect(entry(2).locator('.pitch-graph[data-position="3"] polyline')).toHaveAttribute('points','18,29 46,10 74,10 102,29');
-	await expect(entry(3).locator('.pitch-graph text')).toHaveText(['き','っ','ぷ']);
-	await expect(entry(4).locator('.pitch-graph text')).toHaveText(['りょ','こ','う']);
+	await expect(entry(3).locator('.pitch-kana')).toHaveCount(3);
+	await expect.poll(()=>entry(3).locator('.pitch-kana').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node,'::before').content))).toEqual(['"き"','"っ"','"ぷ"']);
+	await expect.poll(()=>entry(4).locator('.pitch-kana').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node,'::before').content))).toEqual(['"りょ"','"こ"','"う"']);
+	// Simulate a parser wrapping Japanese text nodes in HTML. The graph must
+	// not contain any parseable kana text nodes, while the vocabulary stays native.
+	const graph=entry(4).locator('.pitch-diagram');
+	await graph.evaluate(node=>{
+		const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
+		const targets:Text[]=[];while(walker.nextNode()){const text=walker.currentNode as Text;if(/[ぁ-ゖァ-ヺ]/u.test(text.data))targets.push(text);}
+		for(const text of targets){const span=document.createElement('span');span.className='migaku-token';span.textContent=text.data;text.replaceWith(span);}
+	});
+	await expect(graph.locator('.migaku-token')).toHaveCount(0);
+	await expect(graph.locator('.pitch-kana').first()).toBeVisible();
+	await expect.poll(()=>graph.locator('.pitch-kana').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node,'::before').content))).toEqual(['"りょ"','"こ"','"う"']);
+	await expect(entry(4).locator('.word')).toContainText('旅');
+	await expect(entry(4).locator('.pitch-graph')).toHaveAccessibleName('りょこう, pitch accent 1, downstep after mora 1');
+	const alignment=await graph.evaluate(node=>Array.from(node.querySelectorAll('.pitch-kana')).map((label,i)=>{const circle=node.querySelectorAll('svg circle')[i].getBoundingClientRect(),box=label.getBoundingClientRect();return Math.abs(circle.x+circle.width/2-box.x-box.width/2);}));
+	expect(alignment.every(delta=>delta<1)).toBe(true);
 	await expect(entry(4).locator('polyline')).toHaveAttribute('points','18,10 46,29 74,29 102,29');
 	await expect(entry(5).locator('.pitch-graph[data-position="2"] polyline')).toHaveAttribute('points','18,29 46,10 74,29');
 	await expect(entry(6).locator('.pitch-graph')).toHaveCount(0);
