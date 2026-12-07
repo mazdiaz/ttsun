@@ -513,7 +513,8 @@
 								{#if showReading && !hasRuby && entry.reading && entry.reading !== entry.word}<p class="reading" lang="ja" data-study-text={entry.reading}></p>{/if}
 						<!-- Study display text is generated from attributes, not parser-visible
 							     text nodes. Keep actual example sentences in the normal DOM. -->
-							<h2 class="word" lang="ja" aria-label={entry.word} aria-description={showFurigana && hasRuby ? entry.reading : undefined}>{#if showFurigana}{#each ruby as part}{#if part.reading}<ruby><span data-study-text={part.text}></span><rt data-study-text={part.reading}></rt></ruby>{:else}<span data-study-text={part.text}></span>{/if}{/each}{:else}<span data-study-text={entry.word}></span>{/if}</h2>
+							<h2 class="word" lang="ja" aria-label={entry.word} aria-describedby={showFurigana && hasRuby ? 'study-reading-'+entry.index : undefined}>{#if showFurigana}{#each ruby as part}{#if part.reading}<ruby><span data-study-text={part.text}></span><rt data-study-text={part.reading}></rt></ruby>{:else}<span data-study-text={part.text}></span>{/if}{/each}{:else}<span data-study-text={entry.word}></span>{/if}</h2>
+								{#if showFurigana && hasRuby}<span id={'study-reading-'+entry.index} class="visually-hidden" data-study-text={entry.reading}></span>{/if}
 							</div>
 							{#if showPitch && entry.pitchPositions && entry.reading && pitchPatterns(entry.reading,entry.pitchPositions).positions.length}
 								<div class="pitch-block"><PitchGraph reading={entry.reading} positions={entry.pitchPositions}/></div>
