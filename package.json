@@ -15,7 +15,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "playwright test",
     "test:cloudflare": "playwright test --config playwright.cloudflare.config.ts",
-		"test:worker": "node --test worker/jiten.test.mjs worker/sync-prototype/sample.test.mjs"
+		"test:worker": "node --test worker/jiten.test.mjs worker/sync-prototype/sample.test.mjs worker/sync/store.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.61.1",
