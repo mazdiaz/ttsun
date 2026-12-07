@@ -266,16 +266,16 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	await page.getByRole('link',{name:'Pronunciation sample',exact:true}).click();
 	await page.getByRole('link',{name:'Study',exact:true}).click();
 	const entry=(i:number)=>page.getByRole('article',{name:'Study entry '+i,exact:true});
-	await expect(entry(1).locator('.word ruby rt')).toHaveAttribute('data-study-text','た');
+	await expect(entry(1).locator('.word .study-furigana')).toHaveAttribute('data-study-text','た');
 	await expect(entry(1).locator('.reading')).toHaveCount(0);
 	await expect(entry(2).locator('.reading')).toHaveCount(0);
 	await expect(entry(1).locator('.frequency')).toHaveText('150 frequency rank');
 	await expect(entry(1).locator('.occurrences')).toHaveText('38 occurrences');
 	await expect(entry(1).locator('.pitch-graph')).toHaveAttribute('data-position','2');
 	await expect(entry(1).locator('polyline')).toHaveAttribute('points','18,29 46,10 74,29 102,29');
-	await expect(entry(2).locator('.word ruby rt')).toHaveAttribute('data-study-text','かね');
-	await expect(entry(2).locator('.word ruby span')).toHaveAttribute('data-study-text','金');
-	await expect(entry(2).locator('.word ruby rt')).toHaveAttribute('data-study-text','かね');
+	await expect(entry(2).locator('.word .study-furigana')).toHaveAttribute('data-study-text','かね');
+	await expect(entry(2).locator('.word .study-ruby-base')).toHaveAttribute('data-study-text','金');
+	await expect(entry(2).locator('.word .study-furigana')).toHaveAttribute('data-study-text','かね');
 	await expect(entry(2).locator('.pitch-graph')).toHaveCount(2);
 	await expect(entry(2).locator('.pitch-graph[data-position="0"] polyline')).toHaveAttribute('points','18,29 46,10 74,10 102,10');
 	await expect(entry(2).locator('.pitch-graph[data-position="3"] polyline')).toHaveAttribute('points','18,29 46,10 74,10 102,29');
@@ -301,7 +301,7 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	await expect(entry(5).locator('.pitch-graph[data-position="2"] polyline')).toHaveAttribute('points','18,29 46,10 74,29');
 	await expect(entry(6).locator('.pitch-graph')).toHaveCount(0);
 	await expect(entry(6).locator('.frequency')).toHaveCount(0);
-	await expect(entry(7).locator('.word ruby')).toHaveCount(0);
+	await expect(entry(7).locator('.word .study-ruby')).toHaveCount(0);
 	await expect(entry(7).locator('.word')).toHaveAccessibleName('月');
 	await expect(entry(7).locator('.reading')).toHaveAttribute('data-study-text','つき');
 	await expect(entry(7).locator('.pitch-graph')).toHaveCount(0);
@@ -533,10 +533,22 @@ test('study protects native word and furigana presentation while leaving example
 	await page.getByRole('link',{name:'Study',exact:true}).click();
 	const first=page.getByRole('article',{name:'Study entry 1',exact:true});
 	const second=page.getByRole('article',{name:'Study entry 2',exact:true});
-	const reading=first.locator('.word rt');
+	const reading=first.locator('.word .study-furigana');
+	await expect(reading).toBeVisible();
+	// Emulate a global extension setting that hides native furigana.
+	await page.addStyleTag({content:'ruby rt, rt, rp { display: none !important; visibility: hidden !important; }'});
+	await expect(first.locator('.word ruby, .word rt')).toHaveCount(0);
 	await expect(reading).toBeVisible();
 	await expect.poll(()=>reading.evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"た"');
-	await expect.poll(()=>first.locator('.word ruby span').evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"食"');
+	const boxes=await first.locator('.study-ruby').evaluate(node=>{
+		const a=node.querySelector('.study-furigana')!.getBoundingClientRect();
+		const b=node.querySelector('.study-ruby-base')!.getBoundingClientRect();
+		return {height:a.height,above:a.bottom<=b.top+1,centered:Math.abs(a.x+a.width/2-b.x-b.width/2)<1};
+	});
+	expect(boxes.height).toBeGreaterThan(0);
+	expect(boxes.above).toBe(true);
+	expect(boxes.centered).toBe(true);
+	await expect.poll(()=>first.locator('.word .study-ruby-base').evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"食"');
 	await expect.poll(()=>second.locator('.reading').evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"つき"');
 	await expect.poll(()=>first.locator('.meaning').evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"食事をする"');
 	await expect(first.locator('.example')).toHaveText('食べるのが好き。');
