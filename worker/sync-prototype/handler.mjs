@@ -24,7 +24,9 @@ export async function handleSample(request,env,ctx,keyFetch=fetch) {
 	const url=new URL(request.url);
 	// No alternate deployment URLs, no production route, no unauthenticated local bypass.
 	if(url.origin!==HOST || env.SYNC_PROTOTYPE!=='synthetic-only-v1') return json(404,{code:'not-found'});
-	if(url.search || !['/',PATH].includes(url.pathname)) return json(404,{code:'not-found'});
+	// Access can append a query to the landing page after login. Ignore it;
+	// never reflect, parse or persist its contents. API requests remain exact.
+	if(!['/',PATH].includes(url.pathname) || (url.pathname===PATH && url.search)) return json(404,{code:'not-found'});
 	if(await checkAccess(request,env,ctx,keyFetch)!=='ok') return json(403,{code:'access-required'});
 	if(url.pathname==='/') {
 		if(request.method!=='GET') return json(405,{code:'method'});
