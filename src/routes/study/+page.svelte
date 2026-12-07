@@ -513,7 +513,7 @@
 								{#if showReading && !hasRuby && entry.reading && entry.reading !== entry.word}<p class="reading" lang="ja" data-study-text={entry.reading}></p>{/if}
 						<!-- Study display text is generated from attributes, not parser-visible
 							     text nodes. Keep actual example sentences in the normal DOM. -->
-							<h2 class="word" lang="ja" aria-label={entry.word} aria-describedby={showFurigana && hasRuby ? 'study-reading-'+entry.index : undefined}>{#if showFurigana}{#each ruby as part}{#if part.reading}<ruby><span data-study-text={part.text}></span><rt data-study-text={part.reading}></rt></ruby>{:else}<span data-study-text={part.text}></span>{/if}{/each}{:else}<span data-study-text={entry.word}></span>{/if}</h2>
+							<h2 class="word" lang="ja" aria-label={entry.word} aria-describedby={showFurigana && hasRuby ? 'study-reading-'+entry.index : undefined}>{#if showFurigana}{#each ruby as part}{#if part.reading}<span class="study-ruby"><span class="study-furigana" data-study-text={part.reading}></span><span class="study-ruby-base" data-study-text={part.text}></span></span>{:else}<span data-study-text={part.text}></span>{/if}{/each}{:else}<span data-study-text={entry.word}></span>{/if}</h2>
 								{#if showFurigana && hasRuby}<span id={'study-reading-'+entry.index} class="visually-hidden" data-study-text={entry.reading}></span>{/if}
 							</div>
 							{#if showPitch && entry.pitchPositions && entry.reading && pitchPatterns(entry.reading,entry.pitchPositions).positions.length}
@@ -607,7 +607,8 @@
 	.missing { font-size:13px; margin:0; }
 	.study-list { display:grid; gap:12px; }
 	/* Only sentences expose Japanese text nodes to page parsers. Generated
-	   content is plain text, not HTML; keep native ruby layout and ARIA. */
+	   content is plain text, not HTML. Study annotations use ordinary spans
+	   so extension rules targeting ruby/rt cannot hide them. */
 	[data-study-text]::before { content:attr(data-study-text); }
 	article { box-sizing:border-box; min-width:0; border:1px solid var(--border); border-radius:var(--panel-radius); background:var(--surface); padding:12px 16px 16px; scroll-margin-top:68px; overflow-wrap:anywhere; }
 	.pronunciation-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px; }
@@ -630,8 +631,10 @@
 	.bookmark[aria-pressed=true] { color:var(--link); background:var(--selected); }
 	.reading { font:400 14px/1.6 var(--reader-font); color:var(--muted); margin:0; }
 	.word { margin:0 0 8px; font:var(--reader-font-weight) max(24px,calc(var(--reader-font-size) * 1.25))/1.4 var(--reader-font); }
-	.word rt { font:400 .48em/1.2 var(--reader-font); color:var(--muted); }
-	.word ruby { ruby-align:center; }
+	.word > span { display:inline-block; vertical-align:bottom; }
+	.word > .study-ruby { display:inline-grid; grid-template-columns:minmax(0,auto); text-align:center; vertical-align:bottom; max-width:100%; }
+	.study-furigana { display:block; font:400 .48em/1.2 var(--reader-font); color:var(--muted); }
+	.study-ruby-base { display:block; }
 	.meaning { color:var(--text); font-size:15px; line-height:1.5; white-space:pre-wrap; margin:4px 0 0; }
 	.meaning-toggle { display:flex; justify-content:start; gap:4px; min-height:36px; margin:3px 0 0; padding:4px 0; color:var(--link); font-size:13px; }
 	.meaning-toggle[aria-expanded=true] :global(svg) { transform:rotate(180deg); }
