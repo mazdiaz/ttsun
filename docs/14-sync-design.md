@@ -1,6 +1,6 @@
 # Phase 14.4 — Private local-first synchronization proposal
 
-Status: architecture proposal for owner review; no application implementation, cloud resources, billing changes, data upload or deployment. Based on current main (3476e63).
+Status: architecture approved; [synthetic prototype candidate](14-sync-prototype.md) under review. No real library implementation, cloud resources, billing changes, data upload or deployment. Based on current main (3476e63).
 
 ## Goal
 
