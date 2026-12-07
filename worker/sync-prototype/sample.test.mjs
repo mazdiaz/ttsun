@@ -45,6 +45,12 @@ test('prototype is off by default and rejects unauthorized, cross-origin and arb
 		assert.equal((await handleSample(request(),env,{})).status,403);
 		assert.equal((await handleSample(request('/',{method:'POST'}),env,ctx)).status,405);
 		assert.equal((await handleSample(request(PATH+'?anything=1'),env,ctx)).status,404);
+		assert.equal((await handleSample(request('/?synthetic-login-query=1'),env,{})).status,403);
+		const landing=await handleSample(request('/?synthetic-login-query=1'),env,ctx);
+		assert.equal(landing.status,200);
+		assert.match(landing.headers.get('Content-Type'),/text\/html/);
+		assert.doesNotMatch(await landing.text(),/synthetic-login-query/);
+		assert.equal((await handleSample(request('/?synthetic-login-query=1',{method:'POST'}),env,ctx)).status,405);
 		assert.equal((await handleSample(write(op(),{Origin:LOCAL}),env,ctx)).status,403);
 		assert.equal((await handleSample(write(op(),{'Sec-Fetch-Site':'cross-site'}),env,ctx)).status,403);
 		assert.equal((await handleSample(new Request(HOST+PATH),env,ctx)).status,403);
