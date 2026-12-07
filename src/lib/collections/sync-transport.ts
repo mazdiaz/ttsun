@@ -35,7 +35,10 @@ export function validCommand(v: unknown): v is Command {
 	}
 }
 const messages: Record<string, string> = {
-	'not-found': 'Cloud sync is not enabled on this site yet.',
+	'sync-disabled': 'Cloud sync is not enabled on this site yet.',
+	'not-found': 'The cloud sync endpoint or collection was not found.',
+	'missing-upload': 'The upload stage is missing. Retry the same collection.',
+	'invalid-commit-body': 'The cloud rejected the upload completion request.',
 	'access-required': 'Sign in to the private Ttsun website again.',
 	'same-origin-required': 'The connection could not be authorized.',
 	'collection-conflict': 'A different snapshot of this collection already exists in the cloud. Nothing was overwritten.',
@@ -77,7 +80,7 @@ export async function executeSync(command: Command, signal?: AbortSignal): Promi
 	if (!response.ok) {
 		let code: unknown;
 		try { code = JSON.parse(new TextDecoder().decode(await readBounded(response,8192))).code; } catch { /* Never expose raw response. */ }
-		throw new Error(typeof code === 'string' && Object.hasOwn(messages,code) ? messages[code] : 'Cloud request failed (' + response.status + ').');
+		throw new Error(typeof code === 'string' && Object.hasOwn(messages,code) ? messages[code] + ' (' + command.kind + ')' : 'Cloud request failed (' + command.kind + ', ' + response.status + ').');
 	}
 	if (command.kind === 'get') {
 		if (response.headers.get('Content-Type') !== 'application/octet-stream') throw new Error('Invalid chunk response.');

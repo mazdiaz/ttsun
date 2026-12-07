@@ -73,7 +73,9 @@ test('private transfer API is disabled by default, bounded and rejects unauthori
 	const req=(path,method='GET',body,extra={})=>new Request(host+'/api/sync/v1/'+path,{method,body,headers:{'X-Ttsun-Sync':'collection-v1',...extra}});
 	const a=bytes('日本語'),m=await sample([a]),json={'Content-Type':'application/json'};
 	try{
-		assert.equal((await handleLibrarySync(req('collections'),{},ctx)).status,404);
+		const disabled=await handleLibrarySync(req('collections'),{},ctx);
+		assert.equal(disabled.status,404);
+		assert.equal((await disabled.json()).code,'sync-disabled');
 		assert.equal((await handleLibrarySync(req('collections'),env,{})).status,403);
 		assert.equal((await handleLibrarySync(req('collections?x=1'),env,ctx)).status,404);
 		assert.equal((await handleLibrarySync(req('collections','GET',undefined,{Origin:'http://localhost:5173'}),env,ctx)).status,403);
@@ -83,6 +85,13 @@ test('private transfer API is disabled by default, bounded and rejects unauthori
 		assert.equal(calls,0);
 		assert.equal((await handleLibrarySync(req('begin','POST',JSON.stringify(m),json),env,ctx)).status,200);
 		assert.equal((await handleLibrarySync(req(m.id+'/chunks/0','PUT',a,{'Content-Type':'application/octet-stream'}),env,ctx)).status,200);
+		const nonempty=await handleLibrarySync(req(m.id+'/commit','POST','x'),env,ctx);
+		assert.equal(nonempty.status,400);
+		assert.equal((await nonempty.json()).code,'invalid-commit-body');
+		assert.equal(store.list().collections.length,0);
+		const empty=req(m.id+'/commit','POST',new Uint8Array(0));
+		assert.ok(empty.body);
+		assert.equal((await handleLibrarySync(empty,env,ctx)).status,200);
 		assert.equal((await handleLibrarySync(req(m.id+'/commit','POST'),env,ctx)).status,200);
 		const response=await handleLibrarySync(req(m.id+'/chunks/0'),env,ctx);
 		assert.equal(response.status,200);
