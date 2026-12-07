@@ -29,3 +29,26 @@ PR 51 merged after CI passed. PR 54 was merged despite three browser assertion f
 ### Live acceptance follow-up
 
 Deployment 18 metadata confirms the private acceptance preview has the correct enable flag and new LibrarySync SQLite namespace, separate from prior prototype and Jiten quota. Owner reported connection followed by a misleading disabled error on upload. The generic 404 was mapped to disabled regardless of operation; distinguish actual disabled flag from unknown routes/collection and include command kind in safe errors. Commit now accepts a null body or a stream containing zero bytes, rejecting nonempty bodies before storage. This addresses a likely runtime difference, not a confirmed diagnosis. Retry the same fixture after CI and redeploy; keep the existing namespace to resume staged chunks. Do not upload actual collections until live test passes.
+
+### Live collection acceptance — 2026-12-07
+
+PR #56 merged at `018883373aa991a1b26547cc39b19f0dbc54c558`; its Static build checks workflow completed successfully. Owner reports a successful upload of the disposable Sync Test collection from localhost on PC and download/add on the phone using the existing private acceptance preview. All three vocabulary entries and three sentences were present. The session handoff records that deployment 19 retained deployment 18's LibrarySync namespace. These are owner/session-reported live observations, not independently rerun tests. This closes the initial small-fixture PC-to-phone acceptance gate, not the full collection-sync phase.
+
+### Remaining acceptance plan
+
+Before any real-data upload, export a full local backup in Settings > Data & storage > Export backup, store it privately outside the browser and check the file is present and nonempty. The current backup cap is 128 MiB; if backup fails, stop real-data testing and address backup coverage first. Repeat for any device holding irreplaceable local data. Do not restore over an existing library just to test the backup.
+
+1. With disposable data, verify cancellation before confirmation, repeated upload/download (same UUID remains a single collection), reverse phone-to-PC transfer where a suitable disposable collection can be created, and reconnect/resume. Do not explicitly authorize an independent copy in the fingerprint-duplicate test.
+2. With owner-approved material, select one representative larger collection, record its title, vocabulary/sentence counts and saved cover locally. Use Upload to inspect the exact encoded size before confirmation. Upload, refresh on the phone, Review the cloud row, compare counts/title, then Add collection. Compare cover and representative vocabulary and sentences in the reader. Record encoded size, observed duration and failures without storing private content in GitHub.
+3. Test two or more volumes of one series individually. Verify full titles, series grouping, volume order, counts and covers on both devices. Reconnect/refresh and verify previously added UUIDs are marked present and no new duplicate appears. Existing cloud snapshots remain immutable; no remote cleanup is available yet.
+4. Test quota boundary, corrupted payload, interrupted transfer and conflict cases using synthetic/isolated fixtures first. A failed or cancelled operation must not damage existing local records or committed cloud copies. Confirm offline reading still works. Do not fill the live namespace for a quota test.
+5. Verify the actual Migaku extension in Study mode: protected vocabulary, readings and pitch labels remain visible; only example sentences are parsed. This is a separate pending manual regression.
+
+### Proposed refinement sequence (not implementation approval)
+
+- Keep the 16 MiB encoded collection and 256 MiB committed payload limits until representative sizes are measured. The transfer review is not a library-wide sizing tool; do not treat CSV byte size as encoded snapshot size.
+- Design the next Sync settings screens in Figma first: readable cloud-only titles and volume labels, optional bounded cover previews, local/cloud status, storage usage, batch selection and explicit confirmation, per-item progress and outcomes, and safe cloud-only removal. Keep mobile usability and the Quiet Editorial themes.
+- Inventory currently exposes ID and size rather than a title index; protocol v1 strictly validates the four-field manifest. Plan a backward-compatible metadata/index strategy for already committed snapshots, bounded metadata, and integrity checks against the reviewed payload. No silent overwrites or new implicit uploads. Covers must not require a full collection download merely for browsing.
+- Batch transfer must retain per-collection verification, explicit scope, cancellation/resume and clear partial outcomes. Cloud removal should be independently confirmed and must not delete local copies. Define safe retry and stale-client behavior before enabling deletion.
+- Plan a checked preview deployment helper that preserves the existing namespace, authentication and stable origin. Do not deploy or modify Cloudflare in this documentation change.
+- Gate Phase 14.4d (reading positions and bookmarks) on representative transfer acceptance and an agreed conflict model. Do not use highest position or device wall-clock timestamp as the sole winner. Automatic reconciliation remains a later phase.
