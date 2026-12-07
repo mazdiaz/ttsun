@@ -12,7 +12,7 @@
 	let pendingTitle=$state('');
 	let pendingDownload=$state.raw<Backup>();
 	let duplicate=$state(false), allowCopy=$state(false);
-	let controller:AbortController|undefined;
+	let controller=$state.raw<AbortController|undefined>();
 	let mounted=true;
 	let ready=$state(false);
 	const format=(n:number)=>n<1024*1024?(n/1024).toFixed(1)+' KiB':(n/(1024*1024)).toFixed(1)+' MiB';
@@ -51,9 +51,9 @@
 	}
 	async function run(task:(signal:AbortSignal)=>Promise<void>){
 		if(busy||!connection||!connected)return;
-		busy=true;controller=new AbortController();
-		try{await task(controller.signal);}
-		catch(e){notice(controller.signal.aborted?'Transfer stopped. Retry the same collection to resume.':e instanceof Error?e.message:'Transfer failed.',true);}
+		busy=true;const active=new AbortController();controller=active;
+		try{await task(active.signal);}
+		catch(e){notice(active.signal.aborted?'Transfer stopped. Retry the same collection to resume.':e instanceof Error?e.message:'Transfer failed.',true);}
 		finally{controller=undefined;busy=false;}
 	}
 	async function chooseUpload(collection:Collection){

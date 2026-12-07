@@ -98,8 +98,9 @@ export function directConnection(): SyncConnection {
 export function connectLocal(onClosed: () => void): Promise<SyncConnection> {
 	if (location.origin !== SYNC_LOCAL) return Promise.reject(new Error('Use http://localhost:5173/ for local sync.'));
 	const nonce = crypto.randomUUID();
-	const popup = window.open(SYNC_HOST + SYNC_BRIDGE + '#' + nonce,'_blank');
-	if (!popup) return Promise.reject(new Error('Popup blocked. Allow the popup and reconnect.'));
+	const opened = window.open(SYNC_HOST + SYNC_BRIDGE + '#' + nonce,'_blank');
+	if (!opened) return Promise.reject(new Error('Popup blocked. Allow the popup and reconnect.'));
+	const popup: Window = opened;
 	return new Promise((resolve,reject) => {
 		let ready = false, closed = false, sequence = 0;
 		let pending: { seq:number; resolve:(v:unknown)=>void; reject:(e:Error)=>void; timer:ReturnType<typeof setTimeout> } | undefined;
