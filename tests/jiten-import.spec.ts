@@ -285,7 +285,7 @@ test('Jiten URL import uses the existing CSV pipeline and preserves source attri
 	await page.reload();
 	await page.getByRole('link',{name:'Jiten sample',exact:true}).click();
 	await page.getByRole('link',{name:'Study',exact:true}).click();
-	await expect(page.getByRole('article',{name:'Study entry 1',exact:true})).toContainText('moon');
+	await expect(page.getByRole('article',{name:'Study entry 1',exact:true}).locator('.meaning')).toHaveAttribute('data-study-text','moon');
 	await expect(page.getByRole('article',{name:'Study entry 1',exact:true})).toContainText('8 occurrences');
 });
 test('Jiten errors offer manual fallback and never create partial collections',async({page})=>{

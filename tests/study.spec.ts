@@ -97,7 +97,7 @@ test('study meanings collapse independently and the reader chrome stays at the b
 	const second=page.getByRole('article',{name:'Study entry 2',exact:true});
 	const third=page.getByRole('article',{name:'Study entry 3',exact:true});
 	const fourth=page.getByRole('article',{name:'Study entry 4',exact:true});
-	await expect(first.locator('.meaning')).toHaveAttribute('data-study-text','1. To take, to hold 2. To receive 3. To choose…');
+	await expect(first.locator('.meaning')).toHaveAttribute('data-study-text','1. To take, to hold\n2. To receive\n3. To choose…');
 	await expect(second.locator('.meaning')).toHaveAttribute('data-study-text','to go; to travel; to proceed…');
 	await expect(third.locator('.meaning')).toHaveAttribute('data-study-text','moon, lunar body');
 	await expect(third.getByRole('button',{name:'Show all meanings'})).toHaveCount(0);
@@ -152,7 +152,7 @@ test('study formats flat CSV gloss lists and searches hidden meanings', async ({
 	await expect(second.locator('.meaning')).toHaveAttribute('data-study-text','appearance (shape, form), figure, posture…');
 	await expect(third.locator('.meaning')).toHaveAttribute('data-study-text','moon, lunar body');
 	await expect(third.getByRole('button',{name:'Show all meanings'})).toHaveCount(0);
-	await expect(fourth.locator('.meaning')).toHaveAttribute('data-study-text','1. take, hold 2. receive, accept 3. choose…');
+	await expect(fourth.locator('.meaning')).toHaveAttribute('data-study-text','1. take, hold\n2. receive, accept\n3. choose…');
 	await first.getByRole('button',{name:'Show all meanings'}).click();
 	await expect(first.locator('.meaning')).toHaveAttribute('data-study-text','body, torso, trunk, build, physique, frame, figure, health, constitution');
 	await first.getByRole('button',{name:'Show less'}).click();
