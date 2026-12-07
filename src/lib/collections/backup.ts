@@ -1,7 +1,7 @@
 import { unwrap } from 'idb';
 import { finishTransaction, openCollections, MAX_BOOKMARKS, type Collection, type CollectionsDatabase } from './database';
-import { readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS } from './library';
-import { readReaderPreferences, saveReaderPreferences, THEMES, ORIENTATIONS, JAPANESE_FONTS, FONT_SIZES, FONT_WEIGHTS, LINE_HEIGHTS, ENTRY_SPACINGS, READER_WIDTHS, BATCH_OPTIONS, type ReaderPreferences } from '$lib/reader/preferences';
+import { readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS, DEFAULT_LIBRARY_PREFERENCES } from './library';
+import { readReaderPreferences, saveReaderPreferences, DEFAULT_READER_PREFERENCES, THEMES, ORIENTATIONS, JAPANESE_FONTS, FONT_SIZES, FONT_WEIGHTS, LINE_HEIGHTS, ENTRY_SPACINGS, READER_WIDTHS, BATCH_OPTIONS, type ReaderPreferences } from '$lib/reader/preferences';
 import type { DerivedEntry } from '$lib/importing/csv';
 import type { Mode } from '$lib/prototype/fixtures';
 
@@ -45,19 +45,27 @@ function decode(value: string, type: string) {
 	return new Blob([Uint8Array.from(raw, char => char.charCodeAt(0))], { type });
 }
 
-export async function exportBackup(): Promise<Blob> {
+export async function exportBackup(collectionId?: string): Promise<Blob> {
 	const db = await openCollections();
 	try {
 		const tx = db.transaction([...STORES]);
+		const range = collectionId === undefined ? undefined : IDBKeyRange.bound([collectionId], [collectionId, []], false, true);
 		const [collections, sourceRows, sentences, vocabulary, positions, covers] = await finishTransaction(tx, () => Promise.all([
-			tx.objectStore('collections').getAll(), tx.objectStore('sourceRows').getAll(),
-			tx.objectStore('sentences').getAll(), tx.objectStore('vocabulary').getAll(),
-			tx.objectStore('positions').getAll(), tx.objectStore('covers').getAll()
+			tx.objectStore('collections').getAll(collectionId), tx.objectStore('sourceRows').getAll(range),
+			tx.objectStore('sentences').getAll(range), tx.objectStore('vocabulary').getAll(range),
+			tx.objectStore('positions').getAll(range), tx.objectStore('covers').getAll(collectionId)
 		]));
+		if (collectionId !== undefined) requireValid(collections.length === 1, 'Collection no longer exists.');
+		const selected = collectionId !== undefined;
+		// A transfer is content-only; ordinary backup exports keep all original data.
+		const snapshot = selected ? collections.map(c => {
+			const { bookmarks, studyPosition, lastOpenedAt, lastActivityAt, ...content } = c;
+			return { ...content, lastMode: (c.counts.sentence ? 'sentence' : 'vocabulary') as Mode };
+		}) : collections;
 		const result: Backup = {
-			format: 'ttsun-backup', version: 1, exportedAt: new Date().toISOString(),
-			reader: readReaderPreferences(), library: readLibraryPreferences(),
-			collections, sourceRows, sentences, vocabulary, positions,
+			format: 'ttsun-backup', version: 1, exportedAt: new Date(selected ? collections[0].importedAt : Date.now()).toISOString(),
+			reader: selected ? DEFAULT_READER_PREFERENCES : readReaderPreferences(), library: selected ? DEFAULT_LIBRARY_PREFERENCES : readLibraryPreferences(),
+			collections: snapshot, sourceRows, sentences, vocabulary, positions: selected ? [] : positions,
 			covers: await Promise.all(covers.map(async ({ blob, ...cover }) => ({
 				...cover, type: blob.type, base64: encode(new Uint8Array(await blob.arrayBuffer()))
 			})))
@@ -161,14 +169,20 @@ export async function readBackup(file: File): Promise<Backup> {
 	return data;
 }
 
-export async function restoreBackup(data: Backup, restorePreferences: boolean) {
+export async function restoreBackup(data: Backup, restorePreferences: boolean, transfer = false, allowIndependentCopy = false) {
 	const db: CollectionsDatabase = await openCollections();
 	let restored = 0;
 	try {
 		const tx = db.transaction([...STORES], 'readwrite');
 		await finishTransaction(tx, async () => {
 			const existing = new Set(await tx.objectStore('collections').getAllKeys());
-			const ids = new Set(data.collections.filter(c => !existing.has(c.id)).map(c => c.id));
+			const incoming = data.collections.filter(c => !existing.has(c.id));
+			if (transfer && !allowIndependentCopy) {
+				for (const c of incoming) {
+					if (await tx.objectStore('collections').index('fingerprint').get(c.fingerprint)) throw new Error('Matching collection already exists. Review before keeping an independent copy.');
+				}
+			}
+			const ids = new Set(incoming.map(c => c.id));
 			restored = ids.size;
 			for (const c of data.collections) if (ids.has(c.id)) unwrap(tx.objectStore('collections')).add(c);
 			for (const row of data.sourceRows) if (ids.has(row.collectionId)) unwrap(tx.objectStore('sourceRows')).add(row);
