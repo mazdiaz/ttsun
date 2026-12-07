@@ -23,7 +23,8 @@ async function bounded(request,max){
 export async function handleLibrarySync(request,env,ctx,keyFetch=fetch){
 	const url=new URL(request.url);
 	// Intentionally unavailable until the reviewed private preview is enabled.
-	if(url.origin!==HOST||env.LIBRARY_SYNC_ENABLED!=='collection-transfer-v1'||url.search)return reply(404,{code:'not-found'});
+	if(url.origin!==HOST||url.search)return reply(404,{code:'not-found'});
+	if(env.LIBRARY_SYNC_ENABLED!=='collection-transfer-v1')return reply(404,{code:'sync-disabled'});
 	if(await checkAccess(request,env,ctx,keyFetch)!=='ok')return reply(403,{code:'access-required'});
 	if(request.headers.get('X-Ttsun-Sync')!=='collection-v1'||
 		(request.headers.has('Origin')&&request.headers.get('Origin')!==HOST)||
@@ -42,7 +43,13 @@ export async function handleLibrarySync(request,env,ctx,keyFetch=fetch){
 		action='begin';args=[manifest];
 	}else if(parts.length===2&&uuid(parts[0])){
 		if(parts[1]==='manifest'&&method==='GET'){action='manifest';args=[parts[0]];}
-		else if(parts[1]==='commit'&&method==='POST'&&!request.body){action='commit';args=[parts[0]];}
+		else if(parts[1]==='commit'&&method==='POST'){
+			// Workers may expose a zero-length POST as a non-null stream.
+			// Accept only zero actual bytes, including an empty stream.
+			try{if(request.body)await bounded(request,0);}
+			catch{return reply(400,{code:'invalid-commit-body'});}
+			action='commit';args=[parts[0]];
+		}
 	}else if(parts.length===3&&uuid(parts[0])&&parts[1]==='chunks'&&/^(0|[1-9][0-9]?)$/.test(parts[2])){
 		const index=Number(parts[2]);
 		if(index>=64)return reply(404,{code:'not-found'});
