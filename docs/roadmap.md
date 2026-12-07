@@ -109,3 +109,8 @@ Phase 13.8d covers compact Study. Subsequent stages cover Reader, Settings and i
 ## Phase 14 — Private multi-device access
 
 14.1 Cloudflare Access: configured and owner login confirmed. 14.2 authenticated Jiten integration: candidate implementation and CI pending; protected preview verification required. 14.3 multi-device acceptance (including existing local storage, manual backup transfer, live Migaku). 14.4 optional synchronization only after separate architecture/owner approval.
+
+
+### Phase 14.4 — Synchronization architecture
+
+[Proposed design and delivery gates](14-sync-design.md). Prioritize secure local-to-hosted collection transfer first, then independent positions and bookmarks, later optional auto-sync/preferences/deletion. Architecture review required before implementation or data upload. Hosted Jiten HTTP 418 remains pending developer guidance; sync does not change Jiten behavior.
