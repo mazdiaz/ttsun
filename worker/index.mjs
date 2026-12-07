@@ -1,5 +1,17 @@
 import { DurableObject } from 'cloudflare:workers';
 import { handleJiten } from './jiten.mjs';
+import { handleLibrarySync } from './sync/handler.mjs';
+import { LibraryStore } from './sync/store.mjs';
+
+export class LibrarySync extends DurableObject {
+	constructor(ctx,env){super(ctx,env);this.store=new LibraryStore(ctx.storage.sql,fn=>ctx.storage.transactionSync(fn));}
+	list(){return this.store.list();}
+	begin(manifest){return this.store.begin(manifest);}
+	put(id,index,bytes){return this.store.put(id,index,bytes);}
+	commit(id){return this.store.commit(id);}
+	manifest(id){return this.store.manifest(id);}
+	get(id,index){return this.store.get(id,index);}
+}
 
 // A single personal user is the coordination atom. Keep only the timestamps
 // needed for a rolling minute; no title, CSV, identity or reading data stored.
@@ -22,6 +34,7 @@ export class JitenQuota extends DurableObject {
 export default {
 	async fetch(request,env,ctx) {
 		if(new URL(request.url).pathname.startsWith('/api/jiten/')) return handleJiten(request,env,ctx);
+		if(new URL(request.url).pathname.startsWith('/api/sync/')) return handleLibrarySync(request,env,ctx);
 		return env.ASSETS.fetch(request);
 	}
 };

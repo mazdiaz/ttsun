@@ -7,6 +7,7 @@
 	import { base } from '$app/paths';
 	import StorageStatus from '$lib/collections/StorageStatus.svelte';
 	import BackupPanel from '$lib/collections/BackupPanel.svelte';
+	import SyncPanel from '$lib/collections/SyncPanel.svelte';
 	import { DEFAULT_LIBRARY_PREFERENCES, readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS } from '$lib/collections/library';
 	import AppearanceFields from '$lib/reader/AppearanceFields.svelte';
 	import BatchSizeFields from '$lib/reader/BatchSizeFields.svelte';
@@ -18,7 +19,7 @@
 	let ready = $state(false);
 	let message = $state('');
 	let failure = $state(false);
-	const categories = ['Appearance', 'Mining', 'Library', 'Data & storage', 'About'] as const;
+	const categories = ['Appearance', 'Mining', 'Library', 'Data & storage', 'Sync', 'About'] as const;
 	let category = $state<(typeof categories)[number]>('Appearance');
 	let resetDialog: HTMLDialogElement;
 	let resetButton = $state<HTMLButtonElement>();
@@ -168,6 +169,11 @@
 							</label>
 						</section>
 
+				{:else if category === 'Sync'}
+					<section aria-labelledby="sync-title">
+						<h2 class="section-heading" id="sync-title">Synchronization</h2>
+						<SyncPanel />
+					</section>
 				{:else if category === 'Data & storage'}
 					<section aria-labelledby="storage-title">
 						<h2 class="section-heading" id="storage-title">Data &amp; storage</h2>

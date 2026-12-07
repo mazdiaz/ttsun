@@ -14,7 +14,8 @@
 		"not_found_handling": "none",
 		"binding": "ASSETS",
 		"run_worker_first": [
-			"/api/jiten/*"
+			"/api/jiten/*",
+			"/api/sync/*"
 		]
 	},
 	"previews": {
