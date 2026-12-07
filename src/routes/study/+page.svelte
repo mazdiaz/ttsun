@@ -374,7 +374,7 @@
 		<header class="study-actions toolbar-actions" data-reader-controls>
 			<a hidden={focusMode} class="control study-home" href="{base}/" aria-label="Library" title="Back to library" onclick={leave}><Icon name="back" size={17}/> <span>Library</span></a>
 			{#if collection}
-				<h1 hidden={!controlsOpen} dir="auto" title={collection.title}>{collection.title}</h1>
+				<h1 hidden={!controlsOpen} dir="auto" title={collection.title} aria-label={collection.title} data-study-text={collection.title}></h1>
 				<div class="header-actions" hidden={!controlsOpen}>
 					<button type="button" class="icon-button" aria-label="Search collection" title="Search collection" aria-expanded={panel === 'search'} aria-controls="study-search-panel" disabled={!ready || busy || savingBookmark} onclick={event=>openPanel('search',event.currentTarget)}><Icon name="search"/></button>
 					<button type="button" class="icon-button" aria-label="Bookmarked only" title="Show bookmarked entries only" aria-pressed={onlySaved} disabled={!ready || busy || savingBookmark} onclick={()=>{panel=undefined;jumpOpen=false;void filterSaved(!onlySaved);}}><Icon name="bookmark"/></button>
@@ -478,7 +478,7 @@
 			{#if filtered}
 				<div class="study-filter-summary" role="region" aria-label="Active study filters">
 					<div class="filter-labels">
-						{#if submittedQuery}<p>Search: {submittedQuery}</p>{/if}
+						{#if submittedQuery}<p data-study-text={'Search: '+submittedQuery}></p>{/if}
 						{#if onlySaved}<p>Bookmarked only</p>{/if}
 						{#if order !== 'original' || minimum > 0 || !showKanaOnly}<p class="study-order-summary">{STUDY_ORDERS.find(option=>option.value===order)?.label}{minimum > 0 ? ' · '+minimum+' or more occurrences' : ''}{!showKanaOnly ? ' · Kana-only words hidden' : ''}</p>{/if}
 						<p class="filter-count muted" aria-live="polite">{busy ? 'Updating matches…' : list.length.toLocaleString() + (list.length === 1 ? ' matching entry' : ' matching entries')}</p>
@@ -510,8 +510,11 @@
 						</div>
 						<div class="pronunciation-header">
 							<div class="word-block">
-								{#if showReading && !hasRuby && entry.reading && entry.reading !== entry.word}<p class="reading" lang="ja">{entry.reading}</p>{/if}
-						<h2 class="word" lang="ja" aria-label={entry.word}>{#if showFurigana}{#each ruby as part}{#if part.reading}<ruby>{part.text}<rt>{part.reading}</rt></ruby>{:else}{part.text}{/if}{/each}{:else}{entry.word}{/if}</h2>
+								{#if showReading && !hasRuby && entry.reading && entry.reading !== entry.word}<p class="reading" lang="ja" data-study-text={entry.reading}></p>{/if}
+						<!-- Study display text is generated from attributes, not parser-visible
+							     text nodes. Keep actual example sentences in the normal DOM. -->
+							<h2 class="word" lang="ja" aria-label={entry.word} aria-describedby={showFurigana && hasRuby ? 'study-reading-'+entry.index : undefined}>{#if showFurigana}{#each ruby as part}{#if part.reading}<ruby><span data-study-text={part.text}></span><rt data-study-text={part.reading}></rt></ruby>{:else}<span data-study-text={part.text}></span>{/if}{/each}{:else}<span data-study-text={entry.word}></span>{/if}</h2>
+								{#if showFurigana && hasRuby}<span id={'study-reading-'+entry.index} class="visually-hidden" data-study-text={entry.reading}></span>{/if}
 							</div>
 							{#if showPitch && entry.pitchPositions && entry.reading && pitchPatterns(entry.reading,entry.pitchPositions).positions.length}
 								<div class="pitch-block"><PitchGraph reading={entry.reading} positions={entry.pitchPositions}/></div>
@@ -526,7 +529,7 @@
 						{#if showMeaning && entry.meaning}
 							{@const preview = meaningPreview(entry.meaning)}
 							{@const expanded = expandedMeanings.has(entry.index)}
-							<p class="meaning" id={'study-meaning-'+entry.index}>{expanded ? preview.full : preview.text}{#if preview.expandable && !expanded}…{/if}</p>
+							<p class="meaning" id={'study-meaning-'+entry.index} data-study-text={(expanded ? preview.full : preview.text)+(preview.expandable && !expanded ? '…' : '')}></p>
 							{#if preview.expandable}
 								<button type="button" class="meaning-toggle quiet" aria-expanded={expanded} aria-controls={'study-meaning-'+entry.index} onclick={()=>toggleMeaning(entry.index)}>{expanded ? 'Show less' : 'Show all meanings'} <Icon name="chevron" size={14}/></button>
 							{/if}
@@ -603,6 +606,9 @@
 	.search-actions { display:flex; flex-wrap:wrap; gap:8px; }
 	.missing { font-size:13px; margin:0; }
 	.study-list { display:grid; gap:12px; }
+	/* Only sentences expose Japanese text nodes to page parsers. Generated
+	   content is plain text, not HTML; keep native ruby layout and ARIA. */
+	[data-study-text]::before { content:attr(data-study-text); }
 	article { box-sizing:border-box; min-width:0; border:1px solid var(--border); border-radius:var(--panel-radius); background:var(--surface); padding:12px 16px 16px; scroll-margin-top:68px; overflow-wrap:anywhere; }
 	.pronunciation-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px; }
 	.word-block { flex:0 1 auto; min-width:0; max-width:100%; overflow-wrap:anywhere; }

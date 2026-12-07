@@ -17,17 +17,17 @@ test('study uses original vocabulary rows and CSV context, supports search, fiel
 	await expect(page).toHaveURL(/\/study\//);
 	const first=page.getByRole('article',{name:'Study entry 1',exact:true});
 	const second=page.getByRole('article',{name:'Study entry 2',exact:true});
-	await expect(first).toContainText('かんそく');
+	await expect(first.locator('.reading')).toHaveAttribute('data-study-text','かんそく');
 	await expect(first.locator('.entry-number')).toHaveText('#1');
 	await page.getByRole('button',{name:'Quick settings',exact:true}).click();
-	await expect(first).toContainText('observation');
+	await expect(first.locator('.meaning')).toHaveAttribute('data-study-text','observation');
 	await expect(first.locator('.example')).toHaveText('観測を続けた。');
 	await expect.poll(()=>first.locator('.example').evaluate(node=>Array.from(CSS.highlights.get('ttsun-study-target') ?? []).filter(range=>node.contains(range.startContainer)).map(range=>range.toString()).join(''))).toBe('観測');
-	await expect(second).toContainText('measurement');
-	await expect(second).toContainText('カンソク');
+	await expect(second.locator('.meaning')).toHaveAttribute('data-study-text','measurement');
+	await expect(second.locator('.reading')).toHaveAttribute('data-study-text','カンソク');
 	await expect(page.getByRole('article',{name:'Study entry 3',exact:true}).locator('.example')).toHaveCount(0);
 	await page.getByLabel('Meaning',{exact:true}).uncheck();
-	await expect(first).not.toContainText('observation');
+	await expect(first.locator('.meaning')).toHaveCount(0);
 	await page.getByLabel('Meaning',{exact:true}).check();
 	await page.getByRole('button',{name:'Close quick settings',exact:true}).click();
 	await first.getByRole('button',{name:'Bookmark entry 1',exact:true}).click();
@@ -40,7 +40,7 @@ test('study uses original vocabulary rows and CSV context, supports search, fiel
 	await q.fill('star 29');
 	await page.getByRole('button',{name:'Search',exact:true}).click();
 	await expect(page.getByRole('article')).toHaveCount(1);
-	await expect(page.getByRole('article',{name:'Study entry 33',exact:true})).toContainText('star 29');
+	await expect(page.getByRole('article',{name:'Study entry 33',exact:true}).locator('.meaning')).toHaveAttribute('data-study-text','star 29');
 	await expect(page.getByRole('complementary',{name:'Search collection',exact:true})).toBeHidden();
 	await page.getByRole('button',{name:'Search collection',exact:true}).click();
 	await page.getByRole('button',{name:'Clear search',exact:true}).click();
@@ -61,7 +61,7 @@ test('study works for a word-only collection and never invents fields', async ({
 	await input.setInputFiles({name:'Words.csv',mimeType:'text/csv',buffer:Buffer.from('Word\n月\n空\n')});
 	await page.getByRole('link',{name:'Words',exact:true}).click();
 	await page.getByRole('link',{name:'Study',exact:true}).click();
-	await expect(page.getByRole('article',{name:'Study entry 1',exact:true})).toContainText('月');
+	await expect(page.getByRole('article',{name:'Study entry 1',exact:true}).locator('.word')).toHaveAccessibleName('月');
 	await page.getByRole('button',{name:'Quick settings',exact:true}).click();
 	await expect(page.getByLabel('Meaning',{exact:true})).toBeDisabled();
 	await expect(page.getByLabel('Reading fallback',{exact:true})).toBeDisabled();
@@ -97,20 +97,20 @@ test('study meanings collapse independently and the reader chrome stays at the b
 	const second=page.getByRole('article',{name:'Study entry 2',exact:true});
 	const third=page.getByRole('article',{name:'Study entry 3',exact:true});
 	const fourth=page.getByRole('article',{name:'Study entry 4',exact:true});
-	await expect(first.locator('.meaning')).toHaveText('1. To take, to hold 2. To receive 3. To choose…');
-	await expect(second.locator('.meaning')).toHaveText('to go; to travel; to proceed…');
-	await expect(third.locator('.meaning')).toHaveText('moon, lunar body');
+	await expect(first.locator('.meaning')).toHaveAttribute('data-study-text','1. To take, to hold 2. To receive 3. To choose…');
+	await expect(second.locator('.meaning')).toHaveAttribute('data-study-text','to go; to travel; to proceed…');
+	await expect(third.locator('.meaning')).toHaveAttribute('data-study-text','moon, lunar body');
 	await expect(third.getByRole('button',{name:'Show all meanings'})).toHaveCount(0);
 	await expect(first.locator('.entry-number')).toHaveText('#1');
 	await expect(second.locator('.entry-number')).toHaveText('#2');
 	await first.getByRole('button',{name:'Show all meanings'}).click();
-	await expect(first.locator('.meaning')).toHaveText(long);
+	await expect(first.locator('.meaning')).toHaveAttribute('data-study-text',long);
 	await expect(first.getByRole('button',{name:'Show less'})).toHaveAttribute('aria-expanded','true');
-	await expect(second.locator('.meaning')).not.toContainText('to leave');
+	await expect(second.locator('.meaning')).not.toHaveAttribute('data-study-text',/to leave/);
 	await first.getByRole('button',{name:'Show less'}).click();
-	await expect(first.locator('.meaning')).not.toContainText('To capture');
+	await expect(first.locator('.meaning')).not.toHaveAttribute('data-study-text',/To capture/);
 	await fourth.getByRole('button',{name:'Show all meanings'}).click();
-	await expect(fourth.locator('.meaning')).toHaveText(plain);
+	await expect(fourth.locator('.meaning')).toHaveAttribute('data-study-text',plain);
 	await page.evaluate(()=>window.scrollTo(0,0));
 	for (const width of [390,320,1440]) {
 		await page.setViewportSize({width,height:844});
@@ -148,15 +148,15 @@ test('study formats flat CSV gloss lists and searches hidden meanings', async ({
 	const second=page.getByRole('article',{name:'Study entry 2',exact:true});
 	const third=page.getByRole('article',{name:'Study entry 3',exact:true});
 	const fourth=page.getByRole('article',{name:'Study entry 4',exact:true});
-	await expect(first.locator('.meaning')).toHaveText('body, torso, trunk…');
-	await expect(second.locator('.meaning')).toHaveText('appearance (shape, form), figure, posture…');
-	await expect(third.locator('.meaning')).toHaveText('moon, lunar body');
+	await expect(first.locator('.meaning')).toHaveAttribute('data-study-text','body, torso, trunk…');
+	await expect(second.locator('.meaning')).toHaveAttribute('data-study-text','appearance (shape, form), figure, posture…');
+	await expect(third.locator('.meaning')).toHaveAttribute('data-study-text','moon, lunar body');
 	await expect(third.getByRole('button',{name:'Show all meanings'})).toHaveCount(0);
-	await expect(fourth.locator('.meaning')).toHaveText('1. take, hold 2. receive, accept 3. choose…');
+	await expect(fourth.locator('.meaning')).toHaveAttribute('data-study-text','1. take, hold 2. receive, accept 3. choose…');
 	await first.getByRole('button',{name:'Show all meanings'}).click();
-	await expect(first.locator('.meaning')).toHaveText('body, torso, trunk, build, physique, frame, figure, health, constitution');
+	await expect(first.locator('.meaning')).toHaveAttribute('data-study-text','body, torso, trunk, build, physique, frame, figure, health, constitution');
 	await first.getByRole('button',{name:'Show less'}).click();
-	await expect(first.locator('.meaning')).toHaveText('body, torso, trunk…');
+	await expect(first.locator('.meaning')).toHaveAttribute('data-study-text','body, torso, trunk…');
 	await page.getByRole('button',{name:'Search collection',exact:true}).click();
 	await page.getByLabel('Search study vocabulary').fill('constitution');
 	await page.getByRole('button',{name:'Search',exact:true}).click();
@@ -266,15 +266,16 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	await page.getByRole('link',{name:'Pronunciation sample',exact:true}).click();
 	await page.getByRole('link',{name:'Study',exact:true}).click();
 	const entry=(i:number)=>page.getByRole('article',{name:'Study entry '+i,exact:true});
-	await expect(entry(1).locator('.word ruby rt')).toHaveText('た');
+	await expect(entry(1).locator('.word ruby rt')).toHaveAttribute('data-study-text','た');
 	await expect(entry(1).locator('.reading')).toHaveCount(0);
 	await expect(entry(2).locator('.reading')).toHaveCount(0);
 	await expect(entry(1).locator('.frequency')).toHaveText('150 frequency rank');
 	await expect(entry(1).locator('.occurrences')).toHaveText('38 occurrences');
 	await expect(entry(1).locator('.pitch-graph')).toHaveAttribute('data-position','2');
 	await expect(entry(1).locator('polyline')).toHaveAttribute('points','18,29 46,10 74,29 102,29');
-	await expect(entry(2).locator('.word ruby rt')).toHaveText('かね');
-	await expect(entry(2).locator('.word ruby')).toHaveText('金かね');
+	await expect(entry(2).locator('.word ruby rt')).toHaveAttribute('data-study-text','かね');
+	await expect(entry(2).locator('.word ruby span')).toHaveAttribute('data-study-text','金');
+	await expect(entry(2).locator('.word ruby rt')).toHaveAttribute('data-study-text','かね');
 	await expect(entry(2).locator('.pitch-graph')).toHaveCount(2);
 	await expect(entry(2).locator('.pitch-graph[data-position="0"] polyline')).toHaveAttribute('points','18,29 46,10 74,10 102,10');
 	await expect(entry(2).locator('.pitch-graph[data-position="3"] polyline')).toHaveAttribute('points','18,29 46,10 74,10 102,29');
@@ -292,7 +293,7 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	await expect(graph.locator('.migaku-token')).toHaveCount(0);
 	await expect(graph.locator('.pitch-kana').first()).toBeVisible();
 	await expect.poll(()=>graph.locator('.pitch-kana').evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node,'::before').content))).toEqual(['"りょ"','"こ"','"う"']);
-	await expect(entry(4).locator('.word')).toContainText('旅');
+	await expect(entry(4).locator('.word')).toHaveAccessibleName('旅行');
 	await expect(entry(4).locator('.pitch-graph')).toHaveAccessibleName('りょこう, pitch accent 1, downstep after mora 1');
 	const alignment=await graph.evaluate(node=>Array.from(node.querySelectorAll('.pitch-kana')).map((label,i)=>{const circle=node.querySelectorAll('svg circle')[i].getBoundingClientRect(),box=label.getBoundingClientRect();return Math.abs(circle.x+circle.width/2-box.x-box.width/2);}));
 	expect(alignment.every(delta=>delta<1)).toBe(true);
@@ -301,8 +302,8 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	await expect(entry(6).locator('.pitch-graph')).toHaveCount(0);
 	await expect(entry(6).locator('.frequency')).toHaveCount(0);
 	await expect(entry(7).locator('.word ruby')).toHaveCount(0);
-	await expect(entry(7).locator('.word')).toHaveText('月');
-	await expect(entry(7).locator('.reading')).toHaveText('つき');
+	await expect(entry(7).locator('.word')).toHaveAccessibleName('月');
+	await expect(entry(7).locator('.reading')).toHaveAttribute('data-study-text','つき');
 	await expect(entry(7).locator('.pitch-graph')).toHaveCount(0);
 	await expect(entry(7).locator('.frequency')).toHaveCount(0);
 	await expect(entry(8).locator('.pitch-graph')).toHaveCount(2);
@@ -312,17 +313,17 @@ test('study reads Jiten furigana, pitch positions and general frequency without 
 	await page.getByLabel('Reading fallback',{exact:true}).uncheck();
 	await expect(entry(7).locator('.reading')).toHaveCount(0);
 	await page.getByLabel('Reading fallback',{exact:true}).check();
-	await expect(entry(7).locator('.reading')).toHaveText('つき');
+	await expect(entry(7).locator('.reading')).toHaveAttribute('data-study-text','つき');
 	await page.getByLabel('Furigana',{exact:true}).uncheck();
 	await expect(entry(1).locator('.reading')).toHaveCount(0);
 	await page.getByRole('checkbox',{name:'Pitch accent',exact:true}).uncheck();
 	await page.getByLabel('Frequency rank',{exact:true}).uncheck();
-	await expect(entry(1).locator('.word')).toHaveText('食べる');
+	await expect(entry(1).locator('.word')).toHaveAccessibleName('食べる');
 	await expect(page.locator('.pitch-graph')).toHaveCount(0);
 	await expect(page.locator('.frequency')).toHaveCount(0);
 	await page.getByRole('button',{name:'Close quick settings',exact:true}).click();
 	await page.reload();
-	await expect(entry(1).locator('.word')).toHaveText('食べる');
+	await expect(entry(1).locator('.word')).toHaveAccessibleName('食べる');
 	await expect(page.locator('.pitch-graph')).toHaveCount(0);
 	await settings.click();
 	await page.getByLabel('Furigana',{exact:true}).check();
@@ -522,4 +523,48 @@ test('Study page and position counters are parser-independent across page change
 	await expect(position).toHaveAttribute('data-counter','26 of 30');
 	await expect(page.locator('.entry-number').first()).toHaveText('#26');
 	expect(await jump.evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"Page 2 of 2"');
+});
+
+
+test('study protects native word and furigana presentation while leaving example sentences parseable', async ({page})=>{
+	await page.goto('/');
+	await page.getByLabel('Jiten CSV file').setInputFiles({name:'読み方.csv',mimeType:'text/csv',buffer:Buffer.from('Word,ReadingFurigana,ReadingKana,PitchPositions,Definitions,ExampleSentence\n食べる,食[た]べる,たべる,2,食事をする,**食べる**のが好き。\n月,,つき,1,moon,月を見た。')});
+	await page.getByRole('link',{name:'読み方',exact:true}).click();
+	await page.getByRole('link',{name:'Study',exact:true}).click();
+	const first=page.getByRole('article',{name:'Study entry 1',exact:true});
+	const second=page.getByRole('article',{name:'Study entry 2',exact:true});
+	const reading=first.locator('.word rt');
+	await expect(reading).toBeVisible();
+	await expect.poll(()=>reading.evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"た"');
+	await expect.poll(()=>first.locator('.word ruby span').evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"食"');
+	await expect.poll(()=>second.locator('.reading').evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"つき"');
+	await expect.poll(()=>first.locator('.meaning').evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"食事をする"');
+	await expect(first.locator('.example')).toHaveText('食べるのが好き。');
+	// A whole-page scanner can wrap actual Japanese text nodes, but none
+	// outside example paragraphs should exist in the Study shell.
+	const scanned=await page.locator('.study-shell').evaluate(node=>{
+		const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
+		const targets:Text[]=[];
+		while(walker.nextNode()){
+			const text=walker.currentNode as Text;
+			if(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text.data))targets.push(text);
+		}
+		const outside=targets.filter(text=>!text.parentElement?.closest('.example')).length;
+		for(const text of targets){
+			const token=document.createElement('span');token.className='migaku-token';token.textContent=text.data;text.replaceWith(token);
+		}
+		return {outside,count:targets.length};
+	});
+	expect(scanned.outside).toBe(0);
+	expect(scanned.count).toBe(2);
+	await expect(first.locator('.example .migaku-token')).toHaveText('食べるのが好き。');
+	await expect(first.locator('.word .migaku-token')).toHaveCount(0);
+	await expect.poll(()=>reading.evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"た"');
+	await expect.poll(()=>first.locator('.example').evaluate(node=>Array.from(CSS.highlights.get('ttsun-study-target')??[]).filter(range=>node.contains(range.startContainer)).map(range=>range.toString()).join(''))).toBe('食べる');
+	await page.getByRole('button',{name:'Quick settings',exact:true}).click();
+	await page.getByLabel('Furigana',{exact:true}).uncheck();
+	await expect(reading).toHaveCount(0);
+	await expect(first.locator('.word span')).toHaveAttribute('data-study-text','食べる');
+	await page.getByLabel('Furigana',{exact:true}).check();
+	await expect.poll(()=>reading.evaluate(node=>getComputedStyle(node,'::before').content)).toBe('"た"');
 });
