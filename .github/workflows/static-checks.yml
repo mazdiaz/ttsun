@@ -36,13 +36,14 @@ jobs:
       - name: Build and test the static site
         run: pnpm test
 
-      - name: Verify private Jiten handler
+      - name: Verify private Jiten handler and synthetic sync prototype
         run: pnpm test:worker
 
       - name: Verify Cloudflare asset routing and cache policy
         run: |
           pnpm test:cloudflare
           pnpm exec wrangler deploy --dry-run
+          pnpm exec wrangler deploy --config wrangler.sync-prototype.jsonc --dry-run
 
       - name: Save the verified static site
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
