@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { readKnownWords, unknownVocabulary, normalizeKnownWord } from '$lib/reader/known-words';
 	import { onMount, tick } from 'svelte';
 	import { base } from '$app/paths';
 	import { goto, pushState, replaceState } from '$app/navigation';
@@ -51,7 +52,26 @@
 	let page = $state(1);
 	let counts = $state<Record<Mode, number>>({ sentence: 0, vocabulary: 0 });
 	let batchSize = $state(1);
-	let pageCount = $derived(Math.ceil(counts[mode] / batchSize));
+	let knownCount = $state(0);
+	let unknown = $state.raw<{ index: number; text: string }[]>();
+	let visibleCount = $derived(unknown?.length ?? counts[mode]);
+	let pageCount = $derived(Math.max(1, Math.ceil(visibleCount / batchSize)));
+	let visibleNumber = $derived(unknown ? offsetOf(anchor) + 1 : anchor + 1);
+
+	function offsetOf(index: number) {
+		if (!unknown) return index;
+		let low = 0, high = unknown.length;
+		while (low < high) {
+			const mid = Math.floor((low + high) / 2);
+			if (unknown[mid].index < index) low = mid + 1;
+			else high = mid;
+		}
+		return low;
+	}
+
+	function filterKnown(checked: boolean) {
+		void navigateTo(readerUrl(mode, undefined, checked));
+	}
 	let collectionId = $state<string | null>(null);
 	let collectionTitle = $state('');
 	let loading = $state(true);
@@ -70,9 +90,10 @@
 	let draftBatchSizes = $state<BatchSizes>({ ...DEFAULT_READER_PREFERENCES.batchSizes });
 	let batchNotice = $state('');
 
-	function readerUrl(targetMode: Mode, targetPage?: number) {
+	function readerUrl(targetMode: Mode, targetPage?: number, filtered = !!unknown) {
 		const params = new URLSearchParams({ mode: targetMode });
 		if (collectionId !== null) params.set('id', collectionId);
+		if (filtered) params.set('unknown', '1');
 		if (targetPage !== undefined) params.set('page', String(targetPage));
 		return `${base}/reader/?${params}`;
 	}
@@ -122,7 +143,7 @@
 	}
 
 	function restoreEntry(index: number) {
-		const entry = paragraphs[index - (page - 1) * batchSize];
+		const entry = paragraphs[offsetOf(index) - (page - 1) * batchSize];
 		if (!entry) return;
 		anchor = index;
 		if (verticalReading()) {
@@ -136,6 +157,7 @@
 	}
 
 	async function savePosition(index: number) {
+		if (unknown && !unknown.length) return true;
 		if (anchorActivityAt === undefined && collectionId !== null) return true;
 		try {
 			await source?.savePosition(mode, index, anchorActivityAt ?? performance.timeOrigin);
@@ -190,7 +212,8 @@
 	function pageFromUrl(destination: string) {
 		const url = new URL(destination, window.location.href);
 		if (url.origin !== window.location.origin || url.pathname !== window.location.pathname ||
-			url.searchParams.get('id') !== collectionId || (url.searchParams.get('mode') ?? mode) !== mode) return;
+			url.searchParams.get('id') !== collectionId || (url.searchParams.get('mode') ?? mode) !== mode ||
+			(url.searchParams.get('unknown') === '1') !== !!unknown) return;
 		const target = Number(url.searchParams.get('page'));
 		return Number.isInteger(target) && target >= 1 && target <= pageCount ? target : undefined;
 	}
@@ -230,8 +253,8 @@
 			captureAnchor();
 			if (!(await savePosition(anchor))) throw new Error('Could not save the current reading position.');
 			const start = (target - 1) * batchSize;
-			const end = Math.min(start + batchSize, counts[mode]);
-			const destination = targetEntry !== undefined && Number.isInteger(targetEntry) && targetEntry >= start && targetEntry < end ? targetEntry : start;
+			const end = Math.min(start + batchSize, visibleCount);
+			const destination = targetEntry !== undefined && Number.isInteger(targetEntry) && offsetOf(targetEntry) >= start && offsetOf(targetEntry) < end ? targetEntry : unknown?.[start]?.index ?? start;
 			if (target === previousPage) {
 				const activityAt = performance.timeOrigin + performance.now();
 				await connection.savePosition(mode, destination, activityAt);
@@ -241,7 +264,7 @@
 				positionError = false;
 				return true;
 			}
-			const entries = await connection.readBatch(mode, start, end);
+			const entries = unknown ? unknown.slice(start, end) : await connection.readBatch(mode, start, end);
 			if (source !== connection) return false;
 			if (!entries.length || entries.length !== end - start) throw new Error('Incomplete reader batch');
 			const { fragment, nodes } = buildBatch(entries, mode);
@@ -364,15 +387,17 @@
 
 	function showSearchTarget(index: number, text: string, query: string) {
 		clearSearchTarget?.();
-		const entry = paragraphs[index - (page - 1) * batchSize];
+		const entry = paragraphs[offsetOf(index) - (page - 1) * batchSize];
 		clearSearchTarget = entry ? markSearchEntry(entry, text, query) : undefined;
 	}
 
 	async function jumpToSearchResult(result: SearchResult, query: string) {
 		if (!source || !ready || navigating || result.index < 0 || result.index >= counts[result.mode]) return false;
 		const size = collectionId === null ? BATCH_SIZE : effectiveBatchSize(batchPreferences[result.mode], counts[result.mode]);
-		const target = Math.floor(result.index / size) + 1;
-		if (result.mode === mode) {
+		const offset = result.mode === mode ? offsetOf(result.index) : result.index;
+		const hidden = result.mode === mode && unknown && unknown[offset]?.index !== result.index;
+		const target = Math.floor((hidden ? result.index : offset) / size) + 1;
+		if (result.mode === mode && !hidden) {
 			const ok = await changePage(target, false, result.index);
 			if (ok) showSearchTarget(result.index, result.text, query);
 			return ok;
@@ -390,7 +415,7 @@
 			try {
 				sessionStorage.setItem(SEARCH_HANDOFF, JSON.stringify({ collectionId, mode: result.mode, page: target, index: result.index, query }));
 			} catch { /* Navigation remains usable if session storage is unavailable. */ }
-			window.location.assign(readerUrl(result.mode, target));
+			window.location.assign(readerUrl(result.mode, target, false));
 			return true;
 		} catch {
 			return false;
@@ -529,7 +554,7 @@
 			draftBatchSizes = { ...batchPreferences };
 			const nextSize = effectiveBatchSize(batchPreferences[mode], counts[mode]);
 			if (nextSize !== batchSize) {
-				window.location.assign(readerUrl(mode, Math.floor(retainedAnchor / nextSize) + 1));
+				window.location.assign(readerUrl(mode, Math.floor(offsetOf(retainedAnchor) / nextSize) + 1));
 				return;
 			}
 			batchNotice = 'Batch sizes saved.';
@@ -646,18 +671,30 @@
 				const preferredMode = isMode(requestedMode) ? requestedMode : connection.lastMode;
 				mode = counts[preferredMode] > 0 ? preferredMode : 'vocabulary';
 				batchSize = collectionId === null ? BATCH_SIZE : effectiveBatchSize(batchPreferences[mode], counts[mode]);
-				const saved = await connection.readPosition(mode);
-				const resumePage = saved === undefined ? 1 : Math.floor(saved / batchSize) + 1;
+				if (collectionId) {
+					try {
+						const known = await readKnownWords();
+						knownCount = known.size;
+						if (knownCount && params.get('unknown') === '1') {
+							unknown = mode === 'sentence'
+								? await connection.readUnknownSentences?.(word => known.has(normalizeKnownWord(word)))
+								: await unknownVocabulary(connection, known);
+						}
+					} catch { storageNotice = 'Could not load known words. Showing all words.'; }
+				}
+				const original = await connection.readPosition(mode);
+				const saved = unknown && original !== undefined ? (unknown[offsetOf(original)] ?? unknown.at(-1))?.index : original;
+				const resumePage = saved === undefined ? 1 : Math.floor(offsetOf(saved) / batchSize) + 1;
 				const requestedPage = Number(params.get('page'));
 				const validPage = (value: number) => Number.isInteger(value) && value >= 1 && value <= pageCount;
 				page = validPage(requestedPage) ? requestedPage : validPage(resumePage) ? resumePage : 1;
 				targetPage = page;
 				const start = (page - 1) * batchSize;
-				const end = Math.min(start + batchSize, counts[mode]);
-				const entries = await connection.readBatch(mode, start, end);
+				const end = Math.min(start + batchSize, visibleCount);
+				const entries = unknown ? unknown.slice(start, end) : await connection.readBatch(mode, start, end);
 				performance.measure('ttsun:indexeddb', { start: indexedDBStart });
 				if (!active) return;
-				if (!entries.length || entries.length !== end - start) {
+				if (entries.length !== end - start) {
 					throw new Error('Incomplete reader batch');
 				}
 				loading = false;
@@ -670,8 +707,8 @@
 				// The route owns the container. Svelte never manages its descendants.
 				textRegion.append(batch.fragment);
 				performance.measure('ttsun:mount', { start: mountStart });
-				const first = entries[0].index;
-				const canResume = saved !== undefined && Number.isInteger(saved) && saved >= first && saved < first + entries.length;
+				const first = entries[0]?.index ?? 0;
+				const canResume = saved !== undefined && Number.isInteger(saved) && entries.some(entry => entry.index === saved);
 				restoreEntry(canResume ? saved : first);
 				try {
 					const raw = sessionStorage.getItem(SEARCH_HANDOFF);
@@ -770,6 +807,11 @@
 			<div class="header-actions" hidden={!controlsOpen} data-reader-controls>
 				<button class="icon-button" bind:this={searchButton} type="button" aria-label="Search collection" title="Search collection" disabled={!ready || navigating} onclick={openSearch}><Icon name="search" /></button>
 				<button class="icon-button" bind:this={bookmarksButton} type="button" aria-label="Bookmarks" title="Bookmarks" hidden={collectionId === null} disabled={!ready || navigating} onclick={openBookmarks}><Icon name="bookmark" /></button>
+				{#if collectionId && knownCount}
+					<button class="icon-button known-toggle" type="button" aria-label="Hide known words"
+						aria-pressed={!!unknown} title={unknown ? 'Show all entries' : 'Hide known words'}
+						disabled={!ready || navigating} onclick={() => filterKnown(!unknown)}><Icon name="filter"/></button>
+				{/if}
 				<button class="icon-button" bind:this={settingsButton} type="button" aria-label="Quick settings" title="Quick settings"
 					aria-expanded={settingsOpen} aria-controls={settingsOpen ? 'quick-settings' : undefined} onclick={() => settingsOpen ? closeSettings() : openSettings()}>
 					<Icon name="settings" />
@@ -805,8 +847,8 @@
 			{/if}
 		</nav>
 		<p class="saved-position reader-position muted" aria-label="Reading position">
-			<span class="reader-counter" data-counter={`Entry ${anchor + 1} of ${counts[mode]}`} role="group" aria-label={`Entry ${anchor + 1} of ${counts[mode]}`}></span>
-			<progress aria-label="Reading position" value={anchor + 1} max={counts[mode] || 1}></progress>
+			<span class="reader-counter" data-counter={`Entry ${visibleCount ? visibleNumber : 0} of ${visibleCount}${unknown ? " · filtered" : ""}`} role="group" aria-label={`Entry ${visibleCount ? visibleNumber : 0} of ${visibleCount}${unknown ? " · filtered" : ""}`}></span>
+			<progress aria-label="Reading position" value={visibleCount ? visibleNumber : 0} max={visibleCount || 1}></progress>
 		</p>
 		<nav class="batch-navigation reader-pager" class:vertical-navigation={appearance.orientation === 'vertical'} aria-label="Batch navigation" data-sveltekit-reload>
 			{#if page > 1}
@@ -830,7 +872,8 @@
 				<Icon name="refresh" size={17} />
 			</button>
 		</nav>
-		<form id="page-jump" class="notice page-jump" aria-label="Jump to page" hidden={!jumpOpen} onsubmit={(event) => {
+	</footer>
+		<form id="page-jump" class="notice page-jump" aria-label="Jump to page" hidden={!controlsOpen || !jumpOpen} onsubmit={(event) => {
 			event.preventDefault();
 			if (targetPage && targetPage !== page && Number.isInteger(targetPage) && targetPage >= 1 && targetPage <= pageCount) {
 				void navigateTo(readerUrl(mode, targetPage));
@@ -843,7 +886,6 @@
 				<button type="button" onclick={toggleJump}>Cancel</button>
 			</div>
 		</form>
-	</footer>
 	</div>
 
 		<CollectionSearch bind:this={searchPanel} source={searchSource} currentMode={mode} onJump={jumpToSearchResult} onClose={() => {
@@ -857,10 +899,14 @@
 				bookmarksButton?.focus({ preventScroll: true });
 			}} />
 
-		<QuickSettings open={settingsOpen} {appearance} {appearanceError} draft={draftBatchSizes} committed={batchPreferences}
+		<QuickSettings {knownCount} hideKnown={!!unknown} onKnownChange={filterKnown} open={settingsOpen} {appearance} {appearanceError} draft={draftBatchSizes} committed={batchPreferences}
 			activeMode={collectionId === null ? undefined : mode} disabled={navigating} {batchNotice}
 			onAppearance={updateAppearance} onCommit={appearanceUpdates.flush}
 			onBatchChange={(mode, size) => (draftBatchSizes[mode] = size)} onApply={applyBatchSizes} onClose={closeSettings} />
+
+{#if ready && unknown && !visibleCount}
+	<p class="reader-message" role="status">{mode === 'sentence' ? 'All sentence targets are known.' : 'All words in this collection are known.'} <button onclick={() => filterKnown(false)}>{mode === 'sentence' ? 'Show all sentences' : 'Show all words'}</button></p>
+{/if}
 
 {#if loadError}
 	<p class="reader-message" role="alert">{loadError}
@@ -884,7 +930,7 @@
 
 <p class="visually-hidden" aria-live="polite">{bookmarkFeedback}</p>
 {#if bookmarkError}<p class="bookmark-error notice" role="alert">{bookmarkError}</p>{/if}
-<main class="reader-text" class:focusMode data-reader-text data-resumable data-entry-numbers data-quick-bookmarks={collectionId !== null ? 'true' : undefined} lang="ja" bind:this={textRegion}></main>
+<main class="reader-text" class:focusMode data-reader-text data-reader-mode={mode} data-resumable data-entry-numbers data-quick-bookmarks={collectionId !== null ? 'true' : undefined} lang="ja" bind:this={textRegion}></main>
 
 </div>
 
@@ -904,6 +950,10 @@
 	.reader-actions > :is(a, button, .header-actions) { pointer-events: auto; }
 	.reader-actions > button:last-child { margin-inline-start: auto; }
 	.reader-actions .reader-home { min-width: 112px; flex: none; font-size: 13px; }
+	.known-toggle[aria-pressed=true] { color: var(--link); background: var(--selected); border-color: var(--link); }
+	@media (min-width: 52.01rem) {
+		.reader-actions:has(.known-toggle) h1 { width: calc(100% - 680px); }
+	}
 	.header-actions { display: flex; gap: 8px; }
 	.expanded .reader-actions {
 		position: relative; display: flex; justify-content: flex-start;
@@ -941,7 +991,7 @@
 	@media (pointer: coarse) { .batch-navigation .reader-refresh { min-width: 44px; min-height: 44px; } }
 	.saved-position { grid-column: 3; grid-row: 1; justify-self: end; display: grid; gap: 8px; margin: 0; width: min(198px, 100%); font-size: 12px; font-variant-numeric: tabular-nums; }
 	.saved-position progress { width: 100%; height: 4px; }
-	.page-jump { position: absolute; inset: auto 50% calc(100% + 64px) auto; transform: translateX(50%); display: grid; gap: 0.45rem; width: min(300px, calc(100vw - 32px)); box-sizing: border-box; }
+	.page-jump { position: absolute; inset: auto 50% calc(100% + 8px) auto; transform: translateX(50%); pointer-events: auto; display: grid; gap: 0.45rem; width: min(300px, calc(100% - 32px)); box-sizing: border-box; }
 	.page-jump div { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 	.page-jump input { width: 5rem; }
 	.reader-chrome .reader-text { padding-top: calc(var(--reader-top-clearance) + var(--reader-anchor-gap)); padding-bottom: max(var(--reader-bottom-space), calc(100dvh - var(--reader-top-clearance) - var(--reader-anchor-gap) - 1lh)); }
@@ -966,20 +1016,24 @@
 	:global(html[data-reader-orientation='vertical']) .reader-chrome .reader-text::after {
 		content: '';
 		display: block;
+		grid-column: 1 / -1;
 		block-size: max(0px, calc(100vw - 48px - 1lh));
 		inline-size: 1px;
 		pointer-events: none;
 	}
-	.bookmark-error { position: fixed; z-index: 2; inset: auto 16px 150px; width: fit-content; max-width: calc(100% - 32px); margin-inline: auto; box-sizing: border-box; }
+	.bookmark-error { position: fixed; z-index: 2; inset: auto 16px calc(var(--reader-bottom-space) + 12px); width: fit-content; max-width: calc(100% - 32px); margin-inline: auto; box-sizing: border-box; }
 	.position-error { position: sticky; z-index: 1; top: var(--reader-top-clearance); margin: 0; padding: 0.65rem var(--gutter); border-block: 1px solid var(--border); background: var(--surface); }
 	@media (min-width: 56rem) {
 		.reader-controls-shell.docked { --dock: var(--quick-width); }
 	}
 	@media (min-width: 56rem) and (max-width: 80rem) {
+		.reader-chrome:has(.docked) { --reader-bottom-space: calc(250px + env(safe-area-inset-bottom)); }
+		.docked.expanded .reader-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; padding: 8px 16px 6px; gap: 6px 4px; }
+		.docked.expanded .reader-actions h1 { position: static; transform: none; width: 100%; grid-column: 1 / -1; grid-row: 1; text-align: center; font-size: 1rem; }
+		.docked.expanded .reader-home { grid-row: 2; justify-self: start; }
 		.docked footer { display: flex; flex-wrap: wrap; justify-content: space-between; }
 		.docked .ttsun-mode-switch { flex-shrink: 0; }
 		.docked .saved-position { order: 1; width: 100%; }
-		.reader-chrome { --reader-bottom-space: calc(180px + env(safe-area-inset-bottom)); }
 	}
 	@media (width < 56rem) {
 		.reader-controls-shell.docked { visibility: hidden; }
@@ -989,14 +1043,14 @@
 		footer:has(.with-study) .saved-position { order: 1; width: 100%; }
 	}
 	@media (max-width: 52rem) {
-		 .expanded .reader-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; padding-inline: 16px; gap: 4px; }
+		.expanded .reader-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; padding: 8px 16px 6px; gap: 6px 4px; }
 		.expanded .reader-actions h1 { position: static; transform: none; width: 100%; grid-column: 1 / -1; grid-row: 1; text-align: center; font-size: 1rem; }
-		.expanded .reader-home { grid-row: 2; }
+		.expanded .reader-home { grid-row: 2; justify-self: start; }
 		.header-actions { gap: 4px; }
 		.reader-actions { padding-inline: 16px; }
 		footer { display: flex; flex-wrap: wrap; justify-content: space-between; padding-inline: 16px; }
 		.saved-position { order: 1; width: 100%; }
-		.reader-chrome { --reader-bottom-space: calc(225px + env(safe-area-inset-bottom)); }
+		.reader-chrome { --reader-bottom-space: calc(235px + env(safe-area-inset-bottom)); }
 	}
 	@media (max-width: 25rem) {
 		.expanded .reader-actions { padding-inline: 10px; }
@@ -1007,6 +1061,13 @@
 		.ttsun-mode-switch { width: min(226px, 100%); flex-shrink: 0; }
 		.ttsun-mode-switch.with-study { width: min(312px, 100%); }
 		.ttsun-mode-switch > .ttsun-mode-tab { font-size: 12px; padding-inline: 6px; min-height: 38px; }
-		.page-jump { inset-block-end: calc(100% + 88px); }
+	}
+	@media (max-width: 28rem) {
+		.expanded .reader-actions:has(.known-toggle) .reader-home { min-width: 44px; }
+		.expanded .reader-actions:has(.known-toggle) .reader-home span { display: none; }
+	}
+	@media (max-width: 22rem) {
+		.expanded .reader-actions:has(.known-toggle) { padding-inline: 4px; gap: 0; }
+		.header-actions:has(.known-toggle) { gap: 0; }
 	}
 </style>

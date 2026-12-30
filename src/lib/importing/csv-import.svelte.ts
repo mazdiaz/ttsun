@@ -1,9 +1,9 @@
 import { commitImport, findDuplicate, storageError, type Collection, type CollectionsDatabase, type CoverImage, type JitenSeries } from '$lib/collections/database';
-import type { ParsedImport } from './csv';
+import { isTxtFile, type ParsedImport } from './csv';
 import type { ImportRequest, ImportResult } from './protocol';
 
 type Phase = 'checking' | 'processing' | 'duplicate' | 'saving';
-export type CsvImportFile = { file: File; deckId?: number; cover?: CoverImage; coverWarning?: string; series?: JitenSeries };
+export type CsvImportFile = { file: File; deckId?: number; cover?: CoverImage; isVolumeCover?: boolean; coverWarning?: string; series?: JitenSeries; mediaType?: number };
 export type CsvOutcome =
 	| { state: 'imported'; collection: Collection; message?: string }
 	| { state: 'skipped' | 'failed' | 'cancelled'; message: string };
@@ -64,7 +64,8 @@ export function createCsvImport(
 			start(files[index]);
 		} else {
 			if (bulkTotal) {
-				notice = `Imported ${imported} of ${bulkTotal} CSV files.` +
+				const allCsv = files.every(item => !isTxtFile(item.file));
+				notice = `Imported ${imported} of ${bulkTotal} ${allCsv ? 'CSV files' : 'files'}.` +
 					(skipped ? ` ${skipped} skipped.` : '') +
 					(bulkErrors.length ? ` ${bulkErrors.length} failed.` : '') +
 					(warnings.length ? ' ' + warnings.join(' ') : '');
@@ -96,11 +97,11 @@ export function createCsvImport(
 		if (!current.parsed || !current.fingerprint || job !== current) return;
 		phase = 'saving';
 		duplicate = undefined;
-		const { file, deckId, cover, coverWarning, series } = current.input;
+		const { file, deckId, cover, isVolumeCover, coverWarning, series, mediaType } = current.input;
 		const data = current.parsed;
 		let saved: Awaited<ReturnType<typeof commitImport>>;
 		try {
-			saved = await commitImport(current.database, data, file.name, current.fingerprint, current.allowCopy, deckId, cover, series);
+			saved = await commitImport(current.database, data, file.name, current.fingerprint, current.allowCopy, deckId, cover, series, isVolumeCover, mediaType);
 		} catch (cause) {
 			if (job === current) fail(storageError(cause, 'Could not save the collection to browser storage. Try the import again.'));
 			return;

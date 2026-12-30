@@ -2,6 +2,7 @@
 	import Brand from '$lib/ui/Brand.svelte';
 	import ActionMenu from '$lib/ui/ActionMenu.svelte';
 	import { createCsvImport } from './csv-import.svelte';
+	import { isTxtFile } from './csv';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
@@ -16,6 +17,7 @@
 	let collections = $state<LibraryCollection[]>([]);
 	let lastImportedId = $state<string>();
 	let picker: HTMLInputElement;
+	let txtPicker: HTMLInputElement;
 	let dropActive = $state(false);
 	let available = $state(false);
 	let storageNotice = $state('');
@@ -149,14 +151,30 @@
 			<div role="group" aria-label="Import collections" ondragover={allowDrop} ondragleave={leaveDrop} ondrop={dropCsv}>
 			<ActionMenu id="library-import" label="Import" primary disabled={!available || phase !== undefined} items={[
 				{ label: 'Import from Jiten', description: 'Search titles or paste a URL', action: () => { void goto(base + '/import/jiten/'); } },
+				{ label: 'Import word list (TXT)', description: 'One word per line, vocabulary only', action: () => txtPicker.click() },
 				{ label: 'Import CSV', description: 'Choose one or more local files', action: () => picker.click() }
 			]} />
+			<input
+				class="visually-hidden"
+				aria-label="Word list TXT file"
+				tabindex="-1"
+				type="file"
+				accept=".txt,text/plain"
+				multiple
+				bind:this={txtPicker}
+				disabled={!available || phase !== undefined}
+				onchange={(event) => {
+					const files = Array.from(event.currentTarget.files ?? []);
+					event.currentTarget.value = '';
+					beginImport(files);
+				}}
+			/>
 			<input
 				class="visually-hidden"
 				aria-label="Jiten CSV file"
 				tabindex="-1"
 				type="file"
-				accept=".csv,text/csv"
+				accept=".csv,.txt,text/csv,text/plain"
 				multiple
 				bind:this={picker}
 				disabled={!available || phase !== undefined}
@@ -191,7 +209,7 @@
 		</div>
 	{:else if phase}
 		<div class="actions notice import-feedback">
-			<span role="status">{phase === 'checking' ? 'Checking the file…' : phase === 'processing' ? 'Processing CSV…' : 'Saving the collection…'}</span>
+			<span role="status">{phase === 'checking' ? 'Checking the file…' : phase === 'processing' ? (isTxtFile({ name: importer.activeFilename, type: '' }) ? 'Processing word list…' : 'Processing CSV…') : 'Saving the collection…'}</span>
 			{#if phase !== 'saving'}<button type="button" onclick={() => importer.cancel()}>Cancel import</button>{/if}
 		</div>
 	{:else if importer.notice}
@@ -218,7 +236,7 @@
 			<button class="primary" type="button" aria-label="Choose a Jiten CSV" disabled={phase !== undefined} onclick={() => picker.click()}>
 				<Icon name="plus" size={18} /> Import CSV
 			</button>
-			<small>or drop one or more CSV files here</small>
+			<small>or drop CSV or word-list TXT files here</small>
 		</div>
 	{:else if !available && !storageNotice}
 		<p role="status">Opening the library…</p>

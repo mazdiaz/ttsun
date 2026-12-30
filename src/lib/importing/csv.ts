@@ -1,5 +1,9 @@
 import Papa from 'papaparse';
 
+export function cleanExample(value: string | undefined) {
+	return value?.replace(/\*\*([\s\S]*?)\*\*/g, '$1').trim();
+}
+
 export interface DerivedEntry {
 	index: number;
 	rowIndex: number;
@@ -95,7 +99,7 @@ export function parseJitenCsv(bytes: ArrayBuffer): ParsedImport {
 		const word = fields[wordColumn].trim();
 		if (word) vocabulary.push({ index: vocabulary.length, rowIndex, text: word });
 
-		const sentence = fields[sentenceColumn]?.replace(/\*\*([\s\S]*?)\*\*/g, '$1').trim();
+		const sentence = cleanExample(fields[sentenceColumn]);
 		if (sentence?.includes('**')) unmatchedMarkers++;
 		if (sentence && !seenSentences.has(sentence)) {
 			seenSentences.add(sentence);
@@ -105,4 +109,37 @@ export function parseJitenCsv(bytes: ArrayBuffer): ParsedImport {
 
 	if (vocabulary.length === 0) throw new Error('The CSV contains no usable words.');
 	return { headers, rows, sentences, vocabulary, unmatchedMarkers };
+}
+
+export function isTxtFile(file: Pick<File, 'name' | 'type'>) {
+	if (/\.txt$/i.test(file.name)) return true;
+	if (/\.csv$/i.test(file.name)) return false;
+	return file.type === 'text/plain';
+}
+
+export function parseWordListTxt(bytes: ArrayBuffer): ParsedImport {
+	let text: string;
+	try {
+		text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+	} catch {
+		throw new Error('Save the TXT file in UTF-8 and try again.');
+	}
+	if (text.includes('\0')) throw new Error('Save the TXT file as plain UTF-8 text and try again.');
+
+	const rows: string[][] = [];
+	const vocabulary: DerivedEntry[] = [];
+	const seen = new Set<string>();
+
+	for (const line of text.split(/\r\n|\r|\n/)) {
+		const word = line.trim();
+		if (!word || word.startsWith('#') || seen.has(word)) continue;
+		if (vocabulary.length >= 50_000) throw new Error('Choose a TXT file of 50,000 words or fewer.');
+		seen.add(word);
+		const rowIndex = rows.length;
+		rows.push([word]);
+		vocabulary.push({ index: vocabulary.length, rowIndex, text: word });
+	}
+
+	if (vocabulary.length === 0) throw new Error('The TXT file contains no usable words.');
+	return { headers: ['Word'], rows, sentences: [], vocabulary, unmatchedMarkers: 0 };
 }

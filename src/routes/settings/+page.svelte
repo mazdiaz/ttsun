@@ -1,4 +1,6 @@
 <script lang="ts">
+	import KnownWords from '$lib/reader/KnownWords.svelte';
+	import DictionarySettings from '$lib/dictionary/DictionarySettings.svelte';
 	import { onMount } from 'svelte';
 	import { version } from '../../../package.json';
 	import Brand from '$lib/ui/Brand.svelte';
@@ -11,6 +13,7 @@
 	import { DEFAULT_LIBRARY_PREFERENCES, readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS } from '$lib/collections/library';
 	import AppearanceFields from '$lib/reader/AppearanceFields.svelte';
 	import BatchSizeFields from '$lib/reader/BatchSizeFields.svelte';
+	import AiSettings from '$lib/ai/AiSettings.svelte';
 	import { DEFAULT_READER_PREFERENCES, paintReaderAppearance, readReaderPreferences, saveReaderPreferences, type Appearance, type BatchSizes } from '$lib/reader/preferences';
 
 	let reader = $state(DEFAULT_READER_PREFERENCES);
@@ -19,12 +22,15 @@
 	let ready = $state(false);
 	let message = $state('');
 	let failure = $state(false);
-	const categories = ['Appearance', 'Mining', 'Library', 'Data & storage', 'Sync', 'About'] as const;
+	const categories = ['Appearance', 'Mining', 'Known words', 'Dictionary', 'Library', 'Data & storage', 'Sync', 'AI Assistance', 'About'] as const;
 	let category = $state<(typeof categories)[number]>('Appearance');
 	let resetDialog: HTMLDialogElement;
 	let resetButton = $state<HTMLButtonElement>();
 
 	onMount(() => {
+		if (new URLSearchParams(location.search).get('section') === 'ai') category = 'AI Assistance';
+		if (new URLSearchParams(location.search).get('section') === 'known') category = 'Known words';
+		if (new URLSearchParams(location.search).get('section') === 'dictionary') category = 'Dictionary';
 		reader = readReaderPreferences();
 		paintReaderAppearance(reader.appearance);
 		draftBatchSizes = { ...reader.batchSizes };
@@ -96,7 +102,7 @@
 	<a class="control quiet" href="{base}/" aria-label="Library" title="Back to library">
 		<Icon name="back" size={20} /> Library
 	</a>
-	<span class="settings-wordmark">Ttsun</span>
+	<span class="settings-wordmark"><Brand /></span>
 </header>
 
 <main>
@@ -140,6 +146,16 @@
 						</div>
 						</div>
 					</section>
+				{:else if category === 'Known words'}
+					<section aria-labelledby="known-title">
+						<h2 class="section-heading" id="known-title">Known words</h2>
+						<KnownWords />
+					</section>
+				{:else if category === 'Dictionary'}
+					<section aria-labelledby="dictionary-title">
+						<h2 class="section-heading" id="dictionary-title">Dictionary</h2>
+						<DictionarySettings />
+					</section>
 				{:else if category === 'Mining'}
 					<section aria-labelledby="batch-title">
 						<h2 class="section-heading" id="batch-title">Batch sizes</h2>
@@ -169,6 +185,11 @@
 							</label>
 						</section>
 
+				{:else if category === 'AI Assistance'}
+					<section aria-labelledby="ai-title">
+						<h2 class="section-heading" id="ai-title">AI Assistance</h2>
+						<AiSettings />
+					</section>
 				{:else if category === 'Sync'}
 					<section aria-labelledby="sync-title">
 						<h2 class="section-heading" id="sync-title">Synchronization</h2>
@@ -223,7 +244,7 @@
 
 <style>
 	.settings-header { position: relative; min-height: 64px; }
-	.settings-wordmark { position: absolute; left: 50%; transform: translateX(-50%); font: 500 24px/1.2 var(--serif); }
+	.settings-wordmark { position: absolute; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; }
 	main { box-sizing: border-box; max-width: 75rem; margin-inline: auto; padding: 48px var(--gutter) 3rem; }
 	h1 { margin-bottom: 32px; }
 	.settings-layout { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: 32px; align-items: start; }

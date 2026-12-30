@@ -1,0 +1,467 @@
+{
+  "version": 1,
+  "language": "ja",
+  "description": "Japanese contextual word explanation and sentence translation benchmark cases. Reference material is for human evaluation only and is never sent to the models.",
+  "cases": [
+    {
+      "id": "01",
+      "targetWord": "適当",
+      "sentence": "彼は適当に返事をして、その場を立ち去った。",
+      "category": "Polysemous na-adjective used adverbially (〜に)",
+      "focus": "Context-dependent meaning",
+      "evaluationNotes": "適当 has both a positive sense (appropriate, suitable) and a negative sense (careless, half-hearted, perfunctory). Here 適当に modifies 返事をする and is followed by leaving the scene immediately, so the reply is dismissive or noncommittal rather than suitable or well-considered. The model should identify the adverbial use and not overclaim the character's deeper motives.",
+      "acceptableInterpretations": [
+        "Carelessly, half-heartedly, or perfunctorily",
+        "An offhand, noncommittal, or dismissive reply",
+        "Responding without much thought, effort, or sincerity"
+      ],
+      "commonIncorrectInterpretations": [
+        "Appropriate or suitable (the positive dictionary sense)",
+        "Completely random or arbitrary, which loses the dismissive nuance here",
+        "A deliberate lie or malicious deception, which the sentence does not establish"
+      ],
+      "referenceTranslations": [
+        "He gave a half-hearted reply and walked away.",
+        "He answered carelessly and left the scene.",
+        "He gave a dismissive, offhand reply and walked off."
+      ]
+    },
+    {
+      "id": "02",
+      "targetWord": "やばい",
+      "sentence": "このラーメン、マジでやばい。",
+      "category": "Colloquial slang adjective",
+      "focus": "Positive slang",
+      "evaluationNotes": "やばい traditionally means dangerous or bad, but in modern colloquial Japanese it often expresses intense praise or amazement depending on context. このラーメン and マジで make the positive evaluation clear. The model should recognize the positive slang sense rather than the traditional negative one.",
+      "acceptableInterpretations": [
+        "Amazingly good, incredibly delicious, or awesome",
+        "Insanely good or off-the-charts tasty",
+        "Seriously impressive, in an emphatic positive way"
+      ],
+      "commonIncorrectInterpretations": [
+        "Dangerous, risky, or terrible",
+        "Disgusting or bad, which reverses the intended evaluation",
+        "Merely spicy or hot, which is not the meaning of やばい itself"
+      ],
+      "referenceTranslations": [
+        "This ramen is seriously amazing.",
+        "This ramen is insanely good.",
+        "Man, this ramen is ridiculously good."
+      ]
+    },
+    {
+      "id": "03",
+      "targetWord": "気が引ける",
+      "sentence": "今さら頼むのは気が引ける。",
+      "category": "Idiomatic expression",
+      "focus": "Idiomatic expression",
+      "evaluationNotes": "気が引ける means to feel hesitant, awkward, reluctant, or guilty about doing something because it feels inappropriate, burdensome, or too late. 今さら ('at this late stage') explains why asking feels awkward. It does not describe physical movement or loss of interest.",
+      "acceptableInterpretations": [
+        "To feel hesitant or reluctant to ask",
+        "To feel awkward, embarrassed, or bad about asking",
+        "To feel that asking now would be inappropriate or burdensome"
+      ],
+      "commonIncorrectInterpretations": [
+        "To be physically pulled back or to withdraw",
+        "To lose interest or feel attracted",
+        "To feel relieved or comfortable about asking"
+      ],
+      "referenceTranslations": [
+        "I feel awkward about asking at this late stage.",
+        "I'm hesitant to ask now after all this time.",
+        "It feels wrong to ask for a favor this late in the game."
+      ]
+    },
+    {
+      "id": "04",
+      "targetWord": "どうせ",
+      "sentence": "どうせ言っても無駄だ。",
+      "category": "Adverb expressing resignation",
+      "focus": "Emotional nuance",
+      "evaluationNotes": "どうせ with a negative or resigned prediction means 'anyway', 'in any case', or 'no matter what'. It often carries resignation or cynicism: the speaker expects a bad or futile outcome. Here it reinforces the claim that speaking up is pointless. It is not a word of positive certainty or purpose.",
+      "acceptableInterpretations": [
+        "No matter what; even if I say it",
+        "It's pointless to say anything anyway",
+        "It won't make a difference in the end"
+      ],
+      "commonIncorrectInterpretations": [
+        "By all means or definitely",
+        "Somehow or for some reason",
+        "Because or since, as a plain causal conjunction"
+      ],
+      "referenceTranslations": [
+        "There's no point in saying anything anyway.",
+        "It's pointless to speak up either way.",
+        "No matter what I say, it won't make a difference."
+      ]
+    },
+    {
+      "id": "05",
+      "targetWord": "さすが",
+      "sentence": "さすがにそれは無理だ。",
+      "category": "Adverb with conditional emphasis (さすがに)",
+      "focus": "Contextual usage",
+      "evaluationNotes": "さすがに here is not praise of someone's expected ability. With a negative judgment it means 'even so', 'honestly', or 'that goes too far': even allowing for the situation, the request is unreasonable or impossible. The model should capture that emphatic, concessive sense.",
+      "acceptableInterpretations": [
+        "Even so, that's too much or unreasonable",
+        "Honestly, that's just not possible",
+        "Even under generous circumstances, that is impossible"
+      ],
+      "commonIncorrectInterpretations": [
+        "As expected of someone; praising the person's skill",
+        "Naturally or of course, in a neutral sense",
+        "Still, in the sense of continuing an action"
+      ],
+      "referenceTranslations": [
+        "Even so, that's asking too much.",
+        "Honestly, that's just not possible.",
+        "Even by the most generous standards, that's unreasonable."
+      ]
+    },
+    {
+      "id": "06",
+      "targetWord": "何気ない",
+      "sentence": "彼女の何気ない一言が心に刺さった。",
+      "category": "Na-adjective describing manner or intent",
+      "focus": "Subtle nuance",
+      "evaluationNotes": "何気ない describes something said or done casually, offhandedly, or without apparent intent or special significance. The contrast in the sentence is that an ordinary, seemingly unremarkable remark had a strong emotional effect. It does not mean meaningless, malicious, or deliberately profound.",
+      "acceptableInterpretations": [
+        "Casual, offhand, or unremarkable at the time",
+        "Said without particular intent or awareness",
+        "An innocent or seemingly throwaway remark"
+      ],
+      "commonIncorrectInterpretations": [
+        "Malicious, deliberate, or intentionally cruel",
+        "Meaningless or empty of content",
+        "Deeply philosophical or obviously profound by design"
+      ],
+      "referenceTranslations": [
+        "Her casual remark stuck in my heart.",
+        "A few offhand words from her really hit home.",
+        "Her seemingly offhand comment pierced my heart."
+      ]
+    },
+    {
+      "id": "07",
+      "targetWord": "あえて",
+      "sentence": "彼はあえて何も言わなかった。",
+      "category": "Adverb of intentional choice",
+      "focus": "Intentionality",
+      "evaluationNotes": "あえて means deliberately, intentionally, or daring to do something even if it is unexpected or against the norm. Here it stresses that his silence was a conscious choice, not an accident or mere inability to speak. The model should not turn it into 'reluctantly' or 'accidentally'.",
+      "acceptableInterpretations": [
+        "Deliberately or intentionally said nothing",
+        "Purposely chose to remain silent",
+        "Refrained from speaking as a conscious decision"
+      ],
+      "commonIncorrectInterpretations": [
+        "Accidentally or inadvertently",
+        "Reluctantly or unwillingly",
+        "Simply happened not to say anything"
+      ],
+      "referenceTranslations": [
+        "He deliberately said nothing.",
+        "He chose on purpose not to say anything.",
+        "He intentionally kept silent."
+      ]
+    },
+    {
+      "id": "08",
+      "targetWord": "せっかく",
+      "sentence": "せっかく来たんだから、楽しもうよ。",
+      "category": "Adverb marking a valuable opportunity or effort",
+      "focus": "Opportunity and effort",
+      "evaluationNotes": "せっかく highlights an opportunity, effort, or occasion that should not be wasted. With 来たんだから it means 'since we came all this way' or 'since we took the trouble to come'. It is not simply 'finally' or 'at last'.",
+      "acceptableInterpretations": [
+        "Since we came all this way",
+        "Since we went to the trouble of coming",
+        "Now that we're here, let's make the most of it"
+      ],
+      "commonIncorrectInterpretations": [
+        "Finally or at last, as a timing adverb",
+        "Unexpectedly or by chance",
+        "Reluctantly or unwillingly"
+      ],
+      "referenceTranslations": [
+        "Since we came all this way, let's have fun.",
+        "We went to the trouble of coming, so let's make the most of it.",
+        "Now that we're here, let's enjoy ourselves."
+      ]
+    },
+    {
+      "id": "09",
+      "targetWord": "まとも",
+      "sentence": "まともに話も聞いてくれない。",
+      "category": "Na-adjective used adverbially (まともに)",
+      "focus": "Contextual meaning",
+      "evaluationNotes": "まとも means proper, decent, serious, or normal. In まともに話を聞く it describes listening properly, seriously, or attentively. With a negative verb it means the person will not even give the speaker a proper hearing. It does not mean 'honestly' or 'equally' here.",
+      "acceptableInterpretations": [
+        "Properly, seriously, or attentively",
+        "Won't even hear me out or give me a fair hearing",
+        "Won't listen in a normal, decent way"
+      ],
+      "commonIncorrectInterpretations": [
+        "Honestly or frankly",
+        "Normally or usually, as a frequency adverb",
+        "Equally or fairly in the sense of distributing something"
+      ],
+      "referenceTranslations": [
+        "They won't even listen to me properly.",
+        "He doesn't even hear me out.",
+        "She won't even give me a fair hearing."
+      ]
+    },
+    {
+      "id": "10",
+      "targetWord": "わけ",
+      "sentence": "嫌いなわけじゃない。",
+      "category": "Formal noun in a grammatical construction (わけじゃない)",
+      "focus": "Grammatical expression",
+      "evaluationNotes": "わけじゃない (わけではない) is a grammatical pattern that denies a conclusion or assumption: 'it's not that...', 'it doesn't mean that...'. Here it softens a denial of dislike: the speaker is saying they do not hate it, without necessarily claiming to love it. わけ is not being used in its literal sense of 'reason'.",
+      "acceptableInterpretations": [
+        "It's not that I dislike it",
+        "It doesn't mean that I hate it",
+        "I don't necessarily dislike it"
+      ],
+      "commonIncorrectInterpretations": [
+        "There is no reason to hate it",
+        "Because I don't hate it, as a causal clause",
+        "I hate it for no reason"
+      ],
+      "referenceTranslations": [
+        "It's not that I dislike it.",
+        "It's not that I hate it.",
+        "I don't mean that I dislike it."
+      ]
+    },
+    {
+      "id": "11",
+      "targetWord": "微妙",
+      "sentence": "悪くはないけど、正直微妙だった。",
+      "category": "Na-adjective with colloquial evaluative sense",
+      "focus": "Colloquial understatement",
+      "evaluationNotes": "微妙 literally means delicate or subtle, but colloquially it evaluates something as 'meh', underwhelming, questionable, or not quite good. 悪くはないけど ('not bad, but') makes this a hedged, lukewarm assessment rather than praise. The model should recognize the modern colloquial usage.",
+      "acceptableInterpretations": [
+        "Meh, underwhelming, or so-so",
+        "Not quite good; questionable or kind of off",
+        "Hard to call good, despite not being outright bad"
+      ],
+      "commonIncorrectInterpretations": [
+        "Delicate, subtle, or finely balanced in a literal sense",
+        "Exquisite or impressively nuanced",
+        "Definitely terrible, which is stronger than the hedged Japanese"
+      ],
+      "referenceTranslations": [
+        "It wasn't bad, but honestly, it was kind of meh.",
+        "It's not bad, but to be honest, it's a bit underwhelming.",
+        "It wasn't bad, but honestly, it was just so-so."
+      ]
+    },
+    {
+      "id": "12",
+      "targetWord": "とっさに",
+      "sentence": "とっさに彼女の腕をつかんだ。",
+      "category": "Adverb describing an immediate reflexive reaction",
+      "focus": "Sudden reaction",
+      "evaluationNotes": "とっさに means on impulse, instinctively, or in a split second, typically before conscious thought. It describes a reflexive physical reaction to grab her arm. The subject is omitted in Japanese, so an English translation may supply a natural subject but should not invent extra context.",
+      "acceptableInterpretations": [
+        "Instinctively or reflexively",
+        "On impulse or without thinking",
+        "In a split second, before he/she could think"
+      ],
+      "commonIncorrectInterpretations": [
+        "Deliberately or after careful thought",
+        "Slowly or hesitantly",
+        "Accidentally, which suggests a mistake rather than a reflex"
+      ],
+      "referenceTranslations": [
+        "He instinctively grabbed her arm.",
+        "I grabbed her arm on impulse.",
+        "She reflexively caught his arm."
+      ]
+    },
+    {
+      "id": "13",
+      "targetWord": "やり過ごす",
+      "sentence": "彼は何も知らないふりをして、その場をやり過ごした。",
+      "category": "Compound verb",
+      "focus": "Compound verb",
+      "evaluationNotes": "やり過ごす means to let something pass, ride out a situation, or get through an awkward moment by doing nothing or pretending not to notice. Here he feigns ignorance to avoid getting involved and lets the situation blow over. It is not 'finish doing', 'overdo', or 'hand over'.",
+      "acceptableInterpretations": [
+        "Let the moment pass or ride it out",
+        "Get through the situation by feigning ignorance",
+        "Avoid involvement until the situation blows over"
+      ],
+      "commonIncorrectInterpretations": [
+        "Finished doing something or completed a task",
+        "Overdid it or did something excessively",
+        "Handed something over to someone else"
+      ],
+      "referenceTranslations": [
+        "He pretended not to know anything and let the situation pass.",
+        "He feigned ignorance and rode out the moment.",
+        "He acted as if he knew nothing and got through the situation."
+      ]
+    },
+    {
+      "id": "14",
+      "targetWord": "しぶしぶ",
+      "sentence": "彼女はしぶしぶうなずいた。",
+      "category": "Onomatopoeic adverb describing reluctance",
+      "focus": "Reluctance",
+      "evaluationNotes": "しぶしぶ means reluctantly, grudgingly, or unwillingly. She nodded even though she did not really want to. The nuance is unwilling compliance, not cheerful agreement or simple uncertainty.",
+      "acceptableInterpretations": [
+        "Reluctantly or grudgingly",
+        "Unwillingly, despite not wanting to agree",
+        "With visible reluctance"
+      ],
+      "commonIncorrectInterpretations": [
+        "Cheerfully, happily, or eagerly",
+        "Absent-mindedly or without thinking",
+        "Hesitantly, which suggests uncertainty rather than unwillingness"
+      ],
+      "referenceTranslations": [
+        "She nodded reluctantly.",
+        "She grudgingly gave a nod.",
+        "She nodded, though clearly unwilling."
+      ]
+    },
+    {
+      "id": "15",
+      "targetWord": "いい加減",
+      "sentence": "いい加減にしてくれ。",
+      "category": "Fixed pragmatic expression (いい加減にして)",
+      "focus": "Pragmatic meaning",
+      "evaluationNotes": "いい加減 literally has senses such as moderate or appropriate, but いい加減にしてくれ is an exasperated command meaning 'Give it a rest!', 'Cut it out!', or 'Enough already!'. It expresses impatience with someone's behavior, not a request to do something halfway or moderately.",
+      "acceptableInterpretations": [
+        "Cut it out; knock it off; give it a rest",
+        "Enough already; stop messing around",
+        "An exasperated demand for the other person to stop"
+      ],
+      "commonIncorrectInterpretations": [
+        "Do it half-heartedly or carelessly",
+        "Do it moderately or in moderation",
+        "Calm down and take it easy, which misses the exasperation"
+      ],
+      "referenceTranslations": [
+        "Give it a rest, will you?",
+        "Cut it out already!",
+        "Enough is enough—knock it off!"
+      ]
+    },
+    {
+      "id": "16",
+      "targetWord": "余計",
+      "sentence": "余計なことを言わなければよかった。",
+      "category": "Na-adjective with evaluative nuance (余計な)",
+      "focus": "Regret and nuance",
+      "evaluationNotes": "余計な means unnecessary, uncalled-for, unwanted, or meddlesome. Here it modifies こと ('thing') in an expression of regret: the speaker wishes they had not said something unnecessary or hurtful. It is not about an extra quantity or a surplus item.",
+      "acceptableInterpretations": [
+        "Something unnecessary, uncalled-for, or out of place",
+        "Something the speaker should not have said",
+        "An unwanted or thoughtless remark"
+      ],
+      "commonIncorrectInterpretations": [
+        "An additional or extra item, in a neutral quantity sense",
+        "Surplus goods or extra credit",
+        "Too many things, counted as a quantity"
+      ],
+      "referenceTranslations": [
+        "I shouldn't have said anything uncalled-for.",
+        "I shouldn't have opened my mouth and said something unnecessary.",
+        "I wish I hadn't said that thoughtless thing."
+      ]
+    },
+    {
+      "id": "17",
+      "targetWord": "別に",
+      "sentence": "別に怒ってるわけじゃない。",
+      "category": "Adverb with negative construction (別に〜ない)",
+      "focus": "Conversational nuance",
+      "evaluationNotes": "別に with a negative predicate means 'not really', 'not particularly', or 'nothing in particular'. Combined with わけじゃない, the sentence means 'It's not that I'm especially angry.' It often sounds mildly defensive or dismissive, softening the denial. It does not mean 'separately' or 'another time'.",
+      "acceptableInterpretations": [
+        "Not really or not particularly",
+        "It's not that I'm especially angry",
+        "Nothing in particular; I'm not angry or anything"
+      ],
+      "commonIncorrectInterpretations": [
+        "Separately or apart from",
+        "Another time or on a different occasion",
+        "Extremely or especially, without the negative scope"
+      ],
+      "referenceTranslations": [
+        "It's not like I'm really angry.",
+        "I'm not especially angry or anything.",
+        "It's not that I'm mad, really."
+      ]
+    },
+    {
+      "id": "18",
+      "targetWord": "堪える",
+      "sentence": "その一言は思った以上に堪えた。",
+      "category": "Verb with emotional-impact sense (こたえる)",
+      "focus": "Emotional impact",
+      "evaluationNotes": "Here 堪える is read こたえる and means to hit hard, sting, weigh heavily, or be painful to hear. その一言は思った以上に堪えた means 'Those words hurt more than I expected.' It is not the transitive 'endure/tolerate' sense of 堪える (たえる), in which the speaker would be the one enduring something.",
+      "acceptableInterpretations": [
+        "Hit hard, stung, or cut deep emotionally",
+        "Weighed heavily on the speaker",
+        "Was more painful to hear than expected"
+      ],
+      "commonIncorrectInterpretations": [
+        "Endured it or tolerated it",
+        "Was able to put up with it",
+        "Was ignored or had no effect"
+      ],
+      "referenceTranslations": [
+        "Those words hit me harder than I expected.",
+        "That remark hurt more than I'd expected.",
+        "That one comment weighed on me more than I thought it would."
+      ]
+    },
+    {
+      "id": "19",
+      "targetWord": "つい",
+      "sentence": "つい本音が出てしまった。",
+      "category": "Adverb with unintentional-result nuance (〜てしまう)",
+      "focus": "Unintentional action",
+      "evaluationNotes": "つい means inadvertently, without meaning to, or before one could stop oneself. With 出てしまった it describes true feelings slipping out unintentionally, often with a note of regret. It does not mean the speaker revealed them deliberately or after careful planning.",
+      "acceptableInterpretations": [
+        "Unintentionally, without thinking, or before I could stop myself",
+        "Accidentally let true feelings slip out",
+        "Couldn't help but reveal how I honestly felt"
+      ],
+      "commonIncorrectInterpretations": [
+        "Deliberately or intentionally",
+        "Eventually or finally, as a matter of timing",
+        "Carefully or cautiously"
+      ],
+      "referenceTranslations": [
+        "I accidentally let my true feelings slip out.",
+        "Before I knew it, I'd blurted out what I really thought.",
+        "I couldn't help but reveal how I honestly felt."
+      ]
+    },
+    {
+      "id": "20",
+      "targetWord": "まさか",
+      "sentence": "まさか彼が来るとは思わなかった。",
+      "category": "Adverb expressing strong unexpectedness (まさか〜とは思わなかった)",
+      "focus": "Surprise and expectation",
+      "evaluationNotes": "まさか with とは思わなかった expresses strong surprise or disbelief: 'I never thought/imagined that he would come.' It marks the outcome as contrary to the speaker's expectations. It is not a word meaning 'maybe', 'perhaps', or 'as expected'.",
+      "acceptableInterpretations": [
+        "Never thought or never imagined that he would come",
+        "Little did I think he would show up",
+        "Hardly expected him to actually come"
+      ],
+      "commonIncorrectInterpretations": [
+        "Maybe or perhaps",
+        "As expected or of course",
+        "Surely or certainly, as a prediction of what will happen"
+      ],
+      "referenceTranslations": [
+        "I never thought he'd actually come.",
+        "I never imagined that he would show up.",
+        "Little did I think he would come."
+      ]
+    }
+  ]
+}

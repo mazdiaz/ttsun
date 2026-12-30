@@ -48,9 +48,11 @@ export function setCover(database: CollectionsDatabase, id: string, image?: Cove
 		const covers = tx.objectStore('covers');
 		if (image) {
 			current.hasCover = true;
+			current.isVolumeCover = true;
 			await Promise.all([covers.put({ ...image, collectionId: id }), collections.put(current)]);
 		} else {
 			delete current.hasCover;
+			delete current.isVolumeCover;
 			await Promise.all([covers.delete(id), collections.put(current)]);
 		}
 		return current;
@@ -60,7 +62,7 @@ export function setCover(database: CollectionsDatabase, id: string, image?: Cove
 
 /** Update only source metadata, automatic title and missing cover. Preserve
  * existing user renames, covers, bookmarks and all derived text/positions. */
-export function updateJitenDetails(database:CollectionsDatabase,id:string,deckId:number,sourceTitle:string,series?:JitenSeries,cover?:CoverImage) {
+export function updateJitenDetails(database:CollectionsDatabase,id:string,deckId:number,sourceTitle:string,series?:JitenSeries,cover?:CoverImage,mediaType?:number) {
 	const tx=database.transaction(['collections','covers'],'readwrite');
 	return finishTransaction(tx,async()=>{
 		const store=tx.objectStore('collections');
@@ -70,6 +72,7 @@ export function updateJitenDetails(database:CollectionsDatabase,id:string,deckId
 		if(current.title===oldAuto) current.title=sourceTitle;
 		if(series) current.jitenSeries=series;
 		else delete current.jitenSeries;
+		if(mediaType!==undefined) current.mediaType=mediaType;
 		if(cover && !current.hasCover) {
 			current.hasCover=true;
 			current.coverRevision=(current.coverRevision??0)+1;

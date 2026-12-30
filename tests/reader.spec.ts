@@ -363,3 +363,32 @@ test('reader counters remain paint-only and update on in-place page turns after 
 	await expect(jump).toHaveAttribute('data-counter','Page 1 of 2');
 	await expect(position).toHaveAttribute('data-counter',/^Entry 1 of /);
 });
+
+test('vocabulary displays multiple entries per row and keeps native paragraph nodes', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/reader/?mode=vocabulary&page=1');
+	const entries = page.locator(`${reader} > p`);
+	await expect(entries).toHaveCount(24);
+	await expect(page.locator(reader)).toHaveAttribute('data-reader-mode', 'vocabulary');
+	const rowYs = await entries.evaluateAll(nodes => nodes.slice(0, 5).map(node => Math.round(node.getBoundingClientRect().top)));
+	expect(new Set(rowYs).size).toBe(1);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+});
+
+test('reader page jump and docked title do not overlap or collapse at medium widths', async ({ page }) => {
+	await page.setViewportSize({ width: 600, height: 720 });
+	await page.goto('/reader/?mode=sentence&page=1');
+	await page.getByRole('button', { name: 'Page 1 of 2', exact: true }).click();
+	const gap = await page.evaluate(() => {
+		const jump = document.getElementById('page-jump')!.getBoundingClientRect();
+		const bar = document.querySelector('.reader-actions')!.getBoundingClientRect();
+		return bar.top - jump.bottom;
+	});
+	expect(gap).toBeGreaterThanOrEqual(4);
+	await page.getByLabel('Page number').press('Escape');
+
+	await page.setViewportSize({ width: 920, height: 720 });
+	await page.getByRole('button', { name: 'Quick settings', exact: true }).click();
+	const titleWidth = await page.locator('.reader-actions h1').evaluate(node => node.getBoundingClientRect().width);
+	expect(titleWidth).toBeGreaterThan(100);
+});

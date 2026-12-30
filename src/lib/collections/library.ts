@@ -126,3 +126,48 @@ export function seriesPartLabel(collection: LibraryCollection): string {
 	}
 	return part || collection.title;
 }
+
+const MEDIA_TYPE_ORDER: Array<{ value: number; label: string }> = [
+	{ value: 4, label: 'Novel' },
+	{ value: 8, label: 'Web novel' },
+	{ value: 9, label: 'Manga' },
+	{ value: 1, label: 'Anime' },
+	{ value: 7, label: 'Visual novel' },
+	{ value: 6, label: 'Video game' },
+	{ value: 2, label: 'Drama' },
+	{ value: 3, label: 'Movie' },
+	{ value: 5, label: 'Non-fiction' },
+	{ value: 10, label: 'Audio' },
+	{ value: 11, label: 'YouTube' }
+];
+
+export type MediaTypeGroup = { key: string; label: string; items: ShelfItem[] };
+
+export function shelfItemMediaType(item: ShelfItem): number | undefined {
+	if (item.kind === 'book') return item.collection.mediaType;
+	return item.members.find((m) => m.mediaType !== undefined)?.mediaType;
+}
+
+export function mediaTypeGroupLabel(value: number | undefined): string {
+	return MEDIA_TYPE_ORDER.find((entry) => entry.value === value)?.label ?? 'Other';
+}
+
+export function groupByMediaType(items: ShelfItem[]): MediaTypeGroup[] {
+	const buckets = new Map<string, { label: string; order: number; items: ShelfItem[] }>();
+	for (const item of items) {
+		const mediaType = shelfItemMediaType(item);
+		const index = MEDIA_TYPE_ORDER.findIndex((entry) => entry.value === mediaType);
+		const key = index >= 0 ? String(mediaType) : 'other';
+		const label = index >= 0 ? MEDIA_TYPE_ORDER[index].label : 'Other';
+		const order = index >= 0 ? index : MEDIA_TYPE_ORDER.length;
+		let bucket = buckets.get(key);
+		if (!bucket) {
+			bucket = { label, order, items: [] };
+			buckets.set(key, bucket);
+		}
+		bucket.items.push(item);
+	}
+	return [...buckets.entries()]
+		.sort(([, a], [, b]) => a.order - b.order)
+		.map(([key, bucket]) => ({ key, label: bucket.label, items: bucket.items }));
+}

@@ -1,12 +1,16 @@
 <script lang="ts">
+	import { base } from '$app/paths';
 	import Icon from '$lib/ui/Icon.svelte';
 	import AppearanceFields from './AppearanceFields.svelte';
 	import BatchSizeFields from './BatchSizeFields.svelte';
 	import type { Appearance, BatchSizes, BatchSize } from './preferences';
 	import type { Mode } from '$lib/prototype/fixtures';
 
-	let { open, appearance, appearanceError, draft, committed, activeMode, disabled, batchNotice, onAppearance, onCommit,
+	let { knownCount, hideKnown, onKnownChange, open, appearance, appearanceError, draft, committed, activeMode, disabled, batchNotice, onAppearance, onCommit,
 		onBatchChange, onApply, onClose }: {
+		knownCount: number;
+		hideKnown: boolean;
+		onKnownChange: (checked: boolean) => void;
 		open: boolean;
 		appearance: Appearance;
 		appearanceError: boolean;
@@ -62,6 +66,11 @@
 	</div>
 	<div id={id + '-panel-Mining'} role="tabpanel" aria-labelledby={id + '-tab-Mining'} hidden={selected !== 'Mining'}>
 		{#if activeMode}
+			<div class="known-setting">
+				<label><input type="checkbox" checked={hideKnown} disabled={disabled || !knownCount} onchange={event => onKnownChange(event.currentTarget.checked)}/> Hide known words</label>
+				<a href="{base}/settings/?section=known">{knownCount ? 'Manage known words' : 'Import known words'}</a>
+				{#if activeMode === 'sentence'}<p class="muted">Hide sentences when all their target words are known.</p>{/if}
+			</div>
 			<p class="muted">Changing the active batch size reloads the reader at your current entry.</p>
 			<BatchSizeFields value={draft} {committed} {disabled} onChange={onBatchChange} {onApply} />
 			{#if batchNotice}<p role="status">{batchNotice}</p>{/if}
@@ -77,10 +86,14 @@
 </aside>
 
 <style>
-	aside { position: fixed; z-index: 3; inset: var(--reader-top-clearance) 0 0 auto; box-sizing: border-box; width: min(100%, var(--quick-width)); display: flex; flex-direction: column; overflow: hidden; border-inline-start: 1px solid var(--border); background: var(--surface); font-size: 0.8125rem; }
+	aside { position: fixed; z-index: 3; inset: var(--reader-top-clearance) 0 0 auto; box-sizing: border-box; width: min(100%, var(--quick-width)); display: flex; flex-direction: column; overflow: hidden; border-block-start: 1px solid var(--border); border-inline-start: 1px solid var(--border); background: var(--surface); font-size: 0.8125rem; }
 	aside :global(button) { transition: none; }
 	.panel-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px; }
-	.panel-heading { display: flex; align-items: center; margin-bottom: 16px; }
+	.panel-heading { display: flex; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-block-end: 1px solid var(--border); }
+	.known-setting { display: grid; gap: 6px; padding-bottom: 16px; margin-bottom: 16px; border-block-end: 1px solid var(--border); }
+	.known-setting label { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; }
+	.known-setting input[type='checkbox'] { width: 18px; height: 18px; }
+	.known-setting p { margin: 0; font-size: 13px; }
 	.panel-heading h2 { font:500 1.5rem/1.2 var(--serif); }
 	.tabs button { min-height:var(--touch-target); }
 	aside :global(select) { min-height:var(--touch-target); }

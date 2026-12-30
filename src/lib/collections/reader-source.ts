@@ -1,3 +1,4 @@
+import { cleanExample } from '$lib/importing/csv';
 import { finishTransaction, openCollections, MAX_BOOKMARKS, type Bookmark, type OpenCallbacks } from './database';
 import { openPrototypeDatabase, readBatch as readPrototypeBatch } from '$lib/prototype/database';
 import { BATCH_SIZE, PAGE_COUNT, type Mode } from '$lib/prototype/fixtures';
@@ -7,6 +8,7 @@ export interface ReaderSource {
 	title: string;
 	lastMode: Mode;
 	readBatch(mode: Mode, start: number, end: number): Promise<{ index: number; text: string }[]>;
+	readUnknownSentences?(isKnown: (word: string) => boolean): Promise<{ index: number; text: string }[]>;
 	readPosition(mode: Mode): Promise<number | undefined>;
 	savePosition(mode: Mode, index: number, activityAt: number): Promise<unknown>;
 	markOpened?(openedAt: number, selectedMode?: Mode): Promise<void>;
@@ -69,6 +71,19 @@ export async function openReaderSource(collectionId: string | null, callbacks: O
 			readBatch(mode, start, end) {
 				const range = IDBKeyRange.bound([collectionId, start], [collectionId, end], false, true);
 				return database.getAll(mode === 'sentence' ? 'sentences' : 'vocabulary', range);
+			},
+			async readUnknownSentences(this: ReaderSource, isKnown) {
+				const word = collection.headers.indexOf('Word');
+				const sentence = collection.headers.indexOf('ExampleSentence');
+				// The importer deduplicates examples. Check all source rows for shared targets.
+				const keep = new Set<string>();
+				const rows = await database.getAll('sourceRows', IDBKeyRange.bound([collectionId, 0], [collectionId, Infinity]));
+				for (const { fields } of rows) {
+					const text = cleanExample(fields[sentence]);
+					if (text && !isKnown(fields[word])) keep.add(text);
+				}
+				const entries = await this.readBatch('sentence', 0, collection.counts.sentence);
+				return entries.filter(entry => keep.has(entry.text)).map(({ index, text }) => ({ index, text }));
 			},
 			async readPosition(mode) {
 				return (await database.get('positions', [collectionId, mode]))?.index;

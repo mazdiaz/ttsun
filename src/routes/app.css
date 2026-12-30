@@ -75,7 +75,7 @@ a { color: var(--link); text-underline-offset: 0.2em; }
 :focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 [hidden] { display: none !important; }
 
-:where(button, select, input:not([type]), input[type='search'], input[type='number'], .control) {
+:where(button, select, input:not([type]), input[type='text'], input[type='search'], input[type='number'], input[type='password'], .control) {
 	box-sizing: border-box;
 	max-width: 100%;
 	min-height: var(--control-height);
@@ -109,6 +109,7 @@ a { color: var(--link); text-underline-offset: 0.2em; }
 	color: var(--on-accent);
 	font-weight: 650;
 }
+a.primary { color: var(--on-accent); }
 :where(.primary:not(:disabled)):hover,
 :where(.primary:not(:disabled)):active {
 	background: color-mix(in srgb, var(--link) 94%, var(--text));
@@ -188,8 +189,9 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 }
 
 /* Numbers and search target markers are paint-only chrome. They do not add
- * text descendants or change the entry geometry between focus/chrome states. */
-.reader-text[data-entry-numbers] { padding-inline: 44px; }
+ * text descendants or change the entry geometry between focus/chrome states.
+ * Reserve 52px to fit a marked five-digit number without wrapping. */
+.reader-text[data-entry-numbers] { padding-inline: 52px; }
 .reader-text[data-entry-numbers] > p { position: relative; }
 .reader-text[data-entry-numbers] > p::before {
 	content: attr(data-entry-number);
@@ -233,8 +235,6 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 	color: var(--link);
 	text-decoration: underline;
 }
-/* Fit a marked five-digit number without wrapping. */
-.reader-text[data-entry-numbers] { padding-inline: 52px; }
 .reader-text > p[data-search-target='true'] {
 	outline: 1px solid var(--search-match-underline);
 	outline-offset: 3px;
@@ -253,6 +253,29 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 	text-decoration-thickness: 2px;
 }
 
+/* Display vocabulary entries in a calm, multi-column grid so more words fit
+ * comfortably on screen without wrapping or replacing native <p> nodes. */
+.reader-text[data-reader-mode='vocabulary'] {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, max(6em, 118px)), 1fr));
+	column-gap: 56px;
+	row-gap: var(--reader-entry-spacing);
+	align-items: stretch;
+}
+.reader-text[data-reader-mode='vocabulary'] > p {
+	min-width: 0;
+	margin: 0;
+}
+@media (max-width: 40rem) {
+	.reader-text[data-reader-mode='vocabulary'] {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, max(5.2em, 108px)), 1fr));
+		column-gap: 44px;
+	}
+	.reader-text[data-reader-mode='vocabulary'][data-entry-numbers] > p::before {
+		inset-inline-end: calc(100% + 6px);
+	}
+}
+
 /* Vertical reader numbers occupy the top gutter, not a Japanese text node.
  * Keep labels horizontal and reserve room for five digits and a marker. */
 :root[data-reader-orientation='vertical'] .reader-text[data-resumable] > p {
@@ -260,6 +283,19 @@ progress::-moz-progress-bar { background: var(--link); border-radius: 4px; }
 	min-width: 44px;
 	scroll-margin-top: 0;
 	scroll-margin-right: 24px;
+}
+:root[data-reader-orientation='vertical'] .reader-text[data-reader-mode='vocabulary'] {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, max(7.5em, 156px)), 1fr));
+	grid-auto-rows: max-content;
+	column-gap: 44px;
+	row-gap: max(var(--reader-entry-spacing), 16px);
+	align-items: stretch;
+}
+:root[data-reader-orientation='vertical'] .reader-text[data-reader-mode='vocabulary'][data-resumable] > p {
+	min-width: 44px;
+	min-height: 0;
+	margin: 0;
 }
 :root[data-reader-orientation='vertical'] .reader-text[data-resumable] > p::before {
 	inset: -24px 0 auto auto;

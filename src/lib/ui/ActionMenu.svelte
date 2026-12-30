@@ -85,7 +85,7 @@
 		aria-label={accessibleLabel}
 		aria-haspopup="menu" aria-expanded={open && !disabled} aria-controls={open && !disabled ? id + '-menu' : undefined}
 		onclick={() => open ? close(true) : show()} onkeydown={triggerKey}>
-		{label} <Icon name="chevron" size={16} />
+		{#if label}{label} <Icon name="chevron" size={16} />{:else}<Icon name="more" size={18}/>{/if}
 	</button>
 	{#if open && !disabled}
 		<div class="menu" class:above={placeAbove} id={id + '-menu'} role="menu" aria-labelledby={id} tabindex="-1"

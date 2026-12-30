@@ -25,11 +25,13 @@ export interface Collection {
 	lastOpenedAt?: number;
 	lastActivityAt?: number;
 	hasCover?: true;
+	isVolumeCover?: true;
 	coverRevision?: number;
 	bookmarks?: Bookmark[];
 	studyPosition?: { index: number; updatedAt: number };
 	jitenDeckId?: number;
 	jitenSeries?: JitenSeries;
+	mediaType?: number;
 }
 
 export interface CoverImage {
@@ -126,14 +128,16 @@ export async function commitImport(
 	allowCopy: boolean,
 	jitenDeckId?: number,
 	cover?: CoverImage,
-	jitenSeries?: JitenSeries
+	jitenSeries?: JitenSeries,
+	isVolumeCover?: boolean,
+	mediaType?: number
 ): Promise<{ type: 'saved' | 'duplicate'; collection: Collection }> {
 	const importedAt = Date.now();
 	const id = crypto.randomUUID();
 	const counts = { sentence: result.sentences.length, vocabulary: result.vocabulary.length };
 	const collection: Collection = {
 		id,
-		title: filename.replace(/\.csv$/i, '').trim() || 'Untitled collection',
+		title: filename.replace(/\.(csv|txt)$/i, '').trim() || 'Untitled collection',
 		filename,
 		headers: result.headers,
 		fingerprint,
@@ -144,7 +148,8 @@ export async function commitImport(
 		lastMode: counts.sentence > 0 ? 'sentence' : 'vocabulary',
 		...(jitenDeckId !== undefined ? {jitenDeckId} : {}),
 		...(jitenSeries ? {jitenSeries} : {}),
-		...(cover ? {hasCover:true as const,coverRevision:importedAt} : {})
+		...(mediaType !== undefined ? {mediaType} : {}),
+		...(cover ? {hasCover:true as const,coverRevision:importedAt,...(isVolumeCover ? {isVolumeCover:true as const} : {})} : {})
 	};
 
 	const transaction = database.transaction(['collections', 'sourceRows', 'sentences', 'vocabulary', 'positions', 'covers'], 'readwrite');

@@ -1,10 +1,11 @@
 <script lang="ts">
 	let { name, size = 20 }: {
-		name: 'plus' | 'settings' | 'grid' | 'list' | 'more' | 'back' | 'controls' | 'focus' | 'close' | 'previous' | 'next' | 'check' | 'chevron' | 'refresh' | 'search' | 'bookmark';
+		name: 'filter' | 'plus' | 'settings' | 'grid' | 'list' | 'more' | 'back' | 'controls' | 'focus' | 'close' | 'previous' | 'next' | 'check' | 'chevron' | 'refresh' | 'search' | 'bookmark';
 		size?: number;
 	} = $props();
 
 	const paths = {
+		filter: 'M3 5h18l-7 8v5l-4 2v-7z',
 		plus: 'M12 5v14M5 12h14',
 		settings: 'M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m8 4v6',
 		grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',

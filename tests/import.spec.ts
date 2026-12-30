@@ -229,3 +229,64 @@ test('imports multiple CSV files as separate collections, skips a duplicate and 
 	await expect(page.getByRole('alert')).toContainText('Bulk Invalid.csv');
 	await expect(input).toBeEnabled();
 });
+
+test('imports a word-list TXT file for vocabulary-only reading and study', async ({ page }) => {
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	const item = page.getByRole('menuitem', { name: /Import word list \(TXT\)/ });
+	await expect(item).toBeVisible();
+	const [chooser] = await Promise.all([page.waitForEvent('filechooser'), item.click()]);
+	await chooser.setFiles({
+		name: 'Night words.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('\uFEFF# exported words\r\n 朝 \r\n\r\n夜\n朝\n<b>星図</b>\n# trailing note\n')
+	});
+	const collection = page.getByRole('link', { name: 'Night words', exact: true });
+	await expect(collection).toBeVisible();
+	const stored = await inspectDb(page);
+	expect(stored.collections).toEqual([
+		expect.objectContaining({
+			title: 'Night words',
+			filename: 'Night words.txt',
+			headers: ['Word'],
+			rowCount: 3,
+			counts: { sentence: 0, vocabulary: 3 },
+			lastMode: 'vocabulary'
+		})
+	]);
+	await collection.click();
+	const entries = page.locator('[data-reader-text] > p');
+	await expect(entries).toHaveText(['朝', '夜', '<b>星図</b>']);
+	await expect(entries.locator('b')).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Sentences unavailable' })).toBeVisible();
+	await page.getByRole('link', { name: 'Study', exact: true }).click();
+	await expect(page.getByRole('article')).toHaveCount(3);
+	await expect(page.locator('#study-entry-0 .word')).toHaveAttribute('aria-label', '朝');
+});
+
+test('rejects invalid or empty word-list TXT files and supports mixed bulk imports', async ({ page }) => {
+	await page.goto('/');
+	const txtInput = page.getByLabel('Word list TXT file');
+	await expect(txtInput).toBeEnabled();
+	for (const [content, message] of [
+		[Buffer.from([0xff, 0xfe, 0x30]), /UTF-8/],
+		['朝\0夜\n', /plain UTF-8/],
+		['# only comment\n   \n', /usable words/],
+		[Array.from({ length: 50_001 }, (_, i) => `語${i}`).join('\n'), /50,000 words/]
+	] as const) {
+		await txtInput.setInputFiles({
+			name: 'Bad words.txt',
+			mimeType: 'text/plain',
+			buffer: typeof content === 'string' ? Buffer.from(content) : content
+		});
+		await expect(page.getByRole('alert')).toContainText(message);
+	}
+	const input = page.getByLabel('Jiten CSV file');
+	await input.setInputFiles([
+		{ name: 'Words.txt', mimeType: 'text/plain', buffer: Buffer.from('星\n月\n') },
+		{ name: 'Book.csv', mimeType: 'text/csv', buffer: Buffer.from('Word,ExampleSentence\n朝,朝を見た。\n') }
+	]);
+	await expect(page.getByText('Imported 2 of 2 files.')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Words', exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Book', exact: true })).toBeVisible();
+});

@@ -48,15 +48,6 @@ rem this file safely while the current invocation finishes.
     rem Read the actual branch instead of relying on a pipe's exit code.
     set "TTSUN_ON_MAIN="
     for /f "delims=" %%B in ('git branch --show-current') do if "%%B"=="main" set "TTSUN_ON_MAIN=1"
-    if not defined TTSUN_ON_MAIN (
-        echo Please switch the Ttsun repository to main first.
-        echo Current branch, if any:
-        git branch --show-current
-        echo This launcher will not switch branches automatically.
-        popd
-        pause
-        exit /b 1
-    )
     git status --porcelain >nul
     if errorlevel 1 (
         echo Could not inspect the local repository.
@@ -64,22 +55,20 @@ rem this file safely while the current invocation finishes.
         pause
         exit /b 1
     )
-    for /f "delims=" %%I in ('git status --porcelain') do (
-        echo Local changes detected. Commit or move them safely before updating.
-        echo No files have been reset, stashed or deleted.
-        popd
-        pause
-        exit /b 1
-    )
+    for /f "delims=" %%I in ('git status --porcelain') do set "TTSUN_ON_MAIN="
 
     echo.
-    echo [1/3] Updating Ttsun...
-    git pull --ff-only origin main
-    if errorlevel 1 (
-        echo Update failed. No forced reset will be performed.
-        popd
-        pause
-        exit /b 1
+    if defined TTSUN_ON_MAIN (
+        echo [1/3] Updating Ttsun...
+        git pull --ff-only origin main
+        if errorlevel 1 (
+            echo Update failed. No forced reset will be performed.
+            popd
+            pause
+            exit /b 1
+        )
+    ) else (
+        echo [1/3] Starting the current checkout. Automatic updates require a clean main branch.
     )
 
     echo.

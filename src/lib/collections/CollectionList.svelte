@@ -4,10 +4,15 @@
 	import { onMount, tick, onDestroy, type Snippet } from 'svelte';
 	import { base } from '$app/paths';
 	import BookCover from './BookCover.svelte';
+	import CollectionKnownStats from './CollectionKnownStats.svelte';
+	import SeriesKnownStats from './SeriesKnownStats.svelte';
+	import type { CollectionKnownStats as KnownStatsData } from '$lib/reader/known-words';
 	import { prepareCover } from './cover-image';
 	import { storageError, type Collection, type CollectionsDatabase } from './database';
-	import { filterLibrary, searchLibrary, groupLibrary, seriesPartLabel, readingProgress, readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS, type LibraryCollection, type LibrarySort, type LibraryView, type ShelfItem } from './library';
-	import { loadJitenDetail, preferredCover, seriesMetadata, seriesTitle } from '$lib/importing/jiten';
+	import { filterLibrary, searchLibrary, groupLibrary, groupByMediaType, seriesPartLabel, readingProgress, readLibraryPreferences, saveLibraryPreferences, SORT_OPTIONS, type LibraryCollection, type LibrarySort, type LibraryView, type ShelfItem } from './library';
+	import { downloadJitenCsv, loadJitenDetail, preferredCover, seriesMetadata, seriesTitle, type JitenDeck, type JitenOptions } from '$lib/importing/jiten';
+	import { createCsvImport, type CsvImportFile } from '$lib/importing/csv-import.svelte';
+	import { COVER_SOURCE_LABELS, downloadVolumeCover, localCoversStatus, matchVolumeCover, searchVolumeCovers, type CoverSource, type VolumeCoverCandidate } from '$lib/importing/covers';
 	import { deleteCollection, deleteCollections, renameCollection, setCover, updateJitenDetails } from './management';
 
 	let { database, collections, lastImportedId, feedback, onChange, onBatchDelete }: {
@@ -25,12 +30,15 @@
 	let view = $state<LibraryView>('grid');
 	let orderedCollections = $derived(filterLibrary(collections, '', sort));
 	let visibleCollections = $derived(searchLibrary(orderedCollections, search));
-	let groupSeries = $state(true);
+	type GroupMode = 'series' | 'media' | 'flat';
+	let groupMode = $state<GroupMode>('series');
+	let groupSeries = $derived(groupMode !== 'flat');
 	let activeSeriesId = $state<number>();
 	let allShelfItems = $derived(groupLibrary(orderedCollections));
 	let matchingIds = $derived(new Set(visibleCollections.map(book => book.id)));
 	let shelfItems = $derived(allShelfItems.filter(item =>
 		item.kind === 'series' ? item.members.some(book => matchingIds.has(book.id)) : matchingIds.has(item.collection.id)));
+	let mediaGroups = $derived(groupByMediaType(shelfItems));
 	let activeSeries = $derived(allShelfItems.find(item => item.kind === 'series' && item.id === activeSeriesId));
 	let displayedCollections = $derived(activeSeries?.kind === 'series' ? searchLibrary(activeSeries.members, volumeSearch, false) : visibleCollections);
 	let backButton = $state<HTMLButtonElement>();
@@ -109,9 +117,10 @@
 	}
 	let refreshRequest:AbortController|undefined;
 	onDestroy(()=>refreshRequest?.abort());
-	function changeGrouping(value:boolean) {
-		groupSeries=value;activeSeriesId=undefined;
-		try {localStorage.setItem('ttsun:group-series-v1',value?'1':'0');} catch { /* Session fallback. */ }
+	function changeGrouping(value: GroupMode) {
+		groupMode = value;
+		activeSeriesId = undefined;
+		try { localStorage.setItem('ttsun:group-series-v1', value === 'flat' ? '0' : value === 'media' ? 'media' : '1'); } catch { /* Session fallback. */ }
 	}
 	$effect(()=>{if(activeSeriesId!==undefined && !activeSeries) activeSeriesId=undefined;});
 	let dialog: HTMLDialogElement;
@@ -121,6 +130,8 @@
 	let cancelDeleteButton = $state<HTMLButtonElement>();
 	let selectedId = $state<string>();
 	let selected = $derived(collections.find((collection) => collection.id === selectedId));
+	let selectedStats = $state<KnownStatsData>();
+	let selectedProgress = $derived(selected ? readingProgress(selected) : undefined);
 	let coverId = $derived(selected?.hasCover ? selected.id : undefined);
 	let coverRevision = $derived(selected?.coverRevision);
 	let title = $state('');
@@ -130,12 +141,45 @@
 	let busy = $state(false);
 	let error = $state('');
 	let notice = $state('');
+	let coverSearchAvailable = $state(false);
+	let coverSearchOpen = $state(false);
+	let coverSearchQuery = $state('');
+	let coverSearchSource = $state<CoverSource>('auto');
+	let coverSearchResults = $state.raw<VolumeCoverCandidate[]>([]);
+	let coverSearchBusy = $state(false);
+	let coverSearchError = $state('');
+	let bulkCoverBusy = $state(false);
+	let bulkCoverStatus = $state('');
+	let newVolumesDialog = $state<HTMLDialogElement>();
+	let newVolumesBusy = $state(false);
+	let newVolumesError = $state('');
+	let newVolumesStatus = $state('');
+	let newVolumesParent = $state<JitenDeck>();
+	let missingVolumes = $state.raw<JitenDeck[]>([]);
+	let selectedNewIds = $state.raw<Set<number>>(new Set());
+	let newVolumeTotal = $state(0);
+	let newVolumeOrder = $state<JitenOptions['order']>(3);
+	let newVolumeMinimum = $state<JitenOptions['minimum']>(0);
+	let newVolumeExcludeKana = $state(false);
+	let newVolumesRequest: AbortController | undefined;
+	const newVolumeImporter = createCsvImport(
+		() => database,
+		(saved) => { onChange(saved.id, saved); }
+	);
+	onDestroy(() => {
+		newVolumesRequest?.abort();
+		newVolumeImporter.dispose();
+	});
 
 	onMount(() => {
 		const saved = readLibraryPreferences();
 		sort = saved.sort;
 		view = saved.view;
-		try {groupSeries=localStorage.getItem('ttsun:group-series-v1')!=='0';} catch { /* Default grouping. */ }
+		try {
+			const storedGroup = localStorage.getItem('ttsun:group-series-v1');
+			groupMode = storedGroup === '0' ? 'flat' : storedGroup === 'media' ? 'media' : 'series';
+		} catch { /* Default grouping. */ }
+		void localCoversStatus().then((available) => { coverSearchAvailable = available; });
 	});
 
 	function changeView(value: LibraryView) {
@@ -185,9 +229,15 @@
 
 	function openManager(collection: Collection, button: HTMLButtonElement) {
 		selectedId = collection.id;
+		selectedStats = undefined;
 		opener = button;
 		title = collection.title;
 		confirmDeletion = false;
+		coverSearchOpen = false;
+		coverSearchQuery = collection.jitenSeries?.title ?? collection.title;
+		coverSearchSource = 'auto';
+		coverSearchResults = [];
+		coverSearchError = '';
 		error = '';
 		notice = '';
 		dialog.showModal();
@@ -195,6 +245,7 @@
 
 	function restoreFocus() {
 		selectedId = undefined;
+		selectedStats = undefined;
 		if (opener?.isConnected) opener.focus();
 		else if (searchInput?.isConnected) searchInput.focus();
 		else document.getElementById('library-import')?.focus();
@@ -255,7 +306,7 @@
 				const series=seriesMetadata(detail.deck,detail.parent)??(detail.total?{id:detail.deck.id,title:detail.deck.title}:undefined);
 				const image=source.hasCover?undefined:await preferredCover(detail.deck,detail.parent,signal);
 				signal.throwIfAborted();
-				const saved=await updateJitenDetails(database,id,deckId,seriesTitle(series,detail.deck.title),series,image);
+				const saved=await updateJitenDetails(database,id,deckId,seriesTitle(series,detail.deck.title),series,image,detail.deck.mediaType??detail.parent?.mediaType);
 				title=saved.title;
 				return saved;
 			} finally {if(refreshRequest===request) refreshRequest=undefined;}
@@ -271,6 +322,189 @@
 			return saved;
 		}, (cause) => !prepared && cause instanceof Error ? cause.message : 'Could not save the cover.', 'Cover saved.');
 	}
+
+	async function findVolumeCovers() {
+		const query = coverSearchQuery.trim();
+		if (!query || coverSearchBusy) return;
+		coverSearchBusy = true;
+		coverSearchError = '';
+		try {
+			const found = await searchVolumeCovers(query, { source: coverSearchSource });
+			coverSearchResults = found.items;
+			if (!coverSearchResults.length) {
+				coverSearchError = found.warning
+					? `No matching covers found (${found.warning}).`
+					: 'No matching volume covers found. Try another title or source.';
+			}
+		} catch (cause) {
+			coverSearchError = cause instanceof Error ? cause.message : 'Could not search for volume covers.';
+		} finally {
+			coverSearchBusy = false;
+		}
+	}
+
+	function applyVolumeCover(candidate: VolumeCoverCandidate) {
+		void manage(async (id) => {
+			const image = await downloadVolumeCover(candidate.imageUrl);
+			const saved = await setCover(database, id, image);
+			recentCover = { id, revision: saved.coverRevision, blob: image.blob };
+			coverSearchOpen = false;
+			return saved;
+		}, (cause) => cause instanceof Error ? cause.message : 'Could not save volume cover.', `Cover saved from ${COVER_SOURCE_LABELS[candidate.source]}.`);
+	}
+	async function fetchAllSeriesCovers(series: Extract<ShelfItem, { kind: 'series' }>) {
+		if (bulkCoverBusy || batchBusy) return;
+		bulkCoverBusy = true;
+		bulkCoverStatus = 'Searching for volume covers…';
+		try {
+			const found = await searchVolumeCovers(series.title, { source: 'auto' });
+			if (!found.items.length) {
+				bulkCoverStatus = found.warning
+					? `No covers found (${found.warning}).`
+					: 'No matching volume covers found.';
+				return;
+			}
+			const sourceLabel = found.source ? COVER_SOURCE_LABELS[found.source] : 'cover source';
+			let updated = 0;
+			let skipped = 0;
+			for (const [index, member] of series.members.entries()) {
+				bulkCoverStatus = `Matching covers… ${index + 1} / ${series.members.length}`;
+				const partTitle = member.jitenSeries?.partTitle ?? member.title;
+				const match = matchVolumeCover(partTitle, found.items, series.title);
+				if (!match) {
+					skipped++;
+					continue;
+				}
+				try {
+					const image = await downloadVolumeCover(match.imageUrl);
+					const saved = await setCover(database, member.id, image);
+					recentCover = { id: member.id, revision: saved.coverRevision, blob: image.blob };
+					onChange(member.id, saved);
+					updated++;
+				} catch {
+					skipped++;
+				}
+			}
+			bulkCoverStatus = updated
+				? `Updated ${updated} of ${series.members.length} ${series.members.length === 1 ? 'volume' : 'volumes'} from ${sourceLabel}.${skipped ? ` ${skipped} unmatched.` : ''}`
+				: 'Could not match any volumes in this series.';
+		} catch (cause) {
+			bulkCoverStatus = cause instanceof Error ? cause.message : 'Could not fetch volume covers.';
+		} finally {
+			bulkCoverBusy = false;
+		}
+	}
+
+	async function checkForNewVolumes(series: Extract<ShelfItem, { kind: 'series' }>) {
+		if (newVolumesBusy || newVolumeImporter.phase) return;
+		newVolumesParent = undefined;
+		missingVolumes = [];
+		selectedNewIds = new Set();
+		newVolumeTotal = 0;
+		newVolumesError = '';
+		newVolumesStatus = 'Checking Jiten for new volumes…';
+		newVolumesBusy = true;
+		newVolumesDialog?.showModal();
+		const request = new AbortController();
+		newVolumesRequest = request;
+		try {
+			const signal = AbortSignal.any([request.signal, AbortSignal.timeout(45_000)]);
+			const first = await loadJitenDetail(series.id, signal, 0);
+			const byId = new Map(first.children.map((item) => [item.id, item]));
+			let nextOffset = first.nextOffset;
+			while (nextOffset !== undefined) {
+				const page = await loadJitenDetail(series.id, signal, nextOffset);
+				for (const child of page.children) byId.set(child.id, child);
+				nextOffset = page.nextOffset;
+			}
+			const existingIds = new Set(series.members.map((m) => m.jitenDeckId).filter((id): id is number => id !== undefined));
+			const allChildren = [...byId.values()];
+			const missing = allChildren.filter((item) => !existingIds.has(item.id));
+			newVolumesParent = first.deck;
+			newVolumeTotal = first.total || allChildren.length;
+			missingVolumes = missing;
+			selectedNewIds = new Set(missing.map((item) => item.id));
+			newVolumesStatus = missing.length
+				? `Found ${missing.length} new ${missing.length === 1 ? 'volume' : 'volumes'} not yet in your library.`
+				: `You already have all ${newVolumeTotal} ${newVolumeTotal === 1 ? 'volume' : 'volumes'} from Jiten.`;
+		} catch (cause) {
+			if (!request.signal.aborted) {
+				newVolumesError = cause instanceof Error ? cause.message : 'Could not check Jiten for new volumes.';
+				newVolumesStatus = '';
+			}
+		} finally {
+			if (newVolumesRequest === request) newVolumesRequest = undefined;
+			newVolumesBusy = false;
+		}
+	}
+
+	function toggleNewVolume(id: number, checked: boolean) {
+		const next = new Set(selectedNewIds);
+		if (checked) next.add(id);
+		else next.delete(id);
+		selectedNewIds = next;
+	}
+
+	async function downloadSelectedNewVolumes() {
+		const parent = newVolumesParent;
+		const targets = missingVolumes.filter((item) => selectedNewIds.has(item.id));
+		if (!parent || !targets.length || newVolumesBusy || newVolumeImporter.phase) return;
+		newVolumesBusy = true;
+		newVolumesError = '';
+		const request = new AbortController();
+		newVolumesRequest = request;
+		const files: CsvImportFile[] = [];
+		const coverCache = new Map<string, Awaited<ReturnType<typeof preferredCover>>>();
+		try {
+			let volumeCovers: VolumeCoverCandidate[] | undefined;
+			if (coverSearchAvailable) {
+				newVolumesStatus = 'Searching for volume covers…';
+				try {
+					const found = await searchVolumeCovers(parent.title, { mediaType: parent.mediaType }, request.signal);
+					volumeCovers = found.items;
+				} catch {
+					request.signal.throwIfAborted();
+				}
+			}
+			const options: JitenOptions = { order: newVolumeOrder, excludeKana: newVolumeExcludeKana, minimum: newVolumeMinimum };
+			for (const [index, selected] of targets.entries()) {
+				newVolumesStatus = `Downloading ${index + 1} of ${targets.length} · ${selected.title}…`;
+				const series = seriesMetadata(selected, parent);
+				const title = seriesTitle(series, selected.title);
+				const file = await downloadJitenCsv({ ...selected, title }, options, request.signal);
+				const item: CsvImportFile = { file, deckId: selected.id, series, mediaType: selected.mediaType ?? parent.mediaType };
+				if (volumeCovers?.length) {
+					const match = matchVolumeCover(selected.title, volumeCovers, parent.title);
+					if (match) {
+						try {
+							item.cover = await downloadVolumeCover(match.imageUrl, AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]));
+							item.isVolumeCover = true;
+						} catch {
+							request.signal.throwIfAborted();
+						}
+					}
+				}
+				if (!item.cover && (selected.coverUrl || parent.coverUrl)) {
+					item.cover = await preferredCover(selected, parent, request.signal, coverCache);
+				}
+				files.push(item);
+			}
+			newVolumesStatus = 'Saving volumes to your library…';
+			newVolumeImporter.begin(files);
+			const downloadedIds = new Set(targets.map((item) => item.id));
+			missingVolumes = missingVolumes.filter((item) => !downloadedIds.has(item.id));
+			selectedNewIds = new Set();
+			newVolumesStatus = `Queued ${files.length} ${files.length === 1 ? 'volume' : 'volumes'} to save locally.`;
+		} catch (cause) {
+			if (!request.signal.aborted) {
+				newVolumesError = cause instanceof Error ? cause.message : 'Could not download selected volumes.';
+				newVolumesStatus = '';
+			}
+		} finally {
+			if (newVolumesRequest === request) newVolumesRequest = undefined;
+			newVolumesBusy = false;
+		}
+	}
 </script>
 
 {#if collections.length}
@@ -282,6 +516,18 @@
 				<div class="series-header-info">
 					<h2 class="heading" id="library-heading" dir="auto">{activeSeries.title}</h2>
 					<small>{activeSeries.members.length} imported {activeSeries.members.length === 1 ? 'collection' : 'collections'}</small>
+					<SeriesKnownStats {database} collections={activeSeries.members} />
+					<div class="series-cover-actions">
+						<button type="button" disabled={newVolumesBusy || !!newVolumeImporter.phase || batchBusy} onclick={() => { if (activeSeries?.kind === 'series') void checkForNewVolumes(activeSeries); }}>
+							Check for new volumes
+						</button>
+						{#if coverSearchAvailable}
+							<button type="button" disabled={bulkCoverBusy || batchBusy} onclick={() => { if (activeSeries?.kind === 'series') void fetchAllSeriesCovers(activeSeries); }}>
+								{bulkCoverBusy ? 'Fetching covers…' : 'Fetch volume covers'}
+							</button>
+						{/if}
+						{#if bulkCoverStatus}<small role="status">{bulkCoverStatus}</small>{/if}
+					</div>
 				</div>
 			</div>
 		</div>
@@ -318,9 +564,10 @@
 				<Icon name="chevron" size={16} />
 			</div>
 			<div class="group-control">
-				<ActionMenu id="library-grouping" label={groupSeries ? 'Grouped' : 'Flat'} accessibleLabel={groupSeries ? 'Grouped series' : 'Flat library'} items={[
-					{ label: 'Grouped by series', description: 'Show related volumes together', checked: groupSeries, action: () => changeGrouping(true) },
-					{ label: 'Flat library', description: 'Show every collection separately', checked: !groupSeries, action: () => changeGrouping(false) }
+				<ActionMenu id="library-grouping" label={groupMode === 'media' ? 'By type' : groupMode === 'series' ? 'Grouped' : 'Flat'} accessibleLabel={groupMode === 'media' ? 'Grouped by media type' : groupMode === 'series' ? 'Grouped series' : 'Flat library'} items={[
+					{ label: 'Grouped by series', description: 'Show related volumes together', checked: groupMode === 'series', action: () => changeGrouping('series') },
+					{ label: 'Grouped by media type', description: 'Organize by novel, manga, anime, game', checked: groupMode === 'media', action: () => changeGrouping('media') },
+					{ label: 'Flat library', description: 'Show every collection separately', checked: groupMode === 'flat', action: () => changeGrouping('flat') }
 				]} />
 			</div>
 		{/if}
@@ -355,7 +602,7 @@
 			{/if}
 			<a class="book-link" href="{base}/reader/?{new URLSearchParams({ id: collection.id })}" aria-label={collection.title} title={collection.title}
 				onclick={event => { if (selecting) { event.preventDefault(); setChosen([collection.id], !chosen.has(collection.id)); } }}>
-				<div class="cover-frame"><BookCover {database} {collection} generatedTitle={insideSeries && collection.jitenSeries?.partTitle ? seriesPartLabel(collection) : undefined} localCover={recentCover?.id === collection.id ? recentCover : undefined} /></div>
+				<div class="cover-frame"><BookCover {database} {collection} generatedTitle={insideSeries && collection.jitenSeries?.partTitle && !collection.isVolumeCover ? seriesPartLabel(collection) : undefined} localCover={recentCover?.id === collection.id ? recentCover : undefined} /></div>
 				<div class="book-description">
 					<span class="book-title" dir="auto">{insideSeries ? seriesPartLabel(collection) : collection.title}</span>
 					<small>{collection.counts.vocabulary} {collection.counts.vocabulary === 1 ? 'word' : 'words'}{#if collection.counts.sentence} · {collection.counts.sentence} {collection.counts.sentence === 1 ? 'sentence' : 'sentences'}{/if}</small>
@@ -375,34 +622,51 @@
 			{/if}
 		</li>
 	{/snippet}
-	<ul class="collections" class:list-view={view === 'list'} class:selecting-view={selecting} aria-label="Collections" data-sveltekit-reload>
-		{#if groupSeries && activeSeriesId === undefined}
-			{#each shelfItems as item (item.key)}
-				{#if item.kind === 'book'}
-					{@render book(item.collection)}
-				{:else}
-					{@const picked = item.members.filter(book => chosen.has(book.id)).length}
-					<li class="series-card" class:batch-selected={selecting && picked === item.members.length}>
-						{#if selecting}
-							<label class="select-book"><input type="checkbox" aria-label={'Select visible collections in ' + item.title}
-								checked={picked === item.members.length} indeterminate={picked > 0 && picked < item.members.length}
-								onchange={event => selectSeries(event.currentTarget, item.members)} /></label>
-						{/if}
-						<button id={'series-' + item.id} type="button" class="series-link" aria-label={'Open series ' + item.title} onclick={() => openSeries(item)}>
-							<div class="cover-frame"><BookCover {database} collection={{...item.cover, title: item.title}} localCover={recentCover?.id === item.cover.id ? recentCover : undefined} /></div>
-							<span class="book-description">
-								<span class="book-title" dir="auto">{item.title}</span>
-								<small>{item.members.length} imported {item.members.length === 1 ? 'collection' : 'collections'}</small>
-							</span>
-						</button>
-						<div class="book-progress series-progress"><small>{selecting && picked ? picked + ' of ' + item.members.length + ' selected' : 'Open series'}</small></div>
-					</li>
-				{/if}
-			{/each}
+	{#snippet shelfCard(item: ShelfItem)}
+		{#if item.kind === 'book'}
+			{@render book(item.collection)}
 		{:else}
-			{#each displayedCollections as collection (collection.id)}{@render book(collection)}{/each}
+			{@const picked = item.members.filter(book => chosen.has(book.id)).length}
+			<li class="series-card" class:batch-selected={selecting && picked === item.members.length}>
+				{#if selecting}
+					<label class="select-book"><input type="checkbox" aria-label={'Select visible collections in ' + item.title}
+						checked={picked === item.members.length} indeterminate={picked > 0 && picked < item.members.length}
+						onchange={event => selectSeries(event.currentTarget, item.members)} /></label>
+				{/if}
+				<button id={'series-' + item.id} type="button" class="series-link" aria-label={'Open series ' + item.title} onclick={() => openSeries(item)}>
+					<div class="cover-frame"><BookCover {database} collection={{...item.cover, title: item.title}} localCover={recentCover?.id === item.cover.id ? recentCover : undefined} /></div>
+					<span class="book-description">
+						<span class="book-title" dir="auto">{item.title}</span>
+						<small>{item.members.length} imported {item.members.length === 1 ? 'collection' : 'collections'}</small>
+					</span>
+				</button>
+				<div class="book-progress series-progress"><small>{selecting && picked ? picked + ' of ' + item.members.length + ' selected' : 'Open series'}</small></div>
+			</li>
 		{/if}
-	</ul>
+	{/snippet}
+	{#if groupMode === 'media' && activeSeriesId === undefined}
+		<div class="media-sections" aria-label="Collections by media type">
+			{#each mediaGroups as group (group.key)}
+				<section class="media-section" aria-labelledby={'media-heading-' + group.key}>
+					<header class="media-section-heading">
+						<h3 id={'media-heading-' + group.key} class="section-heading">{group.label}</h3>
+						<small>{group.items.length}</small>
+					</header>
+					<ul class="collections" class:list-view={view === 'list'} class:selecting-view={selecting} data-sveltekit-reload>
+						{#each group.items as item (item.key)}{@render shelfCard(item)}{/each}
+					</ul>
+				</section>
+			{/each}
+		</div>
+	{:else}
+		<ul class="collections" class:list-view={view === 'list'} class:selecting-view={selecting} aria-label="Collections" data-sveltekit-reload>
+			{#if groupMode === 'series' && activeSeriesId === undefined}
+				{#each shelfItems as item (item.key)}{@render shelfCard(item)}{/each}
+			{:else}
+				{#each displayedCollections as collection (collection.id)}{@render book(collection)}{/each}
+			{/if}
+		</ul>
+	{/if}
 {/if}
 
 {#if batchNotice}<p role="status" class="muted">{batchNotice}</p>{/if}
@@ -419,47 +683,188 @@
 	</div>
 </dialog>
 
-<dialog bind:this={dialog} aria-labelledby="manage-heading" onclose={restoreFocus} oncancel={(event) => { if (busy) event.preventDefault(); }}>
+<dialog class="manage-dialog" bind:this={newVolumesDialog} aria-labelledby="new-volumes-heading" onclose={() => { newVolumesRequest?.abort(); }} oncancel={(event) => { if (newVolumesBusy || newVolumeImporter.phase) event.preventDefault(); }}>
+	<div class="manage-header">
+		<h3 id="new-volumes-heading">Check for new volumes</h3>
+		<button type="button" class="icon-button quiet" aria-label="Close new volumes dialog" disabled={newVolumesBusy || !!newVolumeImporter.phase} onclick={() => newVolumesDialog?.close()}><Icon name="close" /></button>
+	</div>
+	<div class="manage-panel">
+		{#if newVolumesStatus}<p class="muted" role="status">{newVolumesStatus}</p>{/if}
+		{#if newVolumeImporter.phase}<p class="muted" role="status">Saving volume {newVolumeImporter.index + 1}…</p>{/if}
+		{#if newVolumeImporter.notice && !newVolumeImporter.phase}<p role="status">{newVolumeImporter.notice}</p>{/if}
+		{#if newVolumesError}<p role="alert">{newVolumesError}</p>{/if}
+		{#if newVolumeImporter.error}<p role="alert">{newVolumeImporter.error}</p>{/if}
+		{#if missingVolumes.length}
+			<div class="new-volumes-tools">
+				<small>{selectedNewIds.size} of {missingVolumes.length} selected</small>
+				<div class="actions">
+					<button type="button" disabled={newVolumesBusy || !!newVolumeImporter.phase} onclick={() => { selectedNewIds = new Set(missingVolumes.map((item) => item.id)); }}>Select all</button>
+					<button type="button" disabled={newVolumesBusy || !!newVolumeImporter.phase || !selectedNewIds.size} onclick={() => { selectedNewIds = new Set(); }}>Clear</button>
+				</div>
+			</div>
+			<ul class="new-volumes-list" aria-label="New volumes available on Jiten">
+				{#each missingVolumes as item (item.id)}
+					<li>
+						<label class="new-volume-row">
+							<input type="checkbox" checked={selectedNewIds.has(item.id)} disabled={newVolumesBusy || !!newVolumeImporter.phase} onchange={(event) => toggleNewVolume(item.id, event.currentTarget.checked)} />
+							<span dir="auto">{item.title}</span>
+							{#if item.uniqueWords !== undefined}<small>{item.uniqueWords.toLocaleString()} words</small>{/if}
+						</label>
+					</li>
+				{/each}
+			</ul>
+			<div class="new-volumes-options">
+				<label class="new-volume-field">
+					<span>Vocabulary order</span>
+					<select bind:value={newVolumeOrder} disabled={newVolumesBusy || !!newVolumeImporter.phase}>
+						<option value={3}>Title occurrences</option>
+						<option value={2}>General frequency</option>
+						<option value={1}>Chronological</option>
+					</select>
+				</label>
+				<label class="new-volume-field">
+					<span>Minimum occurrences</span>
+					<select bind:value={newVolumeMinimum} disabled={newVolumesBusy || !!newVolumeImporter.phase}>
+						<option value={0}>All words</option>
+						<option value={2}>2 or more</option>
+						<option value={5}>5 or more</option>
+						<option value={10}>10 or more</option>
+					</select>
+				</label>
+				<label class="check-inline"><input type="checkbox" bind:checked={newVolumeExcludeKana} disabled={newVolumesBusy || !!newVolumeImporter.phase} /> Exclude kana-only words</label>
+			</div>
+		{/if}
+		<div class="actions dialog-actions">
+			<button type="button" disabled={newVolumesBusy || !!newVolumeImporter.phase} onclick={() => newVolumesDialog?.close()}>Close</button>
+			{#if missingVolumes.length}
+				<button type="button" class="primary" disabled={newVolumesBusy || !!newVolumeImporter.phase || !selectedNewIds.size} onclick={() => void downloadSelectedNewVolumes()}>
+					Download {selectedNewIds.size} selected
+				</button>
+			{/if}
+		</div>
+	</div>
+</dialog>
+
+<dialog class="manage-dialog" bind:this={dialog} aria-labelledby="manage-heading" onclose={restoreFocus} oncancel={(event) => { if (busy) event.preventDefault(); }}>
 	<div class="manage-header">
 		<h3 id="manage-heading">Manage collection</h3>
-		<button type="button" aria-label="Close collection settings" disabled={busy} onclick={() => dialog.close()}>Close</button>
+		<button type="button" class="icon-button quiet" aria-label="Close collection settings" disabled={busy} onclick={() => dialog.close()}><Icon name="close" /></button>
 	</div>
 	{#if selected}
 		<div class="manage-panel">
-			{#if selected.jitenDeckId}<p class="muted">Source: <a href={"https://jiten.moe/decks/media/"+selected.jitenDeckId+"/detail"} target="_blank" rel="noopener noreferrer">Jiten</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a></p>{/if}
-			{#if selected.jitenDeckId}<button type="button" disabled={busy} onclick={refreshJitenDetails}>Refresh Jiten details</button>{/if}
-			<form onsubmit={(event) => { event.preventDefault(); saveTitle(); }}>
-				<label for="collection-title">Collection title</label>
-				<div class="actions">
-					<input id="collection-title" bind:value={title} disabled={busy} required />
-					<button class="primary" type="submit" disabled={busy}>Save title</button>
+			<div class="manage-hero">
+				<div class="hero-identity">
+					<div class="hero-cover">
+						<BookCover
+							{database}
+							collection={selected}
+							localCover={recentCover?.id === selected.id ? recentCover : undefined}
+						/>
+					</div>
+					<div class="hero-meta">
+						<h4 class="hero-title" dir="auto">{selected.title}</h4>
+						<p class="muted">
+							{selected.counts.vocabulary.toLocaleString()} {selected.counts.vocabulary === 1 ? 'word' : 'words'}{#if selected.counts.sentence} · {selected.counts.sentence.toLocaleString()} {selected.counts.sentence === 1 ? 'sentence' : 'sentences'}{/if}
+						</p>
+						{#if selectedProgress}<p class="muted">{selectedProgress.label}</p>{/if}
+						{#if selected.jitenDeckId}
+							<p class="muted hero-source">
+								Source: <a href={"https://jiten.moe/decks/media/"+selected.jitenDeckId+"/detail"} target="_blank" rel="noopener noreferrer">Jiten</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>
+							</p>
+						{/if}
+					</div>
 				</div>
-			</form>
-			<div class="cover">
-				{#if coverUrl}<img src={coverUrl} alt="Custom cover preview" />{/if}
-				<label for="collection-cover">Custom cover</label>
-				<div class="actions">
-					<input id="collection-cover" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onchange={(event) => {
-						const file = event.currentTarget.files?.[0];
-						event.currentTarget.value = '';
-						if (file) chooseCover(file);
-					}} />
-					{#if selected.hasCover}
-						<button type="button" disabled={busy} onclick={() => manage((id) => setCover(database, id), 'Could not remove the cover.', 'Cover removed.')}>Remove cover</button>
+				<div class="hero-actions" data-sveltekit-reload>
+					<a class="control primary" href="{base}/reader/?{new URLSearchParams({ id: selected.id })}">Open Reader</a>
+					<a class="control" href="{base}/study/?{new URLSearchParams({ id: selected.id })}">Study</a>
+					{#if selectedStats && selectedStats.knownListSize > 0}
+						<a class="control quiet" href="{base}/reader/?{new URLSearchParams({ id: selected.id, unknown: '1' })}">Read unknown only</a>
+					{/if}
+					{#if selected.jitenDeckId}
+						<button type="button" class="quiet" disabled={busy} onclick={refreshJitenDetails}>Refresh Jiten details</button>
 					{/if}
 				</div>
 			</div>
-			{#if confirmDeletion}
-				<p>Permanently delete <strong>{selected.title}</strong> and its saved reading positions from this browser?</p>
-				<div class="actions">
-					<button type="button" bind:this={cancelDeleteButton} disabled={busy} onclick={cancelDeletion}>Cancel deletion</button>
-					<button class="danger" type="button" disabled={busy} onclick={() => manage((id) => deleteCollection(database, id), 'Could not delete the collection.')}>Permanently delete</button>
+
+			<CollectionKnownStats {database} collection={selected} onStats={(next) => { selectedStats = next; }} />
+
+			<section class="manage-settings" aria-label="Collection settings">
+				<span class="manage-eyebrow">Settings</span>
+				<form onsubmit={(event) => { event.preventDefault(); saveTitle(); }}>
+					<label for="collection-title">Collection title</label>
+					<div class="actions">
+						<input id="collection-title" bind:value={title} disabled={busy} required />
+						<button class="primary" type="submit" disabled={busy}>Save title</button>
+					</div>
+				</form>
+				<div class="cover">
+					<label for="collection-cover">Custom cover</label>
+					<div class="cover-row">
+						{#if coverUrl}<img src={coverUrl} alt="Custom cover preview" />{/if}
+						<div class="actions">
+							<input id="collection-cover" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onchange={(event) => {
+								const file = event.currentTarget.files?.[0];
+								event.currentTarget.value = '';
+								if (file) chooseCover(file);
+							}} />
+							{#if selected.hasCover}
+								<button type="button" disabled={busy} onclick={() => manage((id) => setCover(database, id), 'Could not remove the cover.', 'Cover removed.')}>Remove cover</button>
+							{/if}
+							{#if coverSearchAvailable}
+								<button type="button" disabled={busy} onclick={() => { coverSearchOpen = !coverSearchOpen; if (coverSearchOpen && !coverSearchResults.length) void findVolumeCovers(); }}>
+									{coverSearchOpen ? 'Hide cover search' : 'Find volume covers'}
+								</button>
+							{/if}
+						</div>
+					</div>
+					{#if coverSearchOpen}
+						<div class="rakuten-picker">
+							<div class="actions">
+								<input type="search" aria-label="Search for volume covers" bind:value={coverSearchQuery} disabled={coverSearchBusy || busy} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void findVolumeCovers(); } }} placeholder="Japanese series or volume title" />
+								<select aria-label="Cover source" bind:value={coverSearchSource} disabled={coverSearchBusy || busy}>
+									<option value="auto">Auto</option>
+									<option value="ranobedb">RanobeDB</option>
+									<option value="mangadex">MangaDex</option>
+									<option value="openbd">NDL / openBD</option>
+								</select>
+								<button type="button" disabled={coverSearchBusy || busy || !coverSearchQuery.trim()} onclick={() => void findVolumeCovers()}>
+									{coverSearchBusy ? 'Searching…' : 'Search'}
+								</button>
+							</div>
+							{#if coverSearchError}<p class="muted" role="alert">{coverSearchError}</p>{/if}
+							{#if coverSearchResults.length}
+								<ul class="rakuten-grid" aria-label="Volume cover results">
+									{#each coverSearchResults as candidate (candidate.id)}
+										<li>
+											<button type="button" class="rakuten-option" disabled={busy} onclick={() => applyVolumeCover(candidate)} title={candidate.originalTitle ?? candidate.title}>
+												<img src={candidate.imageUrl} alt={candidate.originalTitle ?? candidate.title} loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+												<span dir="auto">{candidate.originalTitle ?? candidate.title}</span>
+											</button>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</div>
+					{/if}
 				</div>
-			{:else}
-				<button class="danger" type="button" bind:this={deleteButton} disabled={busy} onclick={showDeletion}>Delete collection</button>
-			{/if}
-			{#if error}<p role="alert">{error}</p>{/if}
-			{#if notice}<p role="status">{notice}</p>{/if}
+				{#if error}<p role="alert">{error}</p>{/if}
+				{#if notice}<p role="status">{notice}</p>{/if}
+			</section>
+
+			<section class="manage-danger" aria-label="Danger zone">
+				{#if confirmDeletion}
+					<p>Permanently delete <strong>{selected.title}</strong> and its saved reading positions from this browser?</p>
+					<div class="actions">
+						<button type="button" bind:this={cancelDeleteButton} disabled={busy} onclick={cancelDeletion}>Cancel deletion</button>
+						<button class="danger" type="button" disabled={busy} onclick={() => manage((id) => deleteCollection(database, id), 'Could not delete the collection.')}>Permanently delete</button>
+					</div>
+				{:else}
+					<div class="danger-row">
+						<p class="muted">Remove this collection and its saved reading positions from this browser.</p>
+						<button class="danger" type="button" bind:this={deleteButton} disabled={busy} onclick={showDeletion}>Delete collection</button>
+					</div>
+				{/if}
+			</section>
 		</div>
 	{/if}
 </dialog>
@@ -468,6 +873,23 @@
 	.shelf-heading { display: grid; gap: 6px; margin-bottom: 24px; }
 	.shelf-heading .heading, .series-heading .heading { font-weight: 500; overflow-wrap: anywhere; }
 	.shelf-heading small, .series-header-info small { font-size: 0.8125rem; }
+	.series-cover-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+	.series-cover-actions button { min-height: var(--touch-target); }
+	.new-volumes-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+	.new-volumes-list { display: grid; gap: 6px; max-height: 40dvh; overflow: auto; list-style: none; padding: 0; margin: 0; }
+	.new-volume-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--control-radius); cursor: pointer; }
+	.new-volume-row input[type='checkbox'], .check-inline input[type='checkbox'] { width: 18px; height: 18px; margin: 0; flex: none; }
+	.new-volume-row small { white-space: nowrap; }
+	.new-volumes-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; align-items: end; }
+	.new-volume-field { display: grid; gap: 4px; font-size: 0.8125rem; min-width: 0; }
+	.new-volumes-options select { width: 100%; min-width: 0; min-height: var(--touch-target); }
+	.check-inline { grid-column: 1 / -1; display: inline-flex; align-items: center; min-height: var(--touch-target); gap: 8px; font-size: 0.875rem; }
+	.dialog-actions { justify-content: end; }
+	.dialog-actions button { min-height: var(--touch-target); }
+	.media-sections { display: grid; gap: 28px; }
+	.media-section-heading { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+	.media-section-heading h3 { margin: 0; font: 500 1.25rem / 1.25 var(--serif); }
+	.media-section-heading small { font-size: 0.8125rem; color: var(--muted); }
 	.shelf-tools {
 		display: grid;
 		grid-template-columns: minmax(10rem, 21.5rem) minmax(0, 1fr) minmax(8rem, auto) minmax(7.25rem, auto) minmax(6.25rem, auto) auto;
@@ -632,17 +1054,38 @@
 	.delete-confirm { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
 	.delete-confirm:is(:hover, :active):not(:disabled) { background: color-mix(in srgb, var(--danger) 94%, var(--text)); }
 	.delete-review { display: grid; gap: 12px; max-height: 35dvh; overflow: auto; overflow-wrap: anywhere; list-style: none; padding: 16px 0; border-block: 1px solid var(--border); }
-	.manage-header { display: flex; justify-content: space-between; align-items: center; gap: 0.35rem; }
-	.manage-header h3 { margin: 0; }
-	.manage-panel { display: grid; gap: 20px; margin-top: 20px; }
-	.manage-panel form, .manage-panel .cover { padding-bottom: 20px; border-bottom: 1px solid var(--border); }
-	.manage-header h3 { font-family: var(--serif); font-size: 1.4rem; font-weight: 500; }
-	.manage-panel > button { justify-self: start; }
-	.manage-panel label { display: block; margin-bottom: 0.25rem; }
-	.manage-panel input { max-width: 100%; }
-	.manage-panel input:not([type='file']) { flex: 1 1 11rem; min-width: 0; }
+	.manage-dialog { width: min(calc(100% - 1.5rem), 36rem); padding: 24px; }
+	.manage-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+	.manage-header h3 { margin: 0; font: 500 1.35rem / 1.2 var(--serif); }
+	.manage-header button { min-width: var(--touch-target); min-height: var(--touch-target); color: var(--link); flex: none; }
+	.manage-panel { display: grid; gap: 16px; margin-top: 16px; }
 	.manage-panel p { margin: 0; }
-	.cover img { display: block; width: auto; height: auto; max-width: 5rem; max-height: 7.5rem; margin-bottom: 0.35rem; }
+	.manage-hero { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--background); }
+	.hero-identity { display: flex; align-items: center; gap: 16px; min-width: 0; }
+	.hero-cover { flex: 0 0 64px; width: 64px; border-radius: 4px; overflow: hidden; }
+	.hero-meta { display: grid; gap: 4px; min-width: 0; }
+	.hero-title { margin: 0; font: 500 1.25rem / 1.25 var(--serif); overflow-wrap: anywhere; }
+	.hero-meta p { font-size: 0.85rem; }
+	.hero-source { font-size: 0.8rem; }
+	.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+	.hero-actions :is(.control, button) { min-height: var(--touch-target); }
+	.manage-settings { display: grid; gap: 16px; padding: 16px; border: 1px solid var(--border); border-radius: var(--panel-radius); background: var(--background); }
+	.manage-eyebrow { font-size: 0.72rem; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+	.manage-settings form { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+	.manage-settings label { display: block; margin-bottom: 0.35rem; font-size: 0.875rem; font-weight: 500; }
+	.manage-settings input { max-width: 100%; }
+	.manage-settings input:not([type='file']) { flex: 1 1 11rem; min-width: 0; }
+	.cover-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+	.cover img { display: block; width: auto; height: auto; max-width: 4.5rem; max-height: 6.75rem; border-radius: 4px; border: 1px solid var(--border); }
+	.rakuten-picker { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+	.rakuten-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 18rem; overflow: auto; list-style: none; padding: 0; margin: 0; }
+	.rakuten-option { display: grid; gap: 4px; align-content: start; width: 100%; height: 100%; padding: 6px; border-color: var(--border); text-align: left; font-size: 0.72rem; line-height: 1.25; }
+	.rakuten-option img { width: 100%; max-width: none; max-height: 112px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 3px; }
+	.rakuten-option span { display: -webkit-box; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+	.manage-danger { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border)); border-radius: var(--panel-radius); background: color-mix(in srgb, var(--danger) 5%, var(--background)); }
+	.danger-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+	.danger-row p { flex: 1 1 14rem; font-size: 0.85rem; }
+	.manage-danger button { min-height: var(--touch-target); }
 	@media (max-width: 45rem) {
 		.shelf-tools:not(.series-tools) {
 			display: flex;

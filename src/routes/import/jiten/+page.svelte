@@ -8,6 +8,7 @@
 	import { createCsvImport, type CsvImportFile, type CsvOutcome } from '$lib/importing/csv-import.svelte';
 	import type { CoverImage } from '$lib/collections/database';
 	import { downloadJitenCsv, jitenUrl, loadJitenDetail, preferredCover, seriesMetadata, seriesTitle, parseJitenId, searchJiten, JITEN_MEDIA_TYPES, mediaTypeLabel, type JitenDeck, type JitenOptions, type JitenSearchPage, type JitenDetail } from '$lib/importing/jiten';
+	import { COVER_SOURCE_LABELS, downloadVolumeCover, localCoversStatus, matchVolumeCover, searchVolumeCovers, type VolumeCoverCandidate } from '$lib/importing/covers';
 	let database = $state.raw<CollectionsDatabase>();
 	let storageNotice = $state('');
 	let disabled = $derived(!database);
@@ -63,6 +64,7 @@
 			channel.onmessage = ({ data }) => { if (data === 'collections-changed') void refreshDuplicate(); };
 		} catch { /* Reading storage is still available without BroadcastChannel. */ }
 		window.addEventListener('focus', refreshDuplicate);
+		void localCoversStatus().then(available => { if (mounted) localCoversAvailable = available; });
 		void openCollections({
 			blocked() { if (mounted) storageNotice = BLOCKED_STORAGE; },
 			closed() {
@@ -103,9 +105,19 @@
 	let selectedIds = $state.raw<Set<number>>(new Set());
 	let scope = $state<'whole'|'parts'>('whole');
 	let importCovers = $state(true);
+	let localCoversAvailable = $state(false);
 	let coverFailures = $state.raw<Set<string>>(new Set());
-	const MAX_SELECTED = 10;
-	let selectedDecks = $derived(scope==='whole' ? (deck?[deck]:[]) : (detail?.children??[]).filter(item=>selectedIds.has(item.id)));
+	const MAX_SELECTED = 50;
+	let isMultiVolume = $derived(!!detail?.total && !!detail.children.length);
+	let selectedDecks = $derived(
+		scope === 'whole'
+			? isMultiVolume
+				? detail!.children
+				: deck
+					? [deck]
+					: []
+			: (detail?.children ?? []).filter(item => selectedIds.has(item.id))
+	);
 	function coverFailed(url:string) { coverFailures=new Set([...coverFailures,url]); }
 	function resetSelection() { detail=undefined; selectedIds=new Set(); scope='whole'; }
 	function selectPart(id:number,checked:boolean) {
@@ -243,21 +255,49 @@
 	}
 
 	async function importDeck() {
-		if (active || disabled || !selectedDecks.length || selectedDecks.length > MAX_SELECTED) return;
-		const targets = [...selectedDecks];
+		if (active || disabled || !selectedDecks.length || (scope === 'parts' && selectedDecks.length > MAX_SELECTED)) return;
 		const options = { order, excludeKana, minimum };
 		const withCovers = importCovers;
-		const parent = scope === 'parts' ? deck : detail?.parent;
+		const importingParts = scope === 'parts' || isMultiVolume;
+		const parent = importingParts ? deck : detail?.parent;
 		const wholeSeries = detail?.total ? deck : undefined;
+		let targets = [...selectedDecks];
 		attemptTitle = deck?.title ?? targets[0].title;
 		rows = targets.map(({ id, title }) => ({ key: id, title, state: 'queued' }));
 		downloadIndex = 0;
 		attempt = 'downloading';
-		const request = begin('Downloading vocabulary CSV…');
+		const request = begin(scope === 'whole' && isMultiVolume && detail?.nextOffset !== undefined ? 'Loading all volumes…' : 'Downloading vocabulary CSV…');
 		void focusHeading('import');
 		const files: CsvImportFile[] = [];
 		const coverCache = new Map<string, CoverImage | undefined>();
+		let volumeCovers: VolumeCoverCandidate[] | undefined;
+		let coverSourceLabel = '';
 		try {
+			if (scope === 'whole' && isMultiVolume && deck && detail?.nextOffset !== undefined) {
+				let nextOffset: number | undefined = detail.nextOffset;
+				const byId = new Map(targets.map(item => [item.id, item]));
+				while (nextOffset !== undefined) {
+					const page = await loadJitenDetail(deck.id, request.signal, nextOffset);
+					if (controller !== request) return;
+					for (const child of page.children) byId.set(child.id, child);
+					nextOffset = page.nextOffset;
+				}
+				targets = [...byId.values()];
+				detail = { ...detail, children: targets, nextOffset: undefined };
+				rows = targets.map(({ id, title }) => ({ key: id, title, state: 'queued' }));
+			}
+			if (withCovers && localCoversAvailable) {
+				const searchTitle = parent?.title ?? deck?.title ?? targets[0].title;
+				const mediaType = parent?.mediaType ?? deck?.mediaType ?? targets[0].mediaType;
+				try {
+					const found = await searchVolumeCovers(searchTitle, { mediaType }, request.signal);
+					volumeCovers = found.items;
+					coverSourceLabel = found.source ? COVER_SOURCE_LABELS[found.source] : '';
+				} catch {
+					request.signal.throwIfAborted();
+					volumeCovers = undefined;
+				}
+			}
 			for (const [i, selected] of targets.entries()) {
 				downloadIndex = i;
 				updateRow(i, 'downloading', 'Downloading vocabulary CSV…');
@@ -265,11 +305,25 @@
 				const title = seriesTitle(series, selected.title);
 				const file = await downloadJitenCsv({ ...selected, title }, options, request.signal);
 				if (controller !== request) return;
-				const item: CsvImportFile = { file, deckId: selected.id, series };
-				if (withCovers && (selected.coverUrl || parent?.coverUrl)) {
-					updateRow(i, 'downloading', 'Preparing available cover…');
-					item.cover = await preferredCover(selected, parent, request.signal, coverCache);
-					if (controller !== request) return;
+				const item: CsvImportFile = { file, deckId: selected.id, series, mediaType: selected.mediaType ?? parent?.mediaType };
+				if (withCovers) {
+					if (volumeCovers?.length) {
+						const matched = matchVolumeCover(selected.title, volumeCovers, parent?.title ?? deck?.title);
+						if (matched) {
+							updateRow(i, 'downloading', coverSourceLabel ? `Saving volume cover from ${coverSourceLabel}…` : 'Saving volume cover…');
+							try {
+								item.cover = await downloadVolumeCover(matched.imageUrl, AbortSignal.any([request.signal, AbortSignal.timeout(10000)]));
+								item.isVolumeCover = true;
+							} catch {
+								request.signal.throwIfAborted();
+							}
+						}
+					}
+					if (!item.cover && (selected.coverUrl || parent?.coverUrl)) {
+						updateRow(i, 'downloading', 'Preparing available cover…');
+						item.cover = await preferredCover(selected, parent, request.signal, coverCache);
+						if (controller !== request) return;
+					}
 					if (!item.cover) item.coverWarning = 'Cover unavailable for ' + title + '.';
 				}
 				files.push(item);
@@ -445,7 +499,7 @@
 				<fieldset class="scope">
 					<legend class="section-heading">Import scope</legend>
 					{#if detail?.total}
-						<label class="check"><input type="radio" name="import-scope" value="whole" bind:group={scope} disabled={busy} /> Whole title (one collection)</label>
+						<label class="check"><input type="radio" name="import-scope" value="whole" bind:group={scope} disabled={busy} /> Complete series (each volume separately)</label>
 						<label class="check"><input type="radio" name="import-scope" value="parts" bind:group={scope} disabled={busy} /> Select volumes / episodes</label>
 					{:else if deck.childCount && !detail && !busy}
 						<button type="button" onclick={() => { if (deck) void loadDetails(deck.id); }}>Load volumes / episodes</button>
@@ -465,6 +519,12 @@
 							{/each}
 						</ul>
 						{#if detail.nextOffset !== undefined}<button type="button" disabled={busy} onclick={() => { if (deck) void loadDetails(deck.id, true); }}>Load more parts</button>{/if}
+					{:else if isMultiVolume && detail}
+						<div class="panel whole">
+							<h3 class="section-heading">All {detail.total} volumes separately</h3>
+							<p>Downloads each volume as its own collection inside this series, with individual covers when available.</p>
+							{#if detail.nextOffset !== undefined}<small>All remaining volume pages will load automatically on import.</small>{/if}
+						</div>
 					{:else}
 						<div class="panel whole">
 							<h3 class="section-heading">One collection</h3>
@@ -587,7 +647,7 @@
 					{#if step !== 1}<button type="button" onclick={cancelRequest}>Cancel request</button>{/if}
 				{:else if deck}
 					<button type="button" onclick={backToResults}>{mode === 'search' ? 'Back to results' : 'Back to URL'}</button>
-					<button class="primary" type="submit" form="import-jiten-options" disabled={disabled || !selectedDecks.length}>{scope === 'parts' ? 'Import ' + selectedDecks.length + ' selected' : 'Import to library'}</button>
+					<button class="primary" type="submit" form="import-jiten-options" disabled={disabled || !selectedDecks.length}>{scope === 'parts' ? 'Import ' + selectedDecks.length + ' selected' : isMultiVolume && detail ? 'Import all ' + detail.total + ' volumes' : 'Import to library'}</button>
 				{:else}
 					<a class="control" href={base + '/'}>Cancel</a>
 				{/if}

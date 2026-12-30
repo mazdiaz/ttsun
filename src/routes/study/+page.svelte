@@ -1,8 +1,14 @@
 <script lang="ts">
+	import { readKnownWords, unknownVocabulary } from '$lib/reader/known-words';
+	import { lookupDictionary, readDictionaryInfo } from '$lib/dictionary/database';
+	import type { DictionaryInfo } from '$lib/dictionary/parser';
 	import { onMount, tick } from 'svelte';
 	import { base } from '$app/paths';
 	import Icon from '$lib/ui/Icon.svelte';
 	import PitchGraph from '$lib/reader/PitchGraph.svelte';
+	import StudyAnnotation from '$lib/ai/StudyAnnotation.svelte';
+	import StudyExampleGenerator from '$lib/ai/StudyExampleGenerator.svelte';
+	import { AI_PREFERENCES, readAiPreferences } from '$lib/ai/client';
 	import { studyExample, type StudyHighlightStyle } from '$lib/reader/study-highlight';
 	import { rubyParts, pitchPatterns } from '$lib/collections/pronunciation';
 	import { openCollections, storageError, BLOCKED_STORAGE, CLOSED_STORAGE, type Collection, type CollectionsDatabase } from '$lib/collections/database';
@@ -10,10 +16,15 @@
 	import { readStudyEntries, searchStudy, saveStudyPosition, meaningPreview, studyColumns, STUDY_PAGE_SIZE, readOccurrenceCounts, readKanaOnlyIndices, orderStudyIndices, shuffledRanks, STUDY_ORDERS, MINIMUM_OCCURRENCES, type StudyOrder, type StudyEntry } from '$lib/collections/study';
 
 	const VISIBILITY_KEY = 'ttsun:study-visibility-v1';
+	let ai = $state(readAiPreferences());
+	function updateAiPreferences(event: StorageEvent) {
+		if (event.key === AI_PREFERENCES || event.key === null) ai = readAiPreferences();
+	}
 	let collection = $state.raw<Collection | undefined>(undefined);
 	let database: CollectionsDatabase | undefined;
 	let source: ReaderSource | undefined;
-	let cards = $state.raw<StudyEntry[]>([]);
+	let cards = $state.raw<(StudyEntry & { meaningFromDictionary?: boolean; readingFromDictionary?: boolean })[]>([]);
+	let dictionaryInfo = $state<DictionaryInfo>();
 	let expandedMeanings = $state.raw<Set<number>>(new Set());
 	let controlsOpen = $state(true);
 	let focusMode = $state(false);
@@ -40,10 +51,14 @@
 	let error = $state('');
 	let notice = $state('');
 	let showReading = $state(true);
+	let knownWords = $state.raw(new Set<string>());
+	let hideKnown = $state(false);
+	let unknownIndices: Set<number> | undefined;
 	let showKanaOnly = $state(true);
 	let kanaOnlyIndices: Set<number> | undefined;
 	let showMeaning = $state(true);
 	let showSentence = $state(true);
+	let showAi = $derived(ai.enabled && showSentence && (ai.explanation || ai.translation));
 	let highlightStyle = $state<StudyHighlightStyle>('background');
 	let showOccurrences = $state(true);
 	let showFurigana = $state(true);
@@ -65,7 +80,7 @@
 	let active = true;
 	let region = $state<HTMLElement | undefined>(undefined);
 	let columns = $derived(collection ? studyColumns(collection.headers) : undefined);
-	let filtered = $derived(matches !== undefined || onlySaved || order !== 'original' || minimum > 0 || !showKanaOnly);
+	let filtered = $derived(matches !== undefined || onlySaved || order !== 'original' || minimum > 0 || hideKnown || !showKanaOnly);
 	let positionLabel = $derived(filtered ? (list.length ? (list.indexOf(visibleIndex)+1)+' of '+list.length : '0 matching entries') : (visibleIndex+1)+' of '+(collection?.counts.vocabulary ?? 0));
 
 	function toggleMeaning(index: number) {
@@ -148,7 +163,7 @@
 	}
 	function rebuildList() {
 		const all = matches ?? Array.from({length:collection?.counts.vocabulary ?? 0},(_,i)=>i);
-		const selected = all.filter(index=>(!onlySaved || bookmarks.has(index)) && (showKanaOnly || !kanaOnlyIndices?.has(index)));
+		const selected = all.filter(index=>(!hideKnown || unknownIndices?.has(index)) && (!onlySaved || bookmarks.has(index)) && (showKanaOnly || !kanaOnlyIndices?.has(index)));
 		list = orderStudyIndices(selected,order,minimum,counts,ranks);
 	}
 	// Restore the ordinary reading anchor or its next visible entry when only
@@ -157,6 +172,24 @@
 		const next = list.find(index=>index>=normalIndex) ?? list.at(-1);
 		await loadPage(next === undefined ? 1 : Math.floor(list.indexOf(next)/STUDY_PAGE_SIZE)+1,next);
 	}
+	async function changeKnownVisibility(checked: boolean) {
+		if (!ready || busy || savingBookmark || !source) return;
+		leave();
+		busy = true;
+		try {
+			if (checked && !unknownIndices) {
+				const entries = await unknownVocabulary(source, knownWords);
+				if (!active) return;
+				unknownIndices = new Set(entries.map(entry => entry.index));
+			}
+			hideKnown = checked;
+			rebuildList();
+			if (matches !== undefined || onlySaved || order !== 'original' || minimum > 0) await loadPage(1);
+			else await resumeNormal();
+		} catch { error = 'Could not filter known words. Try again.'; }
+		finally { if (active) busy = false; }
+	}
+
 	async function changeKanaVisibility(checked: boolean) {
 		if (!ready || busy || savingBookmark || !database || !collection || checked === showKanaOnly) return;
 		leave();
@@ -245,7 +278,33 @@
 			const indices = list.slice((nextPage-1)*STUDY_PAGE_SIZE,nextPage*STUDY_PAGE_SIZE);
 			const batch = await readStudyEntries(database,collection,indices);
 			if (!active || generation !== job) return;
-			cards = batch; page = nextPage;
+			let enriched: (StudyEntry & { meaningFromDictionary?: boolean; readingFromDictionary?: boolean })[] = batch;
+			if (dictionaryInfo) {
+				const missing = batch.filter(entry => !entry.meaning || !entry.reading);
+				if (missing.length) {
+					try {
+						const found = await lookupDictionary(missing.map(entry => ({
+							key: String(entry.index),
+							word: entry.word,
+							reading: entry.reading || undefined
+						})));
+						if (!active || generation !== job) return;
+						enriched = batch.map(entry => {
+							const match = found.get(String(entry.index));
+							if (!match) return entry;
+							const fillMeaning = !entry.meaning && !!match.definition;
+							const fillReading = !entry.reading && !!match.reading && match.reading !== entry.word;
+							if (!fillMeaning && !fillReading) return entry;
+							return {
+								...entry,
+								...(fillMeaning ? { meaning: match.definition, meaningFromDictionary: true } : {}),
+								...(fillReading ? { reading: match.reading, readingFromDictionary: true } : {})
+							};
+						});
+					} catch { /* Keep original entries if dictionary lookup fails. */ }
+				}
+			}
+			cards = enriched; page = nextPage;
 			expandedMeanings = new Set();
 			await tick();
 			if (!active || generation !== job) return;
@@ -285,8 +344,8 @@
 		if (busy || savingBookmark) return;
 		query = ''; submittedQuery = ''; matches = undefined;
 		rebuildList();
-		if (matches !== undefined || onlySaved || order !== 'original' || minimum > 0) await loadPage(1);
-			else await resumeNormal();
+		if (onlySaved || order !== 'original' || minimum > 0) await loadPage(1);
+		else await resumeNormal();
 		closePanel();
 	}
 	// A single reset returns to the saved unfiltered anchor, not the first
@@ -296,6 +355,7 @@
 		leave();
 		query = ''; submittedQuery = ''; matches = undefined; onlySaved = false;
 		order = 'original'; minimum = 0; draftOrder = order; draftMinimum = minimum;
+		hideKnown = false;
 		if (!showKanaOnly) { showKanaOnly = true; visibility(); }
 		rebuildList();
 		await resumeNormal();
@@ -319,6 +379,8 @@
 	}
 
 	onMount(()=>{
+		ai = readAiPreferences();
+		window.addEventListener('storage', updateAiPreferences);
 		readVisibility();
 		async function init() {
 			try {
@@ -334,6 +396,11 @@
 				if (!active) {connection?.close();return;}
 				if (!connection) throw new Error('This collection is unavailable.');
 				source = connection;
+				try { knownWords = await readKnownWords(); }
+				catch { notice = 'Could not load your known word list.'; }
+				try { dictionaryInfo = await readDictionaryInfo(); }
+				catch { /* Dictionary fallback is optional. */ }
+				if (!active) return;
 				collection = record;
 				bookmarks = new Set((connection.initialBookmarks ?? []).filter(item=>item.mode==='vocabulary').map(item=>item.index));
 				normalIndex = Math.min(record.counts.vocabulary-1,Math.max(0,record.studyPosition?.index ?? 0));
@@ -356,6 +423,7 @@
 		window.addEventListener('pagehide',leave);
 		document.addEventListener('visibilitychange',visibilityChange);
 		return ()=>{
+			window.removeEventListener('storage', updateAiPreferences);
 			leave(); active=false; generation++;
 			window.removeEventListener('scroll',onScroll);
 			window.removeEventListener('keydown',keyboard);
@@ -378,6 +446,11 @@
 				<div class="header-actions" hidden={!controlsOpen}>
 					<button type="button" class="icon-button" aria-label="Search collection" title="Search collection" aria-expanded={panel === 'search'} aria-controls="study-search-panel" disabled={!ready || busy || savingBookmark} onclick={event=>openPanel('search',event.currentTarget)}><Icon name="search"/></button>
 					<button type="button" class="icon-button" aria-label="Bookmarked only" title="Show bookmarked entries only" aria-pressed={onlySaved} disabled={!ready || busy || savingBookmark} onclick={()=>{panel=undefined;jumpOpen=false;void filterSaved(!onlySaved);}}><Icon name="bookmark"/></button>
+					{#if knownWords.size}
+						<button type="button" class="icon-button known-toggle" aria-label="Hide known words"
+							aria-pressed={hideKnown} title={hideKnown ? 'Show all entries' : 'Hide known words'}
+							disabled={!ready || busy || savingBookmark} onclick={() => { panel = undefined; jumpOpen = false; void changeKnownVisibility(!hideKnown); }}><Icon name="filter"/></button>
+					{/if}
 					<button type="button" class="icon-button" aria-label="Quick settings" title="Quick settings" aria-expanded={panel === 'settings'} aria-controls="study-settings" onclick={event=>openPanel('settings',event.currentTarget)}><Icon name="settings"/></button>
 					<button type="button" class="icon-button" aria-label="Enter focus mode" title="Enter focus mode" onclick={enterFocus}><Icon name="focus"/></button>
 				</div>
@@ -397,7 +470,7 @@
 					<button type="button" class="icon-button" aria-label="Previous study page" title="Previous page" disabled={busy || savingBookmark || page===1} onclick={()=>go(page-1)}><Icon name="previous" size={17}/></button>
 					<button type="button" class="reader-counter" data-counter={`Page ${page} of ${pageCount}`} aria-label={`Page ${page} of ${pageCount}`} bind:this={jumpButton} aria-expanded={jumpOpen} aria-controls="study-jump" disabled={busy || pageCount===1} onclick={toggleJump}><Icon name="chevron" size={14}/></button>
 					<button type="button" class="icon-button" aria-label="Next study page" title="Next page" disabled={busy || savingBookmark || page>=pageCount} onclick={()=>go(page+1)}><Icon name="next" size={17}/></button>
-					<button type="button" class="icon-button" aria-label="Refresh page" title="Refresh page for fresh Migaku analysis" disabled={busy || savingBookmark} onclick={refresh}><Icon name="refresh" size={17}/></button>
+					<button type="button" class="icon-button study-refresh" aria-label="Refresh page" title="Refresh page for fresh Migaku analysis" disabled={busy || savingBookmark} onclick={refresh}><Icon name="refresh" size={17}/></button>
 				</nav>
 				<div class="page-readout reader-position muted">
 					<span class="reader-counter" data-counter={positionLabel} role="group" aria-label={positionLabel}></span>
@@ -416,15 +489,15 @@
 	{#if collection}
 		<aside id="study-settings" class="study-panel" aria-label="Quick settings" bind:this={settingsPanel} hidden={panel!=='settings'}>
 			<div class="panel-body">
-				<div class="panel-heading"><h2 class="section-heading">Study settings</h2><button type="button" class="icon-button quiet" aria-label="Close quick settings" onclick={closePanel}><Icon name="close"/></button></div>
+				<div class="panel-heading"><h2 class="section-heading">Study settings</h2></div>
 				<fieldset class="field-visibility">
 					<legend>Show fields</legend>
-					<label><input type="checkbox" bind:checked={showReading} onchange={visibility} disabled={columns?.reading === -1}/> Reading fallback</label>
+					<label><input type="checkbox" bind:checked={showReading} onchange={visibility} disabled={columns?.reading === -1 && !dictionaryInfo}/> Reading fallback</label>
 					<label><input type="checkbox" bind:checked={showFurigana} onchange={visibility} disabled={columns?.furigana === -1 || columns?.reading === -1}/> Furigana</label>
 					<label><input type="checkbox" bind:checked={showPitch} onchange={visibility} disabled={columns?.pitch === -1 || columns?.reading === -1}/> Pitch accent</label>
 					<label><input type="checkbox" bind:checked={showOccurrences} onchange={visibility} disabled={columns?.occurrences === -1}/> Occurrences</label>
 					<label><input type="checkbox" bind:checked={showFrequency} onchange={visibility} disabled={columns?.frequency === -1}/> Frequency rank</label>
-					<label><input type="checkbox" bind:checked={showMeaning} onchange={visibility} disabled={columns?.meaning === -1}/> Meaning</label>
+					<label><input type="checkbox" bind:checked={showMeaning} onchange={visibility} disabled={columns?.meaning === -1 && !dictionaryInfo}/> Meaning</label>
 					<label><input type="checkbox" bind:checked={showSentence} onchange={visibility} disabled={columns?.sentence === -1}/> Sentence</label>
 				</fieldset>
 				<div class="highlight-setting">
@@ -435,6 +508,9 @@
 					</select>
 				</div>
 				<div class="kana-setting">
+					<label><input type="checkbox" checked={hideKnown} disabled={!knownWords.size || !ready || busy || savingBookmark} onchange={event => changeKnownVisibility(event.currentTarget.checked)}/> Hide known words</label>
+					<a href="{base}/settings/?section=known" onclick={leave}>{knownWords.size ? 'Manage known words' : 'Import known words'}</a>
+					<a href="{base}/settings/?section=dictionary" onclick={leave}>{dictionaryInfo ? 'Manage dictionary' : 'Import dictionary'}</a>
 					<label><input type="checkbox" checked={showKanaOnly} disabled={!ready || busy || savingBookmark} onchange={event=>{void changeKanaVisibility(event.currentTarget.checked);}}/> Show kana-only words</label>
 					<p class="muted missing">Turn off to skip hiragana- and katakana-only entries, including particles.</p>
 				</div>
@@ -455,10 +531,13 @@
 					{#if indexing}<p role="status">Reading word occurrences…</p>{/if}
 					{#if error}<p role="alert">{error}</p>{/if}
 				</form>
-				{#if columns?.meaning === -1}<p class="muted missing">This CSV has no recognized meaning column.</p>{/if}
+				{#if columns?.meaning === -1 && !dictionaryInfo}<p class="muted missing">This CSV has no recognized meaning column.</p>{/if}
 				<a class="control quiet" href="{base}/settings/" onclick={leave}>Appearance settings</a>
 			</div>
-			<div class="panel-footer"><small>Field visibility saves automatically</small></div>
+			<div class="panel-footer">
+				<small>Field visibility saves automatically</small>
+				<button type="button" class="icon-button" aria-label="Close quick settings" title="Close quick settings" onclick={closePanel}><Icon name="close"/></button>
+			</div>
 		</aside>
 		<aside id="study-search-panel" class="study-panel" aria-label="Search collection" hidden={panel!=='search'}>
 			<div class="panel-body">
@@ -480,13 +559,13 @@
 					<div class="filter-labels">
 						{#if submittedQuery}<p data-study-text={'Search: '+submittedQuery}></p>{/if}
 						{#if onlySaved}<p>Bookmarked only</p>{/if}
-						{#if order !== 'original' || minimum > 0 || !showKanaOnly}<p class="study-order-summary">{STUDY_ORDERS.find(option=>option.value===order)?.label}{minimum > 0 ? ' · '+minimum+' or more occurrences' : ''}{!showKanaOnly ? ' · Kana-only words hidden' : ''}</p>{/if}
+						{#if order !== 'original' || minimum > 0 || hideKnown || !showKanaOnly}<p class="study-order-summary">{STUDY_ORDERS.find(option=>option.value===order)?.label}{minimum > 0 ? ' · '+minimum+' or more occurrences' : ''}{!showKanaOnly ? ' · Kana-only words hidden' : ''}{hideKnown ? ' · Known words hidden' : ''}</p>{/if}
 						<p class="filter-count muted" aria-live="polite">{busy ? 'Updating matches…' : list.length.toLocaleString() + (list.length === 1 ? ' matching entry' : ' matching entries')}</p>
 					</div>
 					<div class="filter-actions">
 						{#if submittedQuery}<button type="button" class="quiet" aria-label="Clear search filter" disabled={busy || savingBookmark} onclick={clearSearch}>Clear search</button>{/if}
 						{#if onlySaved}<button type="button" class="quiet" aria-label="Show all bookmarks and unbookmarked entries" disabled={busy || savingBookmark} onclick={()=>filterSaved(false)}>Show all</button>{/if}
-						{#if order !== 'original' || minimum > 0 || !showKanaOnly || (submittedQuery && onlySaved)}<button type="button" class="quiet" disabled={busy || savingBookmark} onclick={clearFilters}>Clear filters</button>{/if}
+						{#if order !== 'original' || minimum > 0 || hideKnown || !showKanaOnly || (submittedQuery && onlySaved)}<button type="button" class="quiet" disabled={busy || savingBookmark} onclick={clearFilters}>Clear filters</button>{/if}
 					</div>
 				</div>
 			{/if}
@@ -503,7 +582,7 @@
 				{#each cards as entry (entry.index)}
 					{@const ruby = rubyParts(entry.word,entry.furigana,entry.reading)}
 					{@const hasRuby = ruby.some(part=>!!part.reading)}
-					<article id={'study-entry-'+entry.index} data-study-index={entry.index} aria-label={'Study entry '+(entry.index+1)}>
+					<article class:editorial={(showAi || (ai.enabled && showSentence && !entry.sentence)) && ai.layout === 'editorial'} id={'study-entry-'+entry.index} data-study-index={entry.index} aria-label={'Study entry '+(entry.index+1)}>
 						<div class="card-top">
 							<small class="entry-number">#{entry.index+1}</small>
 							<button type="button" class="icon-button bookmark" aria-label={(bookmarks.has(entry.index)?'Remove bookmark for entry ':'Bookmark entry ')+(entry.index+1)} aria-pressed={bookmarks.has(entry.index)} title={bookmarks.has(entry.index)?'Remove bookmark':'Bookmark'} disabled={savingBookmark || busy} onclick={()=>toggleBookmark(entry.index)}><Icon name="bookmark" size={20}/></button>
@@ -530,11 +609,27 @@
 							{@const preview = meaningPreview(entry.meaning)}
 							{@const expanded = expandedMeanings.has(entry.index)}
 							<p class="meaning" id={'study-meaning-'+entry.index} data-study-text={(expanded ? preview.full : preview.text)+(preview.expandable && !expanded ? '…' : '')}></p>
+							{#if entry.meaningFromDictionary}
+								<small class="dict-source muted" title={`Definition from ${dictionaryInfo?.name ?? 'local dictionary'}`}>Dictionary</small>
+							{/if}
 							{#if preview.expandable}
 								<button type="button" class="meaning-toggle quiet" aria-expanded={expanded} aria-controls={'study-meaning-'+entry.index} onclick={()=>toggleMeaning(entry.index)}>{expanded ? 'Show less' : 'Show all meanings'} <Icon name="chevron" size={14}/></button>
 							{/if}
 						{/if}
 						{#if showSentence && entry.sentence}<p class="example" lang="ja" use:studyExample={{sentence:entry.sentence,word:entry.word}}></p>{/if}
+						{#if entry.sentence}
+							{#if showAi}
+								{#key JSON.stringify([entry.word, entry.sentence, ai])}
+									<StudyAnnotation word={entry.word} sentence={entry.sentence} preferences={ai}/>
+								{/key}
+							{/if}
+						{:else if ai.enabled && showSentence}
+							{#key JSON.stringify([entry.word, entry.meaning, ai.model])}
+								<StudyExampleGenerator word={entry.word} meaning={entry.meaning} preferences={ai}/>
+							{/key}
+						{:else if showAi}
+							<p class="ai-missing muted">Example sentence unavailable for AI assistance.</p>
+						{/if}
 					</article>
 				{/each}
 			</div>
@@ -555,7 +650,8 @@
 	.study-actions > button:last-child { margin-inline-start:auto; }
 	.study-home { min-width:112px !important; flex:none; font-size:13px; }
 	.header-actions { display:flex; gap:8px; margin-inline-start:auto; }
-	.header-actions button[aria-pressed=true] { color:var(--link); background:var(--selected); }
+	.header-actions button[aria-pressed=true] { color:var(--link); background:var(--selected); border-color:var(--link); }
+	.study-refresh { color:var(--link); flex-shrink:0; }
 	.expanded .study-actions { position:relative; min-height:56px; box-sizing:border-box; padding:6px 24px; border-top:1px solid var(--border); background:var(--surface); pointer-events:auto; justify-content:start; }
 	.expanded .study-actions > button:last-child { margin-inline-start:0; }
 	.study-actions h1 { position:absolute; left:50%; transform:translateX(-50%); width:min(56%,calc(100% - 520px)); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center; font:500 1.125rem/1.25 var(--serif); margin:0; }
@@ -578,7 +674,8 @@
 	.field-visibility label { font-size:13px; overflow-wrap:anywhere; }
 	.field-visibility input { flex:none; }
 	.panel-body :is(select, input[type=search], .primary) { min-height:var(--touch-target); }
-	.panel-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 16px; border-top:1px solid var(--border); }
+	.panel-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 16px max(12px,env(safe-area-inset-bottom)); border-top:1px solid var(--border); }
+	.panel-footer button { min-width:44px; min-height:44px; color:var(--link); flex:none; }
 	fieldset { display:grid; gap:8px; border:0; padding:0; margin:0; min-width:0; }
 	legend { font-weight:600; font-size:13px; margin-bottom:6px; }
 	fieldset label { display:flex; align-items:center; gap:8px; font-size:14px; min-height:36px; }
@@ -636,9 +733,12 @@
 	.study-furigana { display:block; font:400 .48em/1.2 var(--reader-font); color:var(--muted); }
 	.study-ruby-base { display:block; }
 	.meaning { color:var(--text); font-size:15px; line-height:1.5; white-space:pre-wrap; margin:4px 0 0; }
+	.dict-source { display:inline-block; margin-top:4px; font-size:11px; letter-spacing:0.02em; }
 	.meaning-toggle { display:flex; justify-content:start; gap:4px; min-height:36px; margin:3px 0 0; padding:4px 0; color:var(--link); font-size:13px; }
 	.meaning-toggle[aria-expanded=true] :global(svg) { transform:rotate(180deg); }
 	.example { border-top:1px solid var(--border); margin:10px 0 0; padding-top:10px; font:var(--reader-font-weight) var(--reader-font-size)/var(--reader-line-height) var(--reader-font); white-space:pre-wrap; }
+	.ai-missing { margin: 0; font-size: 12px; }
+	.editorial { border-color: transparent; padding-block: 24px; padding-inline: clamp(16px, 5vw, 40px); }
 	.highlight-setting { display:grid; gap:8px; border-top:1px solid var(--border); padding-top:16px; }
 	.highlight-setting label { font-size:13px; font-weight:500; }
 	.highlight-setting select { width:100%; min-width:0; }
@@ -652,12 +752,17 @@
 		footer { display:flex; flex-wrap:wrap; justify-content:space-between; }
 		.page-readout { order:1; width:100%; }
 	}
+	@media (min-width: 52.01rem) {
+		.study-actions:has(.known-toggle) h1 { width:min(56%,calc(100% - 620px)); }
+	}
 	@media (max-width:52rem) {
 		.expanded .study-actions { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px; padding-inline:10px; }
+		.expanded .study-actions:has(.known-toggle) { padding-inline:4px; gap:0; }
 		.expanded .study-actions h1 { position:static; transform:none; width:100%; grid-column:1/-1; grid-row:1; font-size:1rem; }
 		.expanded .study-home { grid-row:2; min-width:44px !important; }
 		.expanded .study-home span { display:none; }
 		.header-actions { gap:4px; }
+		.header-actions:has(.known-toggle) { gap:0; }
 		.modes { width:min(312px,100%); }
 		.study-panel { width:min(100%,360px); }
 	}

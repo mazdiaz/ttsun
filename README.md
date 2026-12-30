@@ -41,9 +41,9 @@ Use Node.js 24 LTS and pnpm 11.25.0.
 
 ### Windows one-click launcher
 
-After cloning Ttsun and installing Git, Node.js and pnpm, double-click [Start Ttsun.bat](Start%20Ttsun.bat) in the repository root. You can create a desktop shortcut to it (keep the actual file in the repository). It checks that you are on a clean `main` branch, pulls with `--ff-only`, installs dependencies from the pinned lockfile, and starts the development server at [http://localhost:5173/](http://localhost:5173/) with the default browser opened after startup.
+After installing Git, Node.js and pnpm, double-click [Start Ttsun.bat](Start%20Ttsun.bat) in the repository root. On a clean `main` branch, the launcher updates with `git pull --ff-only`. On other branches or with local changes, it skips the update and runs your current checkout. It installs dependencies from the pinned lockfile and opens [Ttsun](http://localhost:5173/) in your default browser.
 
-Keep the terminal open while reading; press Ctrl+C to stop. The launcher stops on update/install errors, local changes, or a port conflict. It does not reset/stash files, upload anything, deploy Cloudflare, change ports, or modify the browser library. Use your usual browser/profile and exactly the same localhost address and port to retain access to your IndexedDB data. A different browser, profile, hostname or port has separate storage.
+Keep the terminal open while reading. Press Ctrl+C to stop. The launcher stops on update or install errors and port conflicts. Use your usual browser profile and the same localhost address and port to access your existing library.
 
 ### Manual startup
 
@@ -53,6 +53,18 @@ pnpm dev --host 127.0.0.1 --port 5173 --strictPort
 ```
 
 Open [the development server](http://127.0.0.1:5173/). Use `pnpm check` for Svelte and TypeScript diagnostics, `pnpm build` to generate `build/`, and `pnpm preview` to preview production output. Install the test browser with `pnpm exec playwright install chromium` and run `pnpm test` to build and exercise the production preview.
+
+### AI assistance in Study Mode
+
+On Windows, open PowerShell in the checkout and run the manual startup commands above. If your library is already saved at `http://localhost:5173/`, use `pnpm dev --host localhost --port 5173 --strictPort` and open that same address in your usual browser profile.
+
+1. Open **Settings → AI Assistance**. Enable AI assistance, enter a Groq API key, select **Save key**, and use **Test connection** to check the selected model against your Groq account. Qwen 3.8 27B is selected by default.
+2. Open a collection in **Study**. Select **Translation** or **Explanation** beneath an example to generate or reveal that answer. Select the same control again to hide it. The **⋯** menu lets you regenerate a visible answer.
+3. Use AI settings to select the Compact or Editorial layout, enable either feature, or clear the local cache. Both answers start hidden after a reload.
+
+Only explicit generation sends study text to Groq. Translation sends the Japanese sentence, and explanation sends the sentence with the target word. The local development server holds the API key in memory and identifies the browser session with an opaque, HttpOnly cookie. Use **Remove key** to end that credential session, or stop the server to clear all credentials. The key is needed again after a server restart. Preferences and answers persist in the browser. Answers stay in a separate IndexedDB database excluded from backups, collection exports, and sync.
+
+The Groq endpoint is available through the Vite development server on loopback. Keep the server bound to loopback for local testing. Static hosting and `pnpm preview` serve the existing application without a Groq endpoint.
 
 ## Static build
 

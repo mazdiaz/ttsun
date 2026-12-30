@@ -22,3 +22,5 @@ test-results/
 local-data/
 backups/
 private-data/
+# Standalone AI benchmark generated results (model outputs, reports and CSV)
+scripts/ai-benchmark/results/
